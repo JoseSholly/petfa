@@ -9,8 +9,9 @@
 <div class="page-header">
   <div><p class="page-kicker">Class</p><h1>{{ school_class.name }}</h1></div>
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
-    <a href="{% url 'students:create' %}?class={{ school_class.uuid }}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>
-    <a href="{% url 'assessments:create' %}?class={{ school_class.uuid }}" class="btn btn-outline-primary flex-fill"><i class="bi bi-ui-checks-grid me-1" aria-hidden="true"></i>Set up assessment</a>
+    {% if can.register_students %}<a href="{% url 'students:create' %}?class={{ school_class.uuid }}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>{% endif %}
+    {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}?class={{ school_class.uuid }}" class="btn btn-outline-primary flex-fill"><i class="bi bi-ui-checks-grid me-1" aria-hidden="true"></i>Set up assessment</a>{% endif %}
+    {% if can_reports %}<a href="{% url 'reports:class' school_class.uuid %}?session={{ session }}" class="btn btn-outline-primary flex-fill"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Report cards</a>{% endif %}
   </div>
 </div>
 
@@ -25,7 +26,7 @@
           <span class="flex-grow-1">{{ cs.subject.name }}</span>
           {% if cs.scheme_count %}
             <span class="badge badge-soft-success">{{ cs.scheme_count }} assessment{{ cs.scheme_count|pluralize }}</span>
-          {% else %}
+          {% elif can_manage %}
             <form method="post" action="{% url 'academics:unassign' cs.uuid %}" data-confirm="Remove {{ cs.subject.name }} from {{ school_class.name }}?">{% csrf_token %}
               <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Remove {{ cs.subject.name }}</span></button>
             </form>
@@ -38,7 +39,7 @@
       {% endif %}
 
       {% with choices=assign_form.subjects.field.queryset %}
-      {% if choices %}
+      {% if choices and can_manage %}
       <form method="post" action="{% url 'academics:assign' %}" class="border-top pt-3">
         {% csrf_token %}
         <input type="hidden" name="school_class" value="{{ school_class.uuid }}">

@@ -5,18 +5,30 @@
 {% include "settings/_tabs.html" %}
 <div class="row g-4">
   <div class="col-12 col-xl-6">
-    <section class="card panel" aria-labelledby="promo-title">
-      <header class="panel-header"><h2 class="panel-title" id="promo-title">Promotion</h2></header>
-      <form method="post" novalidate class="panel-body">
-        {% csrf_token %}
-        {% include "partials/_form_errors.html" %}
-        <div class="row g-3 align-items-end">
-          <div class="col-12 col-sm-6">{% include "partials/_field.html" with field=form.pass_mark wrapper="" %}</div>
-          <div class="col-12 col-sm-6"><button class="btn btn-primary" type="submit">Save pass mark</button></div>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "partials/_form_errors.html" %}
+      <section class="card panel mb-4" aria-labelledby="promo-title">
+        <header class="panel-header"><h2 class="panel-title" id="promo-title">Promotion</h2></header>
+        <div class="panel-body">
+          <div class="row g-3"><div class="col-12 col-sm-6">{% include "partials/_field.html" with field=form.pass_mark wrapper="" %}</div></div>
+          <p class="small text-body-secondary mt-3 mb-0">At the end of a session, Primary pupils whose session average reaches this mark are suggested for promotion; the rest are suggested to repeat. Creche and Nursery pupils are always suggested to move up. Staff confirm every class before anyone moves. <a href="{% url 'students:promotion' %}">Go to promotion</a></p>
         </div>
-        <p class="small text-body-secondary mt-3 mb-0">At the end of a session, Primary pupils whose session average reaches this mark are suggested for promotion; the rest are suggested to repeat. Creche and Nursery pupils are always suggested to move up. Staff confirm every class before anyone moves. <a href="{% url 'students:promotion' %}">Go to promotion</a></p>
-      </form>
-    </section>
+      </section>
+      <section class="card panel" aria-labelledby="rc-settings-title">
+        <header class="panel-header"><h2 class="panel-title" id="rc-settings-title">Report cards</h2></header>
+        <div class="panel-body">
+          <div class="row g-3">
+            <div class="col-12">{% include "partials/_field.html" with field=form.school_address wrapper="" %}</div>
+            <div class="col-12 col-sm-6">{% include "partials/_field.html" with field=form.school_motto wrapper="" %}</div>
+            <div class="col-12 col-sm-6">{% include "partials/_field.html" with field=form.head_teacher_name wrapper="" %}</div>
+            <div class="col-12 col-sm-6">{% include "partials/_field.html" with field=form.next_term_begins wrapper="" %}</div>
+          </div>
+          <p class="small text-body-secondary mt-3 mb-0">Shown in the header and footer of every report card.</p>
+        </div>
+        <footer class="panel-footer justify-content-end"><button class="btn btn-primary" type="submit">Save settings</button></footer>
+      </section>
+    </form>
   </div>
   <div class="col-12 col-xl-6">
     <section class="card panel" aria-labelledby="grading-title">

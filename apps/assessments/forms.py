@@ -1,11 +1,13 @@
 from decimal import Decimal
 
 from django import forms
+from django.core.exceptions import ValidationError
+from django.urls import reverse_lazy
 from django.utils import timezone
 
 from apps.academics.models import ClassSubject, SchoolClass
 from apps.core.forms import BootstrapFormMixin, UUIDModelChoiceField
-from apps.core.terms import TERM_CHOICES, academic_year_choices
+from apps.core.terms import TERM_CHOICES, academic_year_choices, academic_year_for
 
 from .calculations import AssessmentCalculator
 
@@ -82,13 +84,34 @@ class ClassSubjectPickerMixin(forms.Form):
     academic_year = forms.ChoiceField(label="Academic year")
     term = forms.ChoiceField(choices=TERM_CHOICES)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, policy=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.policy = policy
         self.fields["academic_year"].choices = academic_year_choices(timezone.localdate())
         class_key = self.data.get(self.add_prefix("school_class")) if self.is_bound else None
         class_key = class_key or (self.initial.get("school_class") and str(self.initial["school_class"]))
+        session = (
+            (self.data.get(self.add_prefix("academic_year")) if self.is_bound else None)
+            or self.initial.get("academic_year")
+            or academic_year_for(timezone.localdate())
+        )
         qs = ClassSubject.objects.filter(subject__active=True).select_related("subject").order_by("subject__name")
-        self.fields["class_subject"].queryset = qs.filter(school_class__uuid=class_key) if class_key else qs.none()
+        if policy is not None:  # staff only see the classes and subjects they're assigned
+            qs = policy.class_subjects(qs, session)
+            self.fields["school_class"].queryset = policy.school_classes(self.fields["school_class"].queryset)
+        try:
+            self.fields["class_subject"].queryset = qs.filter(school_class__uuid=class_key) if class_key else qs.none()
+        except ValidationError:  # a malformed class value
+            self.fields["class_subject"].queryset = qs.none()
+        subject_target = f"#{self['class_subject'].id_for_label}"
+        self.fields["academic_year"].widget.attrs.update(
+            {
+                "hx-get": reverse_lazy("assessments:hx_subjects"),
+                "hx-trigger": "change",
+                "hx-target": subject_target,
+                "hx-include": f"#{self['school_class'].id_for_label}, this",
+            }
+        )
         self.fields["class_subject"].label_from_instance = lambda cs: cs.subject.name
         self.fields["school_class"].widget.attrs["data-role"] = "class-select"
 
@@ -97,6 +120,11 @@ class ClassSubjectPickerMixin(forms.Form):
         school_class, class_subject = cleaned.get("school_class"), cleaned.get("class_subject")
         if school_class and class_subject and class_subject.school_class_id != school_class.id:
             self.add_error("class_subject", "This subject is not offered in the selected class.")
+        session = cleaned.get("academic_year")
+        if self.policy is not None and class_subject and session:
+            allowed = self.policy.class_subjects(ClassSubject.objects.filter(pk=class_subject.pk), session)
+            if not allowed.exists():
+                self.add_error("class_subject", "You're not assigned to this subject for that session.")
         return cleaned
 
 

@@ -3,7 +3,7 @@
   <div class="{{ main_cols|default:'col-12 col-md-6' }}">
     <label class="form-label" for="{{ form.school_class.id_for_label }}">Class</label>
     <select name="{{ form.school_class.html_name }}" id="{{ form.school_class.id_for_label }}" class="form-select{% if form.school_class.errors %} is-invalid{% endif %}" required
-            hx-get="{% url 'assessments:hx_subjects' %}" hx-target="#{{ form.class_subject.id_for_label }}" hx-trigger="change" hx-include="this">
+            hx-get="{% url 'assessments:hx_subjects' %}" hx-target="#{{ form.class_subject.id_for_label }}" hx-trigger="change" hx-include="this, [name='academic_year']">
       {% for value, label in form.school_class.field.choices %}
         <option value="{{ value }}"{% if value|stringformat:'s' == form.school_class.value|stringformat:'s' %} selected{% endif %}>{{ label }}</option>
       {% endfor %}

@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
@@ -21,9 +21,10 @@ TWO_PLACES = Decimal("0.01")
 class AssessmentSchemeService:
     """Creates and restructures assessment schemes (tests + examination)."""
 
-    def __init__(self, user=None, calculator: AssessmentCalculator | None = None):
+    def __init__(self, user=None, calculator: AssessmentCalculator | None = None, policy=None):
         self.user = user
         self.calculator = calculator or AssessmentCalculator()
+        self.policy = policy  # when given, writes are re-checked against the user's assignments
 
     def _validate(self, test_maxes: list[int]):
         errors = self.calculator.validate_test_maxes(test_maxes)
@@ -50,6 +51,11 @@ class AssessmentSchemeService:
 
     @transaction.atomic
     def create(self, class_subject: ClassSubject, academic_year: str, term: str, test_maxes: list[int]):
+        if (
+            self.policy is not None
+            and not self.policy.class_subjects(ClassSubject.objects.filter(pk=class_subject.pk), academic_year).exists()
+        ):
+            raise PermissionDenied
         self._validate(test_maxes)
         if AssessmentScheme.objects.filter(
             class_subject=class_subject, academic_year=academic_year, term=term
@@ -71,6 +77,8 @@ class AssessmentSchemeService:
 
     @transaction.atomic
     def update(self, scheme: AssessmentScheme, test_maxes: list[int]):
+        if self.policy is not None and not self.policy.schemes(AssessmentScheme.objects.filter(pk=scheme.pk)).exists():
+            raise PermissionDenied
         # Lock the row so a concurrent score save cannot slip in between check and rebuild.
         scheme = AssessmentScheme.objects.select_for_update().get(pk=scheme.pk)
         if scheme.is_locked:
@@ -94,9 +102,10 @@ class SaveResult:
 class ScoreEntryService:
     """Loads and saves a whole class's scores for one scheme in bulk."""
 
-    def __init__(self, scheme: AssessmentScheme, user=None):
+    def __init__(self, scheme: AssessmentScheme, user=None, policy=None):
         self.scheme = scheme
         self.user = user
+        self.policy = policy
         self._components = None
         self._roster = None
 
@@ -134,6 +143,11 @@ class ScoreEntryService:
 
         A ``None`` value clears an existing score.
         """
+        if (
+            self.policy is not None
+            and not self.policy.schemes(AssessmentScheme.objects.filter(pk=self.scheme.pk)).exists()
+        ):
+            raise PermissionDenied
         roster_ids = {s.id for s in self.roster()}
         component_ids = {c.id for c in self.components()}
         errors = []
@@ -332,21 +346,26 @@ class StudentResultService:
     however many subjects, terms or sessions the student has.
     """
 
-    def __init__(self, student: Student, grading: GradingScale | None = None):
+    def __init__(self, student: Student, grading: GradingScale | None = None, scope=None):
         self.student = student
         self.grading = grading or GradingScale.default()
+        self.scope = scope  # Q on StudentScore limiting to what the viewer may see (None = everything)
+
+    def _scores(self):
+        qs = StudentScore.objects.filter(student=self.student)
+        return qs if self.scope is None else qs.filter(self.scope)
 
     def sessions(self) -> list[str]:
         """Sessions in which this student has any score, newest first."""
         return list(
-            StudentScore.objects.filter(student=self.student)
+            self._scores()
             .order_by("-component__scheme__academic_year")
             .values_list("component__scheme__academic_year", flat=True)
             .distinct()
         )
 
     def by_session(self, academic_year: str | None = None, term: str | None = None) -> list[SessionResult]:
-        scores = StudentScore.objects.filter(student=self.student).select_related(
+        scores = self._scores().select_related(
             "component__scheme__class_subject__subject",
             "component__scheme__class_subject__school_class",
         )

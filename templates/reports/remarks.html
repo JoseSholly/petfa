@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Remarks · {{ report.school_class.name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'reports:index' %}">Report cards</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'reports:class' report.school_class.uuid %}{{ qs }}">{{ report.school_class.name }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Remarks</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><p class="page-kicker">{{ report.term_label }} · {{ report.academic_year }}</p><h1>Remarks · {{ report.school_class.name }}</h1></div>
+</div>
+<form method="post" class="card panel">
+  {% csrf_token %}
+  <input type="hidden" name="session" value="{{ report.academic_year }}">
+  <input type="hidden" name="term" value="{{ report.term }}">
+  <header class="panel-header flex-wrap">
+    <p class="small text-body-secondary mb-0">Each box starts with a remark suggested from the pupil's grade. Edit it or leave it as it is.{% if not is_admin %} The head teacher's remark is added by the administrator.{% endif %}</p>
+  </header>
+  <ul class="list-unstyled mb-0">
+    {% for card in report.cards %}
+    {% with key=card.student.uuid.hex %}
+    <li class="remark-row">
+      <div class="remark-who">
+        <span class="fw-semibold">{{ card.student.full_name }}</span>
+        <span class="small text-body-secondary d-block">
+          {% if card.has_results %}Average <span class="figure">{{ card.average|score }}</span> · <span class="grade {{ card.grade|grade_class }}">{{ card.grade.grade }}</span> · {{ card.position|ordinal }} of {{ card.out_of }}{% else %}No results yet{% endif %}
+        </span>
+      </div>
+      <div class="remark-fields">
+        <label class="form-label small mb-1" for="t_{{ key }}">Class teacher's remark</label>
+        <textarea class="form-control" id="t_{{ key }}" name="teacher_{{ key }}" rows="2" maxlength="1000">{{ card.teacher_remark }}</textarea>
+        {% if is_admin %}
+        <label class="form-label small mb-1 mt-2" for="h_{{ key }}">Head teacher's remark</label>
+        <textarea class="form-control" id="h_{{ key }}" name="head_{{ key }}" rows="2" maxlength="1000">{{ card.head_remark }}</textarea>
+        {% elif card.head_remark %}
+        <p class="small text-body-secondary mt-2 mb-0"><span class="fw-semibold">Head teacher:</span> {{ card.head_remark }}</p>
+        {% endif %}
+      </div>
+    </li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+  <footer class="panel-footer assign-summary-bar justify-content-end">
+    <a class="btn btn-outline-primary" href="{% url 'reports:class' report.school_class.uuid %}{{ qs }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save remarks</button>
+  </footer>
+</form>
+{% endblock %}

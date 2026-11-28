@@ -23,11 +23,11 @@ uv run python manage.py migrate
 ```
 
 ```bash
-uv run python manage.py createsuperuser
+uv run python manage.py create_admin --email head@school.ng --name "Head Teacher"
 ```
 
 ```bash
-uv run python manage.py seed_demo --with-scheme --with-results
+uv run python manage.py seed_demo --with-scheme --with-results --with-staff
 ```
 
 ```bash
@@ -35,6 +35,57 @@ uv run python manage.py runserver
 ```
 
 Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
+
+## Report cards
+
+Open **Report cards** in the sidebar, then choose a class, a session and a term.
+
+- **The class page** lists each pupil's average, grade and position (e.g. "3rd of 28"). From there you can edit remarks, open one pupil's card, or **Print whole class**.
+- **Printing:** each card is one A4 page, and the browser's Print or Save as PDF produces the file.
+- **What a card shows:**
+  - every subject's tests, exam and total, with the grade, class average and the pupil's position in that subject
+  - the overall average, grade and class position; ties share a place (1st, 2nd, 2nd, 4th)
+  - a grading key
+  - the class teacher's and head teacher's remarks, with signature lines
+  - the next term's start date
+- **Third Term** cards are cumulative. They show each subject's First, Second and Third Term totals, a session average (the same figure used for promotion), and the promotion outcome once it's confirmed.
+- **Remarks** are pre-filled from the pupil's grade and can be edited for the whole class on one page. Class teachers write their own remark, and only Admins write the head teacher's remark.
+- **Who can see report cards:** only Admins and a class's **class teacher**. Subject teachers can't see them, because a card shows every subject. Staff also need the *Print report cards* permission, and editing remarks needs *Write teacher remarks*.
+- **Settings → General** holds the details printed on every card: school address, motto, head teacher's name and the date next term begins.
+
+## Accounts, roles and access
+
+- **Sign-in is by email and password.** There's no "forgot password" page; an Admin resets passwords.
+  - `create_admin` makes the first Admin and prints a random temporary password once.
+  - `seed_demo --with-staff` adds two demo staff accounts:
+    - a Primary 3 class teacher
+    - a Primary 4 Maths teacher
+- **There are two roles:**
+  - **Admin** runs the school and can do everything.
+  - **Staff** are teachers, who see only what they're assigned.
+- **Settings → Staff (Admin only):**
+  - **Add staff** generates a random password and shows it once, with a copy button. The staff member must choose their own password at first sign-in.
+  - **Assign classes**, for each session: make someone **class teacher** of a whole class, or tick **specific subjects** in a class.
+  - Reset a password: this signs the user out everywhere and shows the new password once.
+  - Deactivate or reactivate an account, and change roles. The last Admin can't be removed.
+- **Settings → Permissions (Admin only)** switches each Staff ability on or off:
+  - **on by default:** enter scores, view results, view students, write teacher remarks, print report cards
+  - **off by default:** register students, edit students, set up assessments
+
+  Staff abilities only ever apply inside their own assignments.
+- **Settings → Audit log** records sensitive actions: staff, passwords, assignments, permissions, promotion and subjects.
+- **The Django admin** (`/admin/`, styled with Jazzmin) is **Admins only**. Staff accounts are created in the app, not the admin.
+
+**Security model**, enforced on the server, not by hiding buttons:
+- **Deny by default.** Every view declares an access rule (`@admin_required`, `@capability_required(...)`, `@signed_in` or `@public`). Middleware refuses any view without one.
+- **One access policy.** All lookups, lists, counts, search and HTMX endpoints go through `AccessPolicy` (`apps/accounts/policy.py`).
+  - An object outside your scope returns **404**, and a missing ability returns **403**.
+  - IDs in form bodies are checked against scope too, and services re-check before writing.
+- **Sign-in protection:** five failed sign-ins lock that email and IP for 15 minutes. Deactivating an account signs it out immediately.
+- **Tests that guard it:**
+  - `tests/test_access_matrix.py` requests every URL as anonymous, Admin, class teacher, subject teacher, unassigned staff and deactivated user, and checks the result against each view's rule.
+  - Other tests swap in UUIDs from other classes, and check that no out-of-scope pupil data appears in any page.
+- **HTTPS:** set `DJANGO_HTTPS=1` in production to turn on the HTTPS redirect and HSTS.
 
 ## Tests
 

@@ -1,0 +1,67 @@
+{% load ui %}
+<article class="report-card" aria-label="Report card for {{ card.student.full_name }}">
+  <header class="rc-head">
+    <span class="rc-mark" aria-hidden="true">PET</span>
+    <div class="rc-school">
+      <strong>{{ SCHOOL_NAME }}</strong>
+      {% if report.settings.school_address %}<span>{{ report.settings.school_address }}</span>{% endif %}
+      {% if report.settings.school_motto %}<em>“{{ report.settings.school_motto }}”</em>{% endif %}
+    </div>
+    <div class="rc-title">
+      <span class="rc-kicker">Report card</span>
+      <strong>{{ report.term_label }}</strong>
+      <span>{{ report.academic_year }} session</span>
+    </div>
+  </header>
+
+  <dl class="rc-pupil">
+    <div><dt>Pupil</dt><dd>{{ card.student.full_name }}</dd></div>
+    <div><dt>Student ID</dt><dd class="mono">{{ card.student.student_id }}</dd></div>
+    <div><dt>Class</dt><dd>{{ report.school_class.name }}</dd></div>
+    <div><dt>{% if report.cumulative %}Session average{% else %}Average{% endif %}</dt><dd>{% if card.has_results %}<span class="mono">{{ card.average|score }}</span> · {{ card.grade.grade }} ({{ card.grade.remark }}){% else %}—{% endif %}</dd></div>
+    <div><dt>Position</dt><dd>{% if card.position %}{{ card.position|ordinal }} of {{ card.out_of }}{% else %}—{% endif %}</dd></div>
+    {% if not report.cumulative %}<div><dt>Total</dt><dd class="mono">{{ card.total|score }}</dd></div>{% endif %}
+  </dl>
+
+  <table class="rc-table" tabindex="0" aria-label="Subject results for {{ card.student.full_name }}">
+    <caption class="visually-hidden">Subject results</caption>
+    {% if report.cumulative %}
+    <thead><tr><th scope="col">Subject</th><th scope="col">1st term</th><th scope="col">2nd term</th><th scope="col">3rd term</th><th scope="col">Average</th><th scope="col">Class avg</th><th scope="col">Pos.</th><th scope="col">Grade</th></tr></thead>
+    <tbody>
+    {% for line in card.lines %}
+      <tr>
+        <th scope="row">{{ line.subject.name }}</th>
+        <td>{{ line.term_totals.FIRST|score }}</td><td>{{ line.term_totals.SECOND|score }}</td><td>{{ line.term_totals.THIRD|score }}</td>
+        <td class="strong">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
+        <td>{{ line.position|ordinal|default:"—" }}</td><td>{% if line.grade %}{{ line.grade.grade }} <small>{{ line.grade.remark }}</small>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    {% else %}
+    <thead><tr><th scope="col">Subject</th><th scope="col">Tests</th><th scope="col">Exam</th><th scope="col">Total</th><th scope="col">Class avg</th><th scope="col">Pos.</th><th scope="col">Grade</th></tr></thead>
+    <tbody>
+    {% for line in card.lines %}
+      <tr>
+        <th scope="row">{{ line.subject.name }}{% if line.total is not None and not line.complete %} <small>(incomplete)</small>{% endif %}</th>
+        <td>{{ line.tests|score }}<small>/{{ line.tests_max }}</small></td>
+        <td>{{ line.exam|score }}<small>/{{ line.exam_max }}</small></td>
+        <td class="strong">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
+        <td>{{ line.position|ordinal|default:"—" }}</td><td>{% if line.grade %}{{ line.grade.grade }} <small>{{ line.grade.remark }}</small>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    {% endif %}
+  </table>
+
+  <p class="rc-key"><strong>Grading:</strong> {% for range, grade, remark in report.grading.ranges %}{{ grade }} {{ range }} ({{ remark }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
+
+  <div class="rc-remarks">
+    <div><span class="rc-label">Class teacher's remark</span><p>{{ card.teacher_remark|default:"—" }}</p><span class="rc-sign">Signature ______________________</span></div>
+    <div><span class="rc-label">Head teacher's remark</span><p>{{ card.head_remark|default:"—" }}</p><span class="rc-sign">{{ report.settings.head_teacher_name|default:"Head teacher" }} ______________________</span></div>
+  </div>
+
+  <footer class="rc-foot">
+    {% if report.cumulative %}<span><strong>Promotion:</strong> {{ card.outcome|default:"To be confirmed" }}</span>{% endif %}
+    {% if report.settings.next_term_begins %}<span><strong>Next term begins:</strong> {{ report.settings.next_term_begins|date:"l, j F Y" }}</span>{% endif %}
+  </footer>
+</article>

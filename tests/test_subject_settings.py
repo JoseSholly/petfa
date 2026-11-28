@@ -56,3 +56,27 @@ def test_pass_mark_setting(auth_client):
     assert SchoolSettings.load().pass_mark == 45.5
     response = auth_client.post(reverse("settings"), {"pass_mark": "120"})
     assert response.status_code == 200 and SchoolSettings.load().pass_mark == 45.5
+
+
+def test_report_card_settings_save_and_print(auth_client, primary3, make_students):
+    import datetime
+
+    auth_client.post(
+        reverse("settings"),
+        {
+            "pass_mark": "40",
+            "school_address": "12 Unity Road, Ikeja",
+            "school_motto": "Learning with purpose",
+            "head_teacher_name": "Mrs. A. Adebayo",
+            "next_term_begins": "2027-01-11",
+        },
+    )
+    s = SchoolSettings.load()
+    assert (s.school_motto, s.next_term_begins) == ("Learning with purpose", datetime.date(2027, 1, 11))
+    make_students(primary3, 1)
+    from apps.students.services import current_session
+
+    html = auth_client.get(
+        reverse("reports:print", args=[primary3.uuid]) + f"?session={current_session()}&term=FIRST"
+    ).content.decode()
+    assert "12 Unity Road, Ikeja" in html and "Mrs. A. Adebayo" in html and "Monday, 11 January 2027" in html

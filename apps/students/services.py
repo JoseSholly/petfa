@@ -1,3 +1,4 @@
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -32,8 +33,19 @@ class StudentService:
     )
     ID_RETRIES = 3
 
-    def __init__(self, user=None):
+    def __init__(self, user=None, policy=None):
         self.user = user
+        self.policy = policy  # AccessPolicy; when given, every write is re-checked against it
+
+    def _check_class_allowed(self, school_class) -> None:
+        """Defence in depth: staff may only put pupils into a class they're assigned this session."""
+        if self.policy is None or self.policy.is_admin:
+            return
+        from apps.academics.models import SchoolClass
+
+        allowed = self.policy.school_classes(SchoolClass.objects.all(), session=current_session())
+        if not allowed.filter(pk=school_class.pk).exists():
+            raise PermissionDenied
 
     # ----- Student IDs -----
 
@@ -68,6 +80,7 @@ class StudentService:
         values = {k: data[k] for k in self.EDITABLE_FIELDS if k in data}
         values["admission_number"] = self.normalise_admission_number(values.get("admission_number"))
         year = int(data.get("admission_year") or current_admission_year())
+        self._check_class_allowed(values["school_class"])
         # Two registrations at the same moment could pick the same number; retry on a clash.
         for attempt in range(self.ID_RETRIES):
             student = Student(**values, admission_year=year, student_id=self.next_student_id(year))
@@ -86,6 +99,10 @@ class StudentService:
 
     @transaction.atomic
     def update(self, student: Student, data: dict) -> Student:
+        if self.policy is not None and not self.policy.students(Student.objects.filter(pk=student.pk)).exists():
+            raise PermissionDenied
+        if "school_class" in data:
+            self._check_class_allowed(data["school_class"])
         for key in self.EDITABLE_FIELDS:
             if key in data:
                 setattr(student, key, data[key])
@@ -113,9 +130,15 @@ class StudentService:
             enrollment.save(update_fields=["school_class", "updated_at"])
 
     @staticmethod
-    def class_history(student: Student) -> list[Enrollment]:
-        """Every session's class for a pupil, oldest first, with repeats flagged."""
-        history = list(student.enrollments.select_related("school_class").order_by("academic_year"))
+    def class_history(student: Student, policy=None) -> list[Enrollment]:
+        """Every session's class for a pupil, oldest first, with repeats flagged.
+
+        With a staff policy, only the sessions/classes they were assigned are returned."""
+        qs = student.enrollments.select_related("school_class").order_by("academic_year")
+        scope = policy.enrollment_q() if policy is not None else None
+        if scope is not None:
+            qs = qs.filter(scope)
+        history = list(qs)
         for previous, enrollment in zip([None, *history[:-1]], history, strict=True):
             enrollment._is_repeat = bool(previous and previous.school_class_id == enrollment.school_class_id)
         return history
@@ -123,8 +146,10 @@ class StudentService:
     # ----- Queries -----
 
     @staticmethod
-    def search(q: str = "", school_class=None, status: str = "active", admission_year: int | None = None):
+    def search(q: str = "", school_class=None, status: str = "active", admission_year=None, policy=None):
         qs = Student.objects.with_class().search(q)
+        if policy is not None:
+            qs = policy.students(qs)
         if school_class is not None:
             qs = qs.filter(school_class=school_class)
         if admission_year:
@@ -138,12 +163,18 @@ class StudentService:
         return qs.order_by("school_class__level_order", "last_name", "first_name")
 
     @staticmethod
-    def admission_years() -> list[int]:
-        return list(Student.objects.order_by("-admission_year").values_list("admission_year", flat=True).distinct())
+    def admission_years(policy=None) -> list[int]:
+        qs = Student.objects.all()
+        if policy is not None:
+            qs = policy.students(qs)
+        return sorted(set(qs.values_list("admission_year", flat=True)), reverse=True)
 
     @staticmethod
-    def quick_search(q: str, limit: int = 10) -> list[Student]:
+    def quick_search(q: str, limit: int = 10, policy=None) -> list[Student]:
         q = (q or "").strip()
         if len(q) < 2:
             return []
-        return list(Student.objects.with_class().search(q).order_by("last_name", "first_name")[:limit])
+        qs = Student.objects.with_class().search(q)
+        if policy is not None:
+            qs = policy.students(qs)
+        return list(qs.order_by("last_name", "first_name")[:limit])

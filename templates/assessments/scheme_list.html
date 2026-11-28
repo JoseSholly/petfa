@@ -9,8 +9,8 @@
   </div>
   {% if mode != 'results' %}
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
-    <a href="{% url 'assessments:create' %}" class="btn btn-primary flex-fill"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Set up assessment</a>
-    <a href="{% url 'assessments:enter_scores' %}" class="btn btn-outline-primary flex-fill"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</a>
+    {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}" class="btn btn-primary flex-fill"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Set up assessment</a>{% endif %}
+    {% if can.enter_scores %}<a href="{% url 'assessments:enter_scores' %}" class="btn btn-outline-primary flex-fill"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</a>{% endif %}
   </div>
   {% endif %}
 </div>
@@ -48,11 +48,11 @@
         <td>{% if s.score_count %}<span class="badge badge-soft-success">Scores entered</span>{% else %}<span class="badge badge-soft-secondary">No scores yet</span>{% endif %}</td>
         <td class="text-end text-nowrap">
           {% if mode == 'results' %}
-            <a class="btn btn-sm btn-primary" href="{% url 'assessments:results' s.uuid %}">View results</a>
+            {% if can.view_results %}<a class="btn btn-sm btn-primary" href="{% url 'assessments:results' s.uuid %}">View results</a>{% endif %}
           {% else %}
-            <a class="btn btn-sm btn-primary" href="{% url 'assessments:scores' s.uuid %}">Enter scores</a>
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:results' s.uuid %}">Results</a>
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:edit' s.uuid %}" aria-label="{% if s.score_count %}View{% else %}Edit{% endif %} structure"><i class="bi {% if s.score_count %}bi-lock{% else %}bi-pencil{% endif %}" aria-hidden="true"></i></a>
+            {% if can.enter_scores %}<a class="btn btn-sm btn-primary" href="{% url 'assessments:scores' s.uuid %}">Enter scores</a>{% endif %}
+            {% if can.view_results %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:results' s.uuid %}">Results</a>{% endif %}
+            {% if can.setup_assessments %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:edit' s.uuid %}" aria-label="{% if s.score_count %}View{% else %}Edit{% endif %} structure"><i class="bi {% if s.score_count %}bi-lock{% else %}bi-pencil{% endif %}" aria-hidden="true"></i></a>{% endif %}
           {% endif %}
         </td>
       </tr>
@@ -70,10 +70,10 @@
     </div>
     <div class="d-flex gap-2 mt-2">
       {% if mode == 'results' %}
-        <a class="btn btn-sm btn-primary flex-fill" href="{% url 'assessments:results' s.uuid %}">View results</a>
+        {% if can.view_results %}<a class="btn btn-sm btn-primary flex-fill" href="{% url 'assessments:results' s.uuid %}">View results</a>{% endif %}
       {% else %}
-        <a class="btn btn-sm btn-primary flex-fill" href="{% url 'assessments:scores' s.uuid %}">Enter scores</a>
-        <a class="btn btn-sm btn-outline-secondary flex-fill" href="{% url 'assessments:results' s.uuid %}">Results</a>
+        {% if can.enter_scores %}<a class="btn btn-sm btn-primary flex-fill" href="{% url 'assessments:scores' s.uuid %}">Enter scores</a>{% endif %}
+        {% if can.view_results %}<a class="btn btn-sm btn-outline-secondary flex-fill" href="{% url 'assessments:results' s.uuid %}">Results</a>{% endif %}
       {% endif %}
     </div>
   </li>
@@ -83,7 +83,7 @@
 <div class="card"><div class="card-body text-center py-5">
   <i class="bi bi-ui-checks-grid fs-1 text-body-secondary" aria-hidden="true"></i>
   <p class="mt-2 mb-3">No assessments found.</p>
-  <a href="{% url 'assessments:create' %}" class="btn btn-primary">Set up an assessment</a>
+  {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}" class="btn btn-primary">Set up an assessment</a>{% endif %}
 </div></div>
 {% endif %}
 {% endblock %}

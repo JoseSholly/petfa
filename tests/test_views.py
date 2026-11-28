@@ -25,18 +25,18 @@ def test_pages_require_login(client, name):
 
 
 def test_login_redirects_to_dashboard_and_honours_next(client, user):
-    response = client.post(reverse("login"), {"username": "teacher", "password": "s3cret-pass!"})
+    response = client.post(reverse("login"), {"username": "HEAD@petfa.test", "password": "s3cret-pass!"})
     assert response.status_code == 302 and response.url == reverse("dashboard")
     client.logout()
     target = reverse("students:list")
     response = client.post(
-        f"{reverse('login')}?next={target}", {"username": "teacher", "password": "s3cret-pass!", "next": target}
+        f"{reverse('login')}?next={target}", {"username": "head@petfa.test", "password": "s3cret-pass!", "next": target}
     )
     assert response.url == target
 
 
 def test_login_with_wrong_password_shows_error(client, user):
-    response = client.post(reverse("login"), {"username": "teacher", "password": "nope"})
+    response = client.post(reverse("login"), {"username": "head@petfa.test", "password": "nope"})
     assert response.status_code == 200
     assert b'role="alert"' in response.content
 
@@ -261,16 +261,16 @@ def test_query_counts_do_not_grow(
     students = make_students(primary3, size)
     _seed_scores(scheme, students, user)
     pages = {
-        reverse("dashboard"): 12,
-        reverse("students:list"): 8,
-        reverse("academics:class_list"): 6,
-        reverse("academics:class_detail", args=[primary3.uuid]): 9,
-        reverse("academics:subject_list"): 6,
-        reverse("assessments:list"): 7,
-        reverse("results_index"): 7,
-        reverse("assessments:scores", args=[scheme.uuid]): 8,
-        reverse("assessments:results", args=[scheme.uuid]): 8,
-        students[0].get_absolute_url(): 7,
+        reverse("dashboard"): 13,
+        reverse("students:list"): 9,
+        reverse("academics:class_list"): 7,
+        reverse("academics:class_detail", args=[primary3.uuid]): 10,
+        reverse("academics:subject_list"): 7,
+        reverse("assessments:list"): 8,
+        reverse("results_index"): 8,
+        reverse("assessments:scores", args=[scheme.uuid]): 9,
+        reverse("assessments:results", args=[scheme.uuid]): 9,
+        students[0].get_absolute_url(): 8,
     }
     for url, limit in pages.items():
         with django_assert_max_num_queries(limit):

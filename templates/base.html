@@ -32,6 +32,7 @@
       </div>
       <div class="topbar-spacer"></div>
 
+      {% if can.view_students %}
       <form class="topbar-cell topbar-search" role="search" action="{% url 'search' %}" method="get">
         <i class="bi bi-search search-icon" aria-hidden="true"></i>
         <label for="global-search" class="visually-hidden">Search students by name or student ID</label>
@@ -41,21 +42,24 @@
         <span class="kbd-hint d-none d-md-inline" aria-hidden="true" data-kbd-hint>⌘K</span>
         <div id="search-results" class="search-results" aria-live="polite"></div>
       </form>
+      {% endif %}
 
-      <a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'students:create' %}" title="Register student">
+      {% if can.register_students %}<a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'students:create' %}" title="Register student">
         <i class="bi bi-person-plus fs-5" aria-hidden="true"></i><span class="visually-hidden">Register student</span>
-      </a>
-      <a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'assessments:enter_scores' %}" title="Enter scores">
+      </a>{% endif %}
+      {% if can.enter_scores %}<a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'assessments:enter_scores' %}" title="Enter scores">
         <i class="bi bi-pencil-square fs-5" aria-hidden="true"></i><span class="visually-hidden">Enter scores</span>
-      </a>
+      </a>{% endif %}
 
       <div class="topbar-cell dropdown">
         <button class="btn-icon dropdown-toggle gap-2 px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.get_full_name|default:user.get_username }}">
           <span class="avatar avatar-sm" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
-          <span class="d-none d-xl-inline">{{ user.get_full_name|default:user.get_username }}</span>
+          <span class="d-none d-xl-inline">{{ user.get_full_name|default:user.email }}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
           <li><span class="dropdown-item-text small text-body-secondary">Signed in as <strong>{{ user.get_username }}</strong></span></li>
+          <li><a class="dropdown-item" href="{% url 'my_account' %}"><i class="bi bi-person-circle me-2" aria-hidden="true"></i>My account</a></li>
+          <li><a class="dropdown-item" href="{% url 'account_password' %}"><i class="bi bi-key me-2" aria-hidden="true"></i>Change password</a></li>
           {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Administration</a></li>{% endif %}
           <li><hr class="dropdown-divider"></li>
           <li>

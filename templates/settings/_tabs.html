@@ -5,4 +5,7 @@
   <a href="{% url 'settings' %}" {% if settings_tab == 'general' %}aria-current="page"{% endif %}>General</a>
   <a href="{% url 'academics:subject_list' %}" {% if settings_tab == 'subjects' %}aria-current="page"{% endif %}>Subjects</a>
   <a href="{% url 'students:promotion' %}" {% if settings_tab == 'promotion' %}aria-current="page"{% endif %}>Promotion</a>
+  <a href="{% url 'staff_list' %}" {% if settings_tab == 'staff' %}aria-current="page"{% endif %}>Staff</a>
+  <a href="{% url 'permissions' %}" {% if settings_tab == 'permissions' %}aria-current="page"{% endif %}>Permissions</a>
+  <a href="{% url 'audit_log' %}" {% if settings_tab == 'audit' %}aria-current="page"{% endif %}>Audit log</a>
 </nav>

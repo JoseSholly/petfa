@@ -44,6 +44,11 @@ class Command(BaseCommand):
             help="Also create a 10/10/10/70 Mathematics scheme for Primary 3, First Term 2026/2027.",
         )
         parser.add_argument(
+            "--with-staff",
+            action="store_true",
+            help="Also create two demo staff (a Primary 3 class teacher and a Primary 4 Maths teacher).",
+        )
+        parser.add_argument(
             "--with-results",
             action="store_true",
             help="Also create sample scores across two sessions and several terms (for the profile page).",
@@ -83,6 +88,9 @@ class Command(BaseCommand):
 
         if options["with_results"]:
             self._seed_results(primary3)
+
+        if options["with_staff"]:
+            self._seed_staff(primary3)
 
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(SUBJECTS)} subjects and {created} new students in Primary 3.")
@@ -129,3 +137,24 @@ class Command(BaseCommand):
                         )
                 # The pupils sit in Primary 3 now, so write directly rather than via the class check.
                 StudentScore.objects.bulk_create(rows, ignore_conflicts=True)
+
+    def _seed_staff(self, primary3):
+        """Demo staff accounts with random passwords, printed once."""
+        from django.contrib.auth.models import User
+
+        from apps.accounts.services import AssignmentRow, StaffService
+        from apps.students.services import current_session
+
+        service = StaffService(actor=None)
+        primary4 = SchoolClass.objects.get(code="PRI4")
+        maths = Subject.objects.get(name="Mathematics")
+        demo = [
+            ("Grace Eze", "grace.eze@petfa.test", [AssignmentRow(primary3, True, [])]),
+            ("Musa Bello", "musa.bello@petfa.test", [AssignmentRow(primary4, False, [maths])]),
+        ]
+        for name, email, rows in demo:
+            if User.objects.filter(username=email).exists():
+                continue
+            user, password = service.create(name, email, "STAFF")
+            service.set_assignments(user, current_session(), rows)
+            self.stdout.write(f"Staff: {email}  temporary password: {password}")

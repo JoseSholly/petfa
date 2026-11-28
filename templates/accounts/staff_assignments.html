@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Assign classes · {{ profile.full_name }}{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'staff_list' %}">Staff</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'staff_detail' profile.uuid %}">{{ profile.full_name }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Assign classes</li>
+</ol></nav>
+
+<form method="post" class="card panel" id="assign-form" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="session" value="{{ session }}">
+  <header class="panel-header flex-wrap">
+    <div class="flex-grow-1" style="flex-basis: 18rem">
+      <h2 class="panel-title">What {{ profile.full_name }} teaches</h2>
+      <p class="small text-body-secondary mb-0">Turn on <strong>Class teacher</strong> for a whole class, or pick only the subjects they teach there. They'll see nothing outside these.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+      <label class="visually-hidden" for="as-session">Session</label>
+      <select id="as-session" class="form-select" onchange="location.search='?session='+encodeURIComponent(this.value)">
+        {% for s in sessions %}<option value="{{ s }}"{% if s == session %} selected{% endif %}>{{ s }} session</option>{% endfor %}
+      </select>
+      {% if previous_exists %}
+      <a class="btn btn-outline-primary text-nowrap" href="?session={{ session }}&copy=1"><i class="bi bi-copy me-1" aria-hidden="true"></i>Copy from {{ previous_session }}</a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if copied %}<div class="alert alert-info rounded-0 border-0 border-bottom mb-0 small" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Filled in from {{ previous_session }}. Nothing is saved until you press Save.</div>{% endif %}
+  {% if errors %}<div class="alert alert-danger rounded-0 border-0 border-bottom mb-0 small" role="alert" id="form-errors" tabindex="-1"><ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <ul class="list-unstyled mb-0">
+    {% for row in class_rows %}
+    {% with key=row.school_class.uuid.hex %}
+    <li class="assign-row{% if row.is_class_teacher or row.chosen %} is-assigned{% endif %}" data-class="{{ row.school_class.name }}">
+      <div class="assign-class">
+        <span class="fw-semibold">{{ row.school_class.name }}</span>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" name="ct_{{ key }}" value="1" id="ct_{{ key }}" data-ct{% if row.is_class_teacher %} checked{% endif %}>
+          <label class="form-check-label small" for="ct_{{ key }}">Class teacher</label>
+        </div>
+      </div>
+      <fieldset class="assign-subjects"{% if row.is_class_teacher %} disabled{% endif %}>
+        <legend class="visually-hidden">Subjects in {{ row.school_class.name }}</legend>
+        {% for s in row.subjects %}
+        <input class="btn-check" type="checkbox" name="sub_{{ key }}" value="{{ s.uuid.hex }}" id="s_{{ key }}_{{ s.uuid.hex }}" data-subject="{{ s.name }}"{% if s.uuid.hex in row.chosen %} checked{% endif %}>
+        <label class="subject-chip" for="s_{{ key }}_{{ s.uuid.hex }}">{{ s.name }}</label>
+        {% empty %}
+        <span class="small text-body-secondary">No subjects offered yet. <a href="{% url 'academics:subject_list' %}">Add subjects</a></span>
+        {% endfor %}
+        <span class="ct-note small text-body-secondary">All subjects in {{ row.school_class.name }}</span>
+      </fieldset>
+    </li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+
+  <footer class="panel-footer assign-summary-bar">
+    <span class="small" id="assign-summary" aria-live="polite"></span>
+    <span class="d-flex gap-2">
+      <a class="btn btn-outline-primary" href="{% url 'staff_detail' profile.uuid %}">Cancel</a>
+      <button class="btn btn-primary" type="submit">Save assignments</button>
+    </span>
+  </footer>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/assignments.js' %}"></script>{% endblock %}

@@ -32,6 +32,11 @@ class SchoolSettings(models.Model):
         validators=[MinValueValidator(0), MaxValueValidator(100)],
         help_text="Minimum session average for a Primary pupil to be suggested for promotion.",
     )
+    # Shown on report cards
+    school_address = models.CharField(max_length=200, blank=True)
+    school_motto = models.CharField(max_length=120, blank=True)
+    head_teacher_name = models.CharField("head teacher's name", max_length=120, blank=True)
+    next_term_begins = models.DateField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

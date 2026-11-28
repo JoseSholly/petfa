@@ -35,14 +35,16 @@ def test_landing_is_public_and_signed_in_staff_skip_it(client, user):
 
 @pytest.mark.django_db
 def test_landing_username_prefills_login(client):
-    html = client.get(reverse("login"), {"username": "mrs.bello"}).content.decode()
-    assert 'value="mrs.bello"' in html
+    html = client.get(reverse("login"), {"email": "mrs.bello@petfa.test"}).content.decode()
+    assert 'value="mrs.bello@petfa.test"' in html
 
 
 @pytest.mark.django_db
 def test_term_snapshot_and_activity(scheme, primary3, make_students, user):
     today = datetime.date(2026, 11, 28)  # First Term 2026/2027, matching the scheme fixture
-    service = DashboardService()
+    from apps.accounts.policy import AccessPolicy
+
+    service = DashboardService(AccessPolicy(user))
     assert service.term_snapshot(today).schemes == 1
     assert service.term_snapshot(today).awaiting_scores == 1
 

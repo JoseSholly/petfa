@@ -1,0 +1,22 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · {{ SCHOOL_NAME|default:"PETFA" }}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="login-page">
+<main class="login-wrap" id="main">
+  <div class="card login-card shadow-sm"><div class="card-body p-4 p-sm-5 text-center">
+    <i class="bi bi-signpost-split fs-1" aria-hidden="true"></i>
+    <p class="eyebrow mt-3 mb-1">Error 404</p>
+    <h1 class="h4">Page not found</h1>
+    <p class="text-body-secondary">This page doesn't exist, or it isn't available to your account.</p>
+    <a class="btn btn-primary" href="/dashboard/">Back to dashboard</a>
+  </div></div>
+</main>
+</body>
+</html>
