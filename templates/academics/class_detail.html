@@ -71,7 +71,7 @@
         {% for s in school_class.active_students %}
         <li class="py-2{% if not forloop.last %} border-bottom{% endif %}"><a class="d-flex align-items-center gap-2 text-decoration-none text-body" href="{{ s.get_absolute_url }}">
           <span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span>
-          <span class="flex-grow-1">{{ s.full_name }}</span><small class="text-body-secondary font-monospace">{{ s.admission_number }}</small>
+          <span class="flex-grow-1">{{ s.full_name }}</span><small class="text-body-secondary font-monospace">{{ s.student_id }}</small>
         </a></li>
         {% endfor %}
       </ul>

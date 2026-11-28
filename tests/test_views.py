@@ -60,7 +60,7 @@ def test_no_integer_ids_in_rendered_links(auth_client, primary3, make_students, 
         html = auth_client.get(url).content.decode()
         assert not re.search(r'href="/(students|classes|assessments)/\d+/', html), url
         # Select options and hidden inputs that identify records carry uuids, not integer pks.
-        assert not re.search(r'<option value="\d+"', html), url
+        assert not re.search(r'<option value="(?!(19|20)\d\d")\d+"', html), url  # years (2026) are not ids
         assert not re.search(r'name="(school_class|class_subject|subjects|student)" value="\d+"', html), url
 
 
@@ -71,16 +71,19 @@ def test_register_student_flow(auth_client, primary3):
         "first_name": "Ada", "last_name": "Okafor", "school_class": primary3.uuid, "active": "on",
     }, follow=True)
     student = Student.objects.get(first_name="Ada")
-    assert student.admission_number == "SCH-0001" and student.school_class == primary3
-    assert b"registered in Primary 3" in response.content
+    assert student.student_id == f"PET/{student.admission_year}/0001" and student.school_class == primary3
+    assert student.admission_number == ""
+    assert f"Student ID: {student.student_id}".encode() in response.content
 
 
 def test_duplicate_admission_number_rejected(auth_client, primary3, make_students):
     existing = make_students(primary3, 1)[0]
+    existing.admission_number = "ADM-77"
+    existing.save()
     response = auth_client.post(reverse("students:create"), {
         "first_name": "B", "last_name": "C", "school_class": primary3.uuid, "admission_number": existing.admission_number,
     })
-    assert response.status_code == 200 and b"already in use" in response.content
+    assert response.status_code == 200 and b"already used by another student" in response.content
     hx = auth_client.get(reverse("students:check_admission"), {"admission_number": existing.admission_number})
     assert b"already in use" in hx.content
 

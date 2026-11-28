@@ -17,7 +17,7 @@ class StudentQuerySet(models.QuerySet):
         q = (q or "").strip()
         if not q:
             return self
-        condition = Q(admission_number__icontains=q)
+        condition = Q(student_id__icontains=q) | Q(admission_number__icontains=q)
         for term in q.split():
             condition |= (
                 Q(first_name__icontains=term) | Q(last_name__icontains=term) | Q(other_names__icontains=term)
@@ -30,7 +30,17 @@ class Student(BaseModel):
         MALE = "M", "Male"
         FEMALE = "F", "Female"
 
-    admission_number = models.CharField(max_length=20, unique=True)
+    student_id = models.CharField(
+        "student ID", max_length=16, unique=True, editable=False,
+        help_text="PETFA matric-style number, e.g. PET/2026/0001. Assigned automatically.",
+    )
+    admission_year = models.PositiveSmallIntegerField(
+        help_text="Start year of the session the student was admitted in (2026 for 2026/2027).",
+    )
+    admission_number = models.CharField(
+        max_length=20, blank=True,
+        help_text="Optional number from the school's own records.",
+    )
     first_name = models.CharField(max_length=60)
     last_name = models.CharField(max_length=60)
     other_names = models.CharField(max_length=100, blank=True)
@@ -46,9 +56,18 @@ class Student(BaseModel):
     class Meta:
         ordering = ["last_name", "first_name"]
         indexes = [models.Index(fields=["school_class", "active"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["admission_number"], condition=~Q(admission_number=""), name="unique_admission_number_when_set"
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.full_name} ({self.admission_number})"
+        return f"{self.full_name} ({self.student_id})"
+
+    @property
+    def admission_session(self) -> str:
+        return f"{self.admission_year}/{self.admission_year + 1}"
 
     @property
     def full_name(self) -> str:

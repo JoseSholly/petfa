@@ -64,7 +64,7 @@
           <tr data-row>
             <th scope="row" class="col-student fw-normal">
               <span class="d-block fw-semibold text-truncate">{{ student.full_name }}</span>
-              <small class="text-body-secondary font-monospace">{{ student.admission_number }}</small>
+              <small class="text-body-secondary font-monospace">{{ student.student_id }}</small>
               <small class="d-none card-counter text-body-secondary"> · {{ forloop.counter }} of {{ rows|length }}</small>
             </th>
             {% for component, field in fields %}

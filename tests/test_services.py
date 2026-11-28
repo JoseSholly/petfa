@@ -100,15 +100,6 @@ def test_student_from_another_class_rejected(scheme, primary2, make_students, us
         ScoreEntryService(scheme, user).save({(outsider, scheme.components.first()): Decimal(5)})
 
 
-def test_admission_numbers_auto_increment(primary3):
-    service = StudentService()
-    a = service.register({"first_name": "A", "last_name": "B", "school_class": primary3})
-    b = service.register({"first_name": "C", "last_name": "D", "school_class": primary3})
-    assert (a.admission_number, b.admission_number) == ("SCH-0001", "SCH-0002")
-    service.register({"first_name": "E", "last_name": "F", "school_class": primary3, "admission_number": "sch-0099"})
-    assert service.next_admission_number() == "SCH-0100"
-
-
 def test_subject_allocation(primary3, primary2):
     service = SubjectAllocationService()
     subject = service.create_subject("Basic Science", "bsc", [primary3])

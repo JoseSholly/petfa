@@ -24,6 +24,13 @@ class AssessmentSchemeQuerySet(models.QuerySet):
     def with_related(self):
         return self.select_related("class_subject__school_class", "class_subject__subject")
 
+    def sessions(self, include: str | None = None) -> list[str]:
+        """Distinct academic sessions that have schemes, newest first (plus ``include``)."""
+        years = set(self.order_by().values_list("academic_year", flat=True).distinct())
+        if include:
+            years.add(include)
+        return sorted(years, reverse=True)
+
     def with_counts(self):
         return self.annotate(
             component_count=Count("components", distinct=True),

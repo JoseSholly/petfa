@@ -35,3 +35,22 @@ class BootstrapFormMixin:
                 widget.attrs["class"] = widget.attrs.get("class", "") + " is-invalid"
                 widget.attrs["aria-invalid"] = "true"
                 widget.attrs["aria-describedby"] = f"id_{name}_error"
+
+
+class SessionTermFilterForm(BootstrapFormMixin, forms.Form):
+    """Filter by academic session (2026/2027) and term. Both are optional ("All")."""
+
+    session = forms.ChoiceField(required=False, label="Session")
+    term = forms.ChoiceField(required=False, label="Term")
+
+    def __init__(self, *args, sessions=(), **kwargs):
+        from .terms import TERM_CHOICES
+
+        super().__init__(*args, **kwargs)
+        self.fields["session"].choices = [("", "All sessions")] + [(s, s) for s in sessions]
+        self.fields["term"].choices = [("", "All terms")] + list(TERM_CHOICES)
+
+    def selected(self) -> tuple[str | None, str | None]:
+        if not self.is_valid():
+            return None, None
+        return self.cleaned_data["session"] or None, self.cleaned_data["term"] or None

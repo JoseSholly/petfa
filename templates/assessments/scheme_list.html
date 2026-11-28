@@ -21,8 +21,8 @@
       <select id="f-class" name="class" class="form-select"><option value="">All classes</option>
         {% for c in classes %}<option value="{{ c.uuid }}"{% if selected.class == c.uuid|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select></div>
-    <div class="col-6 col-md-3"><label class="form-label small" for="f-year">Academic year</label>
-      <select id="f-year" name="year" class="form-select"><option value="">All years</option>
+    <div class="col-6 col-md-3"><label class="form-label small" for="f-year">Session</label>
+      <select id="f-year" name="year" class="form-select"><option value="">All sessions</option>
         {% for v, l in years %}<option value="{{ v }}"{% if selected.year == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
       </select></div>
     <div class="col-6 col-md-3"><label class="form-label small" for="f-term">Term</label>

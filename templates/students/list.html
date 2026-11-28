@@ -14,16 +14,19 @@
     </button>
     <div class="collapse d-md-block{% if filtered %} show{% endif %}" id="filters">
       <div class="row g-2 align-items-end">
-        <div class="col-12 col-md-5">
+        <div class="col-12 col-lg-4">
           <label class="form-label small" for="{{ form.q.id_for_label }}">Search</label>{{ form.q }}
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-4 col-lg-2">
           <label class="form-label small" for="{{ form.school_class.id_for_label }}">Class</label>{{ form.school_class }}
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4 col-lg-2">
+          <label class="form-label small" for="{{ form.admission_year.id_for_label }}">Admitted</label>{{ form.admission_year }}
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
           <label class="form-label small" for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}
         </div>
-        <div class="col-12 col-md-2 d-flex gap-2">
+        <div class="col-6 col-md-12 col-lg-2 d-flex gap-2">
           <button type="submit" class="btn btn-primary flex-fill">Apply</button>
           {% if filtered %}<a href="{% url 'students:list' %}" class="btn btn-outline-secondary" aria-label="Clear filters"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
         </div>
@@ -40,13 +43,13 @@
     <table class="table table-hover align-middle mb-0">
       <caption class="visually-hidden">Students</caption>
       <thead><tr>
-        <th scope="col">Admission no.</th><th scope="col">Student</th><th scope="col">Class</th>
+        <th scope="col">Student ID</th><th scope="col">Student</th><th scope="col">Class</th>
         <th scope="col">Parent/guardian</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th>
       </tr></thead>
       <tbody>
       {% for s in page.object_list %}
         <tr>
-          <td class="text-nowrap font-monospace small">{{ s.admission_number }}</td>
+          <td class="text-nowrap font-monospace small">{{ s.student_id }}{% if s.admission_number %}<br><span class="text-body-secondary">Adm. {{ s.admission_number }}</span>{% endif %}</td>
           <td><a href="{{ s.get_absolute_url }}" class="d-flex align-items-center gap-2 text-decoration-none text-body"><span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span><strong>{{ s.full_name }}</strong></a></td>
           <td>{{ s.school_class.name }}</td>
           <td class="small">{{ s.guardian_name|default:"—" }}{% if s.guardian_phone %}<br><a href="tel:{{ s.guardian_phone }}" class="text-body-secondary">{{ s.guardian_phone }}</a>{% endif %}</td>
@@ -67,7 +70,7 @@
     <span class="avatar" aria-hidden="true">{{ s.initials }}</span>
     <span class="flex-grow-1 min-w-0">
       <strong class="d-block text-truncate">{{ s.full_name }}</strong>
-      <small class="text-body-secondary">{{ s.admission_number }} · {{ s.school_class.name }}</small>
+      <small class="text-body-secondary"><span class="font-monospace">{{ s.student_id }}</span> · {{ s.school_class.name }}</small>
     </span>
     {% if s.active %}<span class="badge badge-status badge-soft-success">Active</span>{% else %}<span class="badge badge-status badge-soft-secondary">Inactive</span>{% endif %}
   </a></li>

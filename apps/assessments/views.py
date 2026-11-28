@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 
 from apps.academics.models import ClassSubject, SchoolClass
 from apps.core.preferences import get_prefs, remember
-from apps.core.terms import TERM_CHOICES, academic_year_choices
+from apps.core.terms import TERM_CHOICES, academic_year_for
 
 from .calculations import GradingScale
 from .forms import SchemeForm, SchemeStructureForm, ScoreGridForm, ScorePickerForm
@@ -40,7 +40,7 @@ def scheme_list(request, mode="schemes"):
     return render(request, "assessments/scheme_list.html", {
         "schemes": schemes,
         "classes": classes,
-        "years": academic_year_choices(timezone.localdate()),
+        "years": [(y, y) for y in AssessmentScheme.objects.sessions(include=academic_year_for(timezone.localdate()))],
         "terms": TERM_CHOICES,
         "selected": selected,
         "mode": mode,

@@ -20,10 +20,22 @@
         <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.last_name wrapper="" %}</div>
         <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.other_names wrapper="" %}</div>
         <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.school_class wrapper="" %}</div>
+        {% if student %}
+        <div class="col-12 col-md-6">
+          <span class="form-label d-block">Student ID</span>
+          <div class="form-control bg-body-tertiary font-monospace" aria-readonly="true">{{ student.student_id }}</div>
+          <div class="form-text">Admitted {{ student.admission_session }}. The student ID never changes.</div>
+        </div>
+        {% else %}
+        <div class="col-12 col-md-6">
+          {% include "partials/_field.html" with field=form.admission_year wrapper="" %}
+          <div class="form-text"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Next student ID: <strong class="font-monospace" id="next-id">{{ next_student_id }}</strong></div>
+        </div>
+        {% endif %}
         <div class="col-12 col-md-6">
           <label class="form-label" for="{{ form.admission_number.id_for_label }}">{{ form.admission_number.label }}</label>
           <input type="text" name="{{ form.admission_number.html_name }}" id="{{ form.admission_number.id_for_label }}"
-                 value="{{ form.admission_number.value|default:'' }}" placeholder="{{ form.admission_number.field.widget.attrs.placeholder }}"
+                 value="{{ form.admission_number.value|default:'' }}"
                  class="form-control{% if form.admission_number.errors %} is-invalid{% endif %}" autocomplete="off" maxlength="20"
                  aria-describedby="admission-help admission-check"
                  hx-get="{% url 'students:check_admission' %}{% if student %}?student={{ student.uuid }}{% endif %}" hx-trigger="blur changed" hx-target="#admission-check">

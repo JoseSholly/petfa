@@ -1,11 +1,13 @@
 """Load demo subjects, class allocations and a few sample students (idempotent)."""
 
 from django.core.management.base import BaseCommand
+from decimal import Decimal
+
 from django.db import transaction
 
 from apps.academics.models import ClassSubject, SchoolClass, Subject
 from apps.academics.services import SubjectAllocationService
-from apps.assessments.models import AssessmentScheme
+from apps.assessments.models import AssessmentScheme, StudentScore
 from apps.assessments.services import AssessmentSchemeService
 from apps.core.terms import FIRST
 from apps.students.models import Student
@@ -34,6 +36,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--with-scheme", action="store_true",
                             help="Also create a 10/10/10/70 Mathematics scheme for Primary 3, First Term 2026/2027.")
+        parser.add_argument("--with-results", action="store_true",
+                            help="Also create sample scores across two sessions and several terms (for the profile page).")
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -60,6 +64,38 @@ class Command(BaseCommand):
             if not AssessmentScheme.objects.filter(class_subject=maths, academic_year="2026/2027", term=FIRST).exists():
                 AssessmentSchemeService().create(maths, "2026/2027", FIRST, [10, 10, 10])
 
+        if options["with_results"]:
+            self._seed_results(primary3)
+
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {len(SUBJECTS)} subjects and {created} new students in Primary 3."
         ))
+
+    def _seed_results(self, primary3):
+        """Sample scores: Primary 2 in 2025/2026 (three terms) and Primary 3 in 2026/2027 (first term).
+
+        The demo pupils are treated as having been in Primary 2 last session, so last
+        session's schemes belong to Primary 2 and they are scored there.
+        """
+        primary2 = SchoolClass.objects.get(code="PRI2")
+        pupils = list(Student.objects.filter(school_class=primary3, first_name__in=[s[0] for s in STUDENTS]))
+        plan = [(primary2, "2025/2026", term) for term in ("FIRST", "SECOND", "THIRD")] + [(primary3, "2026/2027", FIRST)]
+        subjects = ["Mathematics", "English Language", "Basic Science"]
+        for school_class, year, term in plan:
+            for subject_name in subjects:
+                cs = ClassSubject.objects.get(school_class=school_class, subject__name=subject_name)
+                scheme, _ = AssessmentScheme.objects.get_or_create(
+                    class_subject=cs, academic_year=year, term=term,
+                )
+                if not scheme.components.exists():
+                    AssessmentSchemeService()._build_components(scheme, [10, 10, 10])
+                components = list(scheme.components.all())
+                rows = []
+                for i, pupil in enumerate(pupils):
+                    seed = (i * 7 + len(subject_name) * 3 + len(term) + int(year[:4])) % 10
+                    for c in components:
+                        fraction = Decimal(50 + seed * 5) / 100  # 50%..95% of each component
+                        rows.append(StudentScore(student=pupil, component=c,
+                                                 score=(fraction * c.max_mark).quantize(Decimal("1"))))
+                # The pupils sit in Primary 3 now, so write directly rather than via the class check.
+                StudentScore.objects.bulk_create(rows, ignore_conflicts=True)

@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from apps.academics.models import ClassSubject
+from apps.core.terms import TERM_CHOICES
 from apps.students.models import Student
 
 from .calculations import AssessmentCalculator, GradeResult, GradingScale
@@ -265,48 +266,141 @@ class ResultService:
         )
 
 
+TERM_ORDER = {code: index for index, (code, _) in enumerate(TERM_CHOICES)}
+TERM_LABELS = dict(TERM_CHOICES)
+
+
 @dataclass(frozen=True)
-class StudentSchemeResult:
+class SubjectResult:
     scheme: AssessmentScheme
+    tests: Decimal
+    tests_max: int
+    exam: Decimal | None
+    exam_max: int
     total: Decimal
     grade: GradeResult
     complete: bool
 
+    @property
+    def subject(self):
+        return self.scheme.class_subject.subject
+
+
+@dataclass(frozen=True)
+class TermResult:
+    academic_year: str
+    term: str
+    school_class: object
+    subjects: list[SubjectResult]
+    average: Decimal
+    grade: GradeResult
+
+    @property
+    def term_label(self) -> str:
+        return TERM_LABELS[self.term]
+
+    @property
+    def incomplete_count(self) -> int:
+        return sum(1 for s in self.subjects if not s.complete)
+
+
+@dataclass(frozen=True)
+class SessionResult:
+    academic_year: str
+    terms: list[TermResult]
+    average: Decimal
+    grade: GradeResult
+
+
+def _average(values) -> Decimal:
+    values = list(values)
+    return (sum(values) / len(values)).quantize(TWO_PLACES, ROUND_HALF_UP) if values else Decimal("0")
+
 
 class StudentResultService:
-    """All results for a single student across schemes (two queries)."""
+    """A student's results grouped by session and term, with optional filters.
+
+    Uses a fixed number of queries (scores, component maxima, available sessions),
+    however many subjects, terms or sessions the student has.
+    """
 
     def __init__(self, student: Student, grading: GradingScale | None = None):
         self.student = student
         self.grading = grading or GradingScale.default()
 
-    def results(self) -> list[StudentSchemeResult]:
-        scores = list(
-            StudentScore.objects.filter(student=self.student).select_related(
-                "component__scheme__class_subject__subject",
-                "component__scheme__class_subject__school_class",
-            )
+    def sessions(self) -> list[str]:
+        """Sessions in which this student has any score, newest first."""
+        return list(
+            StudentScore.objects.filter(student=self.student)
+            .order_by("-component__scheme__academic_year")
+            .values_list("component__scheme__academic_year", flat=True)
+            .distinct()
         )
+
+    def by_session(self, academic_year: str | None = None, term: str | None = None) -> list[SessionResult]:
+        scores = StudentScore.objects.filter(student=self.student).select_related(
+            "component__scheme__class_subject__subject",
+            "component__scheme__class_subject__school_class",
+        )
+        if academic_year:
+            scores = scores.filter(component__scheme__academic_year=academic_year)
+        if term:
+            scores = scores.filter(component__scheme__term=term)
+        scores = list(scores)
         if not scores:
             return []
+
         by_scheme: dict[int, list[StudentScore]] = defaultdict(list)
         schemes: dict[int, AssessmentScheme] = {}
-        for s in scores:
-            by_scheme[s.component.scheme_id].append(s)
-            schemes[s.component.scheme_id] = s.component.scheme
-        component_counts = Counter(
-            AssessmentComponent.objects.filter(scheme_id__in=schemes).values_list("scheme_id", flat=True)
-        )
-        results = []
+        for score in scores:
+            by_scheme[score.component.scheme_id].append(score)
+            schemes[score.component.scheme_id] = score.component.scheme
+
+        # Maximum marks and component counts per scheme, so incomplete subjects can be flagged.
+        maxima: dict[int, dict] = defaultdict(lambda: {"tests": 0, "exam": 0, "count": 0})
+        for scheme_id, kind, max_mark in AssessmentComponent.objects.filter(scheme_id__in=schemes).values_list(
+            "scheme_id", "kind", "max_mark"
+        ):
+            maxima[scheme_id]["exam" if kind == AssessmentComponent.Kind.EXAM else "tests"] += max_mark
+            maxima[scheme_id]["count"] += 1
+
+        terms: dict[tuple[str, str], list[SubjectResult]] = defaultdict(list)
         for scheme_id, items in by_scheme.items():
+            scheme = schemes[scheme_id]
+            tests = [s.score for s in items if s.component.kind == AssessmentComponent.Kind.TEST]
+            exam = next((s.score for s in items if s.component.kind == AssessmentComponent.Kind.EXAM), None)
             total = AssessmentCalculator.total_score(s.score for s in items)
-            results.append(
-                StudentSchemeResult(
-                    scheme=schemes[scheme_id],
+            terms[(scheme.academic_year, scheme.term)].append(
+                SubjectResult(
+                    scheme=scheme,
+                    tests=AssessmentCalculator.total_score(tests),
+                    tests_max=maxima[scheme_id]["tests"],
+                    exam=exam,
+                    exam_max=maxima[scheme_id]["exam"],
                     total=total,
                     grade=self.grading.grade_for(total),
-                    complete=len(items) == component_counts[scheme_id],
+                    complete=len(items) == maxima[scheme_id]["count"],
                 )
             )
-        results.sort(key=lambda r: (r.scheme.academic_year, r.scheme.term, r.scheme.subject.name), reverse=False)
+
+        sessions: dict[str, list[TermResult]] = defaultdict(list)
+        for (year, term_code), subjects in terms.items():
+            subjects.sort(key=lambda r: r.subject.name)
+            average = _average(r.total for r in subjects)
+            sessions[year].append(
+                TermResult(
+                    academic_year=year,
+                    term=term_code,
+                    school_class=subjects[0].scheme.class_subject.school_class,
+                    subjects=subjects,
+                    average=average,
+                    grade=self.grading.grade_for(average),
+                )
+            )
+
+        results = []
+        for year in sorted(sessions, reverse=True):
+            term_results = sorted(sessions[year], key=lambda t: TERM_ORDER[t.term])
+            average = _average(t.average for t in term_results)
+            results.append(SessionResult(year, term_results, average, self.grading.grade_for(average)))
         return results

@@ -27,14 +27,14 @@ uv run python manage.py createsuperuser
 ```
 
 ```bash
-uv run python manage.py seed_demo --with-scheme
+uv run python manage.py seed_demo --with-scheme --with-results
 ```
 
 ```bash
 uv run python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000 and sign in. `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes, creates 6 sample Primary 3 pupils, and with `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. The nine classes are always created by a data migration.
+Open http://127.0.0.1:8000 and sign in. `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
 
 ## Tests
 
@@ -52,11 +52,24 @@ The suite covers:
 
 ## Demo journey
 
-1. **Students → Register student.** Choose a class, here Primary 3. The admission number is generated automatically (`SCH-0001`, …).
+1. **Students → Register student.** Choose a class, here Primary 3, and the admission session. The student gets a PETFA student ID automatically (see below).
 2. **Subjects → New subject.** Tick the classes that take it. You can also add subjects from a class page.
 3. **Assessments → Set up assessment.** Pick the class, subject, academic year and term. Set the number of tests and each test's maximum mark; the examination mark updates live (100 − tests). The server checks the scheme again when you save.
 4. **Enter scores.** Use the grid for the whole class: Enter moves to the next box, totals and grades update as you type, and everything saves with one button. On phones, switch to *One student* mode.
 5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
+6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
+
+## Student IDs
+
+Every student gets a matric-style **student ID** in the form `PET/2026/0001`:
+
+- `PET` stands for PETFA.
+- `2026` is the admission year: the start year of the session the student joined (2026/2027 → 2026).
+- `0001` is a 4-digit number that restarts each year.
+
+The ID is assigned when the student is registered and never changes, even when they move class. When registering, staff can pick an earlier admission session for pupils who joined before the system existed, and the form previews the ID the student will get.
+
+The **admission number** is now optional. It holds the school's own number (e.g. from paper records) and must be unique when filled in. Students can be searched by name, student ID or admission number, and the student list can be filtered by admission session.
 
 ## Design notes
 
