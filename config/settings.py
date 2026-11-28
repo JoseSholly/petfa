@@ -90,4 +90,4 @@ LOGOUT_REDIRECT_URL = "login"
 SESSION_COOKIE_AGE = 60 * 60 * 8  # one school day
 
 # School branding shown in the UI
-SCHOOL_NAME = os.environ.get("SCHOOL_NAME", "Primary School Assessment")
+SCHOOL_NAME = os.environ.get("SCHOOL_NAME", "PETFA")

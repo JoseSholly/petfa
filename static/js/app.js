@@ -9,6 +9,17 @@
     }
   }, { passive: true });
 
+  // Ctrl/⌘+K focuses the global search (the hint shows the right key for the platform).
+  var isMac = /Mac|iPhone|iPad/.test(navigator.platform || "");
+  var hint = document.querySelector("[data-kbd-hint]");
+  if (hint && !isMac) hint.textContent = "Ctrl K";
+  document.addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      var box = document.getElementById("global-search");
+      if (box) { e.preventDefault(); box.focus(); box.select(); }
+    }
+  });
+
   // Close the global search results with Escape or when clicking elsewhere.
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {

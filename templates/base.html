@@ -13,9 +13,9 @@
 
 <div class="app-shell">
   <aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebarLabel">
-    <div class="offcanvas-header border-bottom border-light-subtle">
-      <span class="offcanvas-title fw-semibold" id="sidebarLabel">Menu</span>
-      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
+    <div class="offcanvas-header border-bottom">
+      <span class="offcanvas-title d-flex align-items-center gap-2" id="sidebarLabel"><span class="brand-mark" aria-hidden="true">PET</span><span class="school-name">{{ SCHOOL_NAME }}</span></span>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column p-0">
       {% include "partials/_sidebar.html" %}
@@ -24,30 +24,39 @@
 
   <div class="app-main">
     <header class="app-topbar">
-      <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open menu">
-        <i class="bi bi-list fs-4" aria-hidden="true"></i>
-      </button>
-      <a class="brand-sm d-lg-none text-decoration-none fw-semibold text-truncate" href="{% url 'dashboard' %}">{{ SCHOOL_NAME }}</a>
+      <div class="topbar-cell d-lg-none">
+        <button class="btn-icon" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open menu">
+          <i class="bi bi-list fs-4" aria-hidden="true"></i>
+        </button>
+        <a class="brand-sm text-decoration-none ms-1" href="{% url 'dashboard' %}">{{ SCHOOL_NAME }}</a>
+      </div>
+      <div class="topbar-spacer"></div>
 
-      <form class="topbar-search" role="search" action="{% url 'search' %}" method="get">
-        <label for="global-search" class="visually-hidden">Search students</label>
-        <div class="input-group">
-          <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search" aria-hidden="true"></i></span>
-          <input id="global-search" class="form-control border-start-0" type="search" name="q" placeholder="Search students…"
-                 autocomplete="off" hx-get="{% url 'search' %}" hx-trigger="input changed delay:300ms, search"
-                 hx-target="#search-results" hx-sync="this:replace" aria-controls="search-results">
-        </div>
+      <form class="topbar-cell topbar-search" role="search" action="{% url 'search' %}" method="get">
+        <i class="bi bi-search search-icon" aria-hidden="true"></i>
+        <label for="global-search" class="visually-hidden">Search students by name or student ID</label>
+        <input id="global-search" class="form-control" type="search" name="q" placeholder="Search students" autocomplete="off"
+               hx-get="{% url 'search' %}" hx-trigger="input changed delay:300ms, search"
+               hx-target="#search-results" hx-sync="this:replace" aria-controls="search-results" aria-keyshortcuts="Control+K Meta+K">
+        <span class="kbd-hint d-none d-md-inline" aria-hidden="true" data-kbd-hint>⌘K</span>
         <div id="search-results" class="search-results" aria-live="polite"></div>
       </form>
 
-      <div class="dropdown ms-auto">
-        <button class="btn btn-icon dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.get_full_name|default:user.get_username }}">
+      <a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'students:create' %}" title="Register student">
+        <i class="bi bi-person-plus fs-5" aria-hidden="true"></i><span class="visually-hidden">Register student</span>
+      </a>
+      <a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'assessments:enter_scores' %}" title="Enter scores">
+        <i class="bi bi-pencil-square fs-5" aria-hidden="true"></i><span class="visually-hidden">Enter scores</span>
+      </a>
+
+      <div class="topbar-cell dropdown">
+        <button class="btn-icon dropdown-toggle gap-2 px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.get_full_name|default:user.get_username }}">
           <span class="avatar avatar-sm" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
-          <span class="d-none d-md-inline">{{ user.get_full_name|default:user.get_username }}</span>
+          <span class="d-none d-xl-inline">{{ user.get_full_name|default:user.get_username }}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
           <li><span class="dropdown-item-text small text-body-secondary">Signed in as <strong>{{ user.get_username }}</strong></span></li>
-          {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2" aria-hidden="true"></i>Administration</a></li>{% endif %}
+          {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Administration</a></li>{% endif %}
           <li><hr class="dropdown-divider"></li>
           <li>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}

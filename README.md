@@ -34,7 +34,7 @@ uv run python manage.py seed_demo --with-scheme --with-results
 uv run python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000 and sign in. `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
+Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
 
 ## Tests
 
@@ -72,6 +72,12 @@ The ID is assigned when the student is registered and never changes, even when t
 The **admission number** is now optional. It holds the school's own number (e.g. from paper records) and must be unique when filled in. Students can be searched by name, student ID or admission number, and the student list can be filtered by admission session.
 
 ## Design notes
+
+- **Look and feel:**
+  - Neutral canvas, white bordered panels, black pill buttons, monospace figures, and one warm accent (orange) for data.
+  - Sidebar sections: Overview, Records, Assessment and Manage. The top bar has a ⌘K / Ctrl K search and quick actions.
+  - The dashboard's activity chart is SVG drawn on the server (`apps/core/charts.py`), with a hover tooltip and a line/bar toggle. No chart library is needed.
+- **Landing page** (`templates/landing.html`, `static/css/landing.css`): a centred hero with a username field that opens the sign-in page pre-filled. Example product cards float around it, joined by dashed lines on wide screens and stacked on phones.
 
 - **Layout:** `config/` holds the settings. The domain apps are `apps/students`, `apps/academics` (classes, subjects, class–subject links), `apps/assessments` (schemes, components, scores, results) and `apps/core` (dashboard, base model, shared helpers).
 - **Service classes hold the business logic.** Views stay thin. The services are:

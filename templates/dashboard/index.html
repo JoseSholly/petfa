@@ -1,87 +1,128 @@
 {% extends "base.html" %}
-{% load ui humanize %}
+{% load static ui humanize %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
-    <p class="page-kicker">School administration</p>
+    <p class="page-kicker">Overview</p>
     <h1>Dashboard</h1>
   </div>
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
     <a href="{% url 'students:create' %}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>
-    <a href="{% url 'assessments:create' %}" class="btn btn-outline-primary flex-fill"><i class="bi bi-ui-checks-grid me-1" aria-hidden="true"></i>Set up assessment</a>
+    <a href="{% url 'assessments:create' %}" class="btn btn-outline-primary flex-fill">Set up assessment</a>
   </div>
 </div>
 
-<section aria-label="Summary" class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
-  <div class="col"><a class="card stat-card text-decoration-none text-body" href="{% url 'students:list' %}">
-    <span class="stat-icon tone-blue mb-2" aria-hidden="true"><i class="bi bi-people"></i></span>
-    <div class="stat-value">{{ stats.students|intcomma }}</div><div class="stat-label">Active students</div></a></div>
-  <div class="col"><a class="card stat-card text-decoration-none text-body" href="{% url 'academics:class_list' %}">
-    <span class="stat-icon tone-green mb-2" aria-hidden="true"><i class="bi bi-building"></i></span>
-    <div class="stat-value">{{ stats.classes }}</div><div class="stat-label">Classes</div></a></div>
-  <div class="col"><a class="card stat-card text-decoration-none text-body" href="{% url 'academics:subject_list' %}">
-    <span class="stat-icon tone-amber mb-2" aria-hidden="true"><i class="bi bi-journal-bookmark"></i></span>
-    <div class="stat-value">{{ stats.subjects }}</div><div class="stat-label">Subjects</div></a></div>
-  <div class="col"><a class="card stat-card text-decoration-none text-body" href="{% url 'assessments:list' %}">
-    <span class="stat-icon tone-purple mb-2" aria-hidden="true"><i class="bi bi-ui-checks-grid"></i></span>
-    <div class="stat-value">{{ stats.schemes }}</div><div class="stat-label">Assessments set up</div></a></div>
+{# ---- Current term: key figures + accumulated activity chart ---- #}
+<section class="card panel mb-4" aria-labelledby="term-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="term-title">Current term</h2>
+    <span class="panel-meta">{{ term.term|title }} Term · {{ term.academic_year }}</span>
+  </header>
+  <div class="panel-split">
+    <dl class="panel-figures">
+      <div class="figure-row"><dt>Active students</dt><dd class="figure">{{ stats.students|intcomma }}</dd></div>
+      <div class="figure-row"><dt>Assessments this term</dt><dd class="figure">{{ term.schemes }}</dd></div>
+      <div class="figure-row text-success-strong"><dt>With scores entered</dt><dd class="figure">{{ term.schemes_with_scores }}</dd></div>
+      <div class="figure-row"><dt>Classes · Subjects</dt><dd class="figure">{{ stats.classes }} · {{ stats.subjects }}</dd></div>
+      <div class="figure-spacer" aria-hidden="true"></div>
+      <div class="figure-row figure-row-strong"><dt>Awaiting scores</dt><dd class="figure">{{ term.awaiting_scores }}</dd></div>
+    </dl>
+
+    <figure class="panel-chart mb-0" id="activity-chart" data-mode="line">
+      <figcaption class="chart-caption">Scores entered · last {{ activity.days }} days</figcaption>
+      {% with c=activity.chart %}
+      <svg viewBox="0 0 {{ c.width }} {{ c.height }}" preserveAspectRatio="none" role="img"
+           aria-label="Accumulated scores entered over the last {{ activity.days }} days: {{ activity.total }} in total.">
+        <defs>
+          <linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--app-accent)" stop-opacity=".28"/>
+            <stop offset="100%" stop-color="var(--app-accent)" stop-opacity=".02"/>
+          </linearGradient>
+        </defs>
+        <g class="chart-line-mode">
+          <path d="{{ c.area_path }}" fill="url(#area-fill)"/>
+          <path d="{{ c.line_path }}" fill="none" stroke="var(--app-accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        </g>
+        <g class="chart-bar-mode">
+          {% for x, y, w, h in c.bars %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="2" fill="var(--app-accent)" opacity=".85"/>{% endfor %}
+        </g>
+        <line class="chart-cursor" x1="0" x2="0" y1="0" y2="{{ c.height }}" stroke="#d4d4d4" vector-effect="non-scaling-stroke" visibility="hidden"/>
+      </svg>
+      <span class="chart-dot" aria-hidden="true"></span>
+      {% with last=c.points|last %}
+      <div class="chart-tooltip" role="status" aria-live="polite">
+        <strong data-tip-label>{{ last.label }}</strong>
+        <span><i class="tip-swatch" aria-hidden="true"></i>Scores entered <span class="figure" data-tip-value>{{ last.value }}</span></span>
+      </div>
+      {% endwith %}
+      {{ chart_points|json_script:"activity-points" }}
+      {% endwith %}
+    </figure>
+  </div>
+  <footer class="panel-footer">
+    <span class="text-body-secondary">{% if term.awaiting_scores %}<strong class="text-body">{{ term.awaiting_scores }}</strong> assessment{{ term.awaiting_scores|pluralize }} this term still need scores{% else %}Every assessment this term has scores{% endif %}</span>
+    <div class="segmented" role="group" aria-label="Chart type">
+      <button type="button" class="segmented-btn is-active" data-chart-mode="line" aria-pressed="true"><i class="bi bi-graph-up" aria-hidden="true"></i><span class="visually-hidden">Line chart</span></button>
+      <button type="button" class="segmented-btn" data-chart-mode="bar" aria-pressed="false"><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="visually-hidden">Bar chart</span></button>
+    </div>
+  </footer>
 </section>
 
-<div class="row g-3">
-  <div class="col-12 col-xl-4">
-    <section class="card h-100" aria-labelledby="enter-scores-title">
-      <div class="card-body">
-        <h2 class="card-title-sm mb-1" id="enter-scores-title"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</h2>
-        <p class="small text-body-secondary">Pick a class and subject to open its score sheet.</p>
-        <form method="get" action="{% url 'assessments:enter_scores' %}">
-          {% include "assessments/partials/_picker_fields.html" with form=picker main_cols="col-12 col-md-6 col-xl-12" %}
-          <button type="submit" class="btn btn-primary w-100 mt-3">Open score sheet <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
-        </form>
+{# ---- Day-to-day work ---- #}
+<section class="card panel mb-4" aria-labelledby="work-title">
+  <header class="panel-header"><h2 class="panel-title" id="work-title">Daily work</h2></header>
+  <div class="panel-columns">
+    <div class="panel-col">
+      <div class="d-flex justify-content-between align-items-start gap-3 mb-1">
+        <h3 class="h6 fw-semibold mb-0">Enter scores</h3>
+        <span class="figure fs-5">{{ term.schemes_with_scores }}/{{ term.schemes }}</span>
       </div>
-    </section>
-  </div>
-
-  <div class="col-12 col-md-6 col-xl-4">
-    <section class="card h-100" aria-labelledby="recent-title">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h2 class="card-title-sm mb-0" id="recent-title">Recent registrations</h2>
-          <a class="small" href="{% url 'students:list' %}">View all</a>
-        </div>
-        {% if recent_students %}
-        <ul class="list-unstyled mb-0">
-          {% for s in recent_students %}
-          <li class="d-flex align-items-center gap-2 py-2{% if not forloop.last %} border-bottom{% endif %}">
-            <span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span>
-            <a class="flex-grow-1 text-truncate text-decoration-none text-body" href="{{ s.get_absolute_url }}">
-              <strong>{{ s.full_name }}</strong><br><small class="text-body-secondary">{{ s.student_id }} · {{ s.school_class.name }}</small>
-            </a>
-            <small class="text-body-secondary text-nowrap">{{ s.created_at|naturalday }}</small>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="text-body-secondary small mb-2">No students registered yet.</p>
-        <a href="{% url 'students:create' %}" class="btn btn-sm btn-outline-primary">Register the first student</a>
-        {% endif %}
+      <p class="text-body-secondary small">Pick a class and subject to open its score sheet for the whole class.</p>
+      <form method="get" action="{% url 'assessments:enter_scores' %}">
+        {% include "assessments/partials/_picker_fields.html" with form=picker main_cols="col-12 col-md-6" %}
+        <button type="submit" class="btn btn-primary mt-3">Open score sheet</button>
+      </form>
+    </div>
+    <div class="panel-col">
+      <div class="d-flex justify-content-between align-items-start gap-3 mb-1">
+        <h3 class="h6 fw-semibold mb-0">Recent registrations</h3>
+        <a class="small" href="{% url 'students:list' %}">View all</a>
       </div>
-    </section>
-  </div>
-
-  <div class="col-12 col-md-6 col-xl-4">
-    <section class="card h-100" aria-labelledby="class-sizes-title">
-      <div class="card-body">
-        <h2 class="card-title-sm mb-3" id="class-sizes-title">Students per class</h2>
-        {% for school_class, count, pct in class_sizes %}
-        <div class="bar-row">
-          <a class="text-truncate text-decoration-none" href="{{ school_class.get_absolute_url }}">{{ school_class.name }}</a>
-          <div class="bar-track" role="img" aria-label="{{ school_class.name }}: {{ count }} students"><div class="bar-fill" style="width: {{ pct }}%"></div></div>
-          <span class="text-end fw-semibold">{{ count }}</span>
-        </div>
+      {% if recent_students %}
+      <ul class="list-unstyled mb-3">
+        {% for s in recent_students %}
+        <li class="d-flex align-items-center gap-2 py-2{% if not forloop.last %} border-bottom{% endif %}">
+          <span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span>
+          <a class="flex-grow-1 text-truncate text-decoration-none" href="{{ s.get_absolute_url }}">
+            <strong>{{ s.full_name }}</strong><br><small class="text-body-secondary mono">{{ s.student_id }}</small> <small class="text-body-secondary">· {{ s.school_class.name }}</small>
+          </a>
+          <small class="text-body-secondary text-nowrap">{{ s.created_at|naturalday }}</small>
+        </li>
         {% endfor %}
-      </div>
-    </section>
+      </ul>
+      {% else %}
+      <p class="text-body-secondary small">No students registered yet.</p>
+      {% endif %}
+      <a href="{% url 'students:create' %}" class="btn btn-outline-primary">Register student</a>
+    </div>
   </div>
-</div>
+</section>
+
+<section class="card panel" aria-labelledby="class-sizes-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="class-sizes-title">Students per class</h2>
+    <span class="panel-meta figure">{{ stats.students }} active</span>
+  </header>
+  <div class="panel-body row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2">
+    {% for school_class, count, pct in class_sizes %}
+    <div class="col"><div class="bar-row">
+      <a class="text-truncate text-decoration-none" href="{{ school_class.get_absolute_url }}">{{ school_class.name }}</a>
+      <div class="bar-track" role="img" aria-label="{{ school_class.name }}: {{ count }} students"><div class="bar-fill" style="width: {{ pct }}%"></div></div>
+      <span class="text-end figure">{{ count }}</span>
+    </div></div>
+    {% endfor %}
+  </div>
+</section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/activity_chart.js' %}"></script>{% endblock %}

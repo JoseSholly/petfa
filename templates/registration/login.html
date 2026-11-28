@@ -13,8 +13,8 @@
   <div class="card login-card shadow-sm">
     <div class="card-body p-4 p-sm-5">
       <div class="text-center mb-4">
-        <span class="brand-mark brand-mark-lg mb-3" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
-        <p class="text-uppercase small fw-semibold text-body-secondary mb-1 letter-wide">School administration</p>
+        <a href="{% url 'landing' %}" class="brand-mark brand-mark-lg mb-3 text-decoration-none" aria-label="{{ SCHOOL_NAME }} home">PET</a>
+        <p class="eyebrow mb-1">School administration</p>
         <h1 class="h4 mb-1">{{ SCHOOL_NAME }}</h1>
         <p class="text-body-secondary mb-0">Sign in to manage students and assessments.</p>
       </div>
@@ -28,7 +28,7 @@
         <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>
         {% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Please enter your username and password.{% endif %}
       </div>
-      {% elif next and not user.is_authenticated %}
+      {% elif next and next != "/dashboard/" and not user.is_authenticated %}
       <div class="alert alert-info py-2 small" role="status">Please sign in to continue.</div>
       {% endif %}
 
@@ -38,12 +38,12 @@
         <div class="mb-3">
           <label class="form-label" for="id_username">Username</label>
           <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="text" name="username" id="id_username"
-                 value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" required autofocus>
+                 value="{% firstof form.username.value request.GET.username %}" autocomplete="username" autocapitalize="none" required{% if not request.GET.username %} autofocus{% endif %}>
         </div>
         <div class="mb-4">
           <label class="form-label" for="id_password">Password</label>
           <div class="input-group">
-            <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="password" name="password" id="id_password" autocomplete="current-password" required>
+            <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="password" name="password" id="id_password" autocomplete="current-password" required{% if request.GET.username %} autofocus{% endif %}>
             <button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-controls="id_password" aria-pressed="false" aria-label="Show password">
               <i class="bi bi-eye" aria-hidden="true"></i>
             </button>

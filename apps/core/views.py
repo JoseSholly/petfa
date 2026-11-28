@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -9,8 +10,17 @@ from .preferences import get_prefs
 from .services import DashboardService
 
 
+@login_not_required
+def landing(request):
+    """Public landing page. Signed-in staff go straight to the dashboard."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    return render(request, "landing.html")
+
+
 def dashboard(request):
     service = DashboardService()
+    activity = service.score_activity()
     prefs = get_prefs(request)
     picker = ScorePickerForm(initial={
         "school_class": prefs.get("school_class"),
@@ -19,6 +29,9 @@ def dashboard(request):
     })
     return render(request, "dashboard/index.html", {
         "stats": service.stats(),
+        "term": service.term_snapshot(),
+        "activity": activity,
+        "chart_points": [[p.label, p.value, p.x, p.y] for p in activity.chart.points],
         "recent_students": service.recent_students(),
         "class_sizes": service.students_per_class(),
         "picker": picker,

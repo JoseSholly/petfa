@@ -1,0 +1,187 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ SCHOOL_NAME }} · Student records &amp; assessment</title>
+  <meta name="description" content="PETFA's student records and assessment system: register pupils, set up tests and exams, enter scores for a whole class and see grades instantly.">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+</head>
+<body class="landing">
+<a class="visually-hidden-focusable skip-link" href="#main">Skip to main content</a>
+
+<header class="lp-nav">
+  <div class="lp-container d-flex align-items-center gap-3">
+    <a class="lp-logo" href="{% url 'landing' %}" aria-label="{{ SCHOOL_NAME }} home">
+      <span class="brand-mark" aria-hidden="true">PET</span><span>{{ SCHOOL_NAME }}</span>
+    </a>
+    <nav class="lp-links d-none d-md-flex" aria-label="Page sections">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#classes">Classes</a>
+    </nav>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <a class="btn btn-outline-primary btn-sm d-none d-sm-inline-flex" href="{% url 'login' %}">Log in</a>
+      <a class="btn btn-primary btn-sm" href="{% url 'login' %}">Staff sign in</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  {# ---------------- Hero + canvas ---------------- #}
+  <section class="lp-hero" aria-labelledby="hero-title">
+    <div class="lp-glow" aria-hidden="true"></div>
+
+    <div class="lp-hero-copy">
+      <h1 id="hero-title">Every score, every pupil,<br class="d-none d-sm-inline"> in one place</h1>
+      <p class="lp-lead">The records and assessment system for {{ SCHOOL_NAME }}. Register pupils, set up tests and exams, enter a whole class's scores and see grades the moment you save — on a phone or a laptop.</p>
+      <form class="lp-cta" method="get" action="{% url 'login' %}">
+        <label for="lp-username" class="visually-hidden">Staff username</label>
+        <input id="lp-username" class="form-control form-control-lg" type="text" name="username" placeholder="Enter your staff username" autocomplete="username" autocapitalize="none">
+        <button class="btn btn-primary btn-lg" type="submit">Sign in to {{ SCHOOL_NAME }}</button>
+      </form>
+      <p class="lp-note">Accounts are created by the school administrator.</p>
+    </div>
+
+    <div class="lp-canvas">
+      {# Connectors between cards (desktop only) #}
+      <svg class="lp-links-svg" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M250 120 C 360 120, 380 300, 470 330" />
+        <path d="M260 410 C 360 420, 400 380, 470 370" />
+        <path d="M730 340 C 820 330, 860 150, 940 150" />
+        <circle cx="250" cy="120" r="5" /><circle cx="940" cy="150" r="5" /><circle cx="260" cy="410" r="5" />
+      </svg>
+
+      {# Score sheet mock #}
+      <article class="lp-card lp-card-sheet" aria-label="Example score sheet">
+        <header class="lp-card-head"><i class="bi bi-table" aria-hidden="true"></i>Score sheet · Primary 3 Maths</header>
+        <table class="lp-mini-table">
+          <thead><tr><th scope="col">Pupil</th><th scope="col">T1</th><th scope="col">T2</th><th scope="col">T3</th><th scope="col">Exam</th><th scope="col">Total</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ada</th><td>8</td><td>7</td><td>9</td><td>56</td><td><span class="lp-pill lp-pill-a">80 A</span></td></tr>
+            <tr><th scope="row">David</th><td>6</td><td>8</td><td>7</td><td>48</td><td><span class="lp-pill lp-pill-c">69 C</span></td></tr>
+            <tr><th scope="row">Grace</th><td>9</td><td>10</td><td>8</td><td>63</td><td><span class="lp-pill lp-pill-a">90 A</span></td></tr>
+            <tr><th scope="row">Tunde</th><td>5</td><td>4</td><td>6</td><td>30</td><td><span class="lp-pill lp-pill-e">45 E</span></td></tr>
+          </tbody>
+        </table>
+      </article>
+
+      {# Student ID mock #}
+      <article class="lp-card lp-card-id" aria-label="Example student ID">
+        <header class="lp-card-head"><i class="bi bi-person-badge" aria-hidden="true"></i>Student ID</header>
+        <div class="d-flex align-items-center gap-2">
+          <span class="avatar avatar-sm" aria-hidden="true">AO</span>
+          <div class="lh-sm"><strong>Ada Okafor</strong><br><small class="text-body-secondary">Primary 3 · Admitted 2026/2027</small></div>
+        </div>
+        <div class="student-id-badge mt-2">PET/2026/0001</div>
+      </article>
+
+      {# Assessment setup mock — the centrepiece #}
+      <article class="lp-card lp-card-setup" aria-label="Example assessment setup">
+        <div class="lp-tools" aria-hidden="true">
+          <span class="lp-tool t1"><i class="bi bi-people"></i></span>
+          <span class="lp-tool t2"><i class="bi bi-journal-text"></i></span>
+          <span class="lp-tool t3"><i class="bi bi-ui-checks-grid"></i></span>
+          <span class="lp-tool t4"><i class="bi bi-bar-chart-line"></i></span>
+        </div>
+        <p class="lp-setup-title">Set up Mathematics for Primary 3 — First Term</p>
+        <div class="lp-chips">
+          <span class="lp-chip">Test 1 <b>10</b></span><span class="lp-chip">Test 2 <b>10</b></span><span class="lp-chip">Test 3 <b>10</b></span>
+          <span class="lp-chip lp-chip-exam">Exam <b>70</b></span>
+        </div>
+        <div class="lp-setup-foot"><span><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Total 100 / 100</span><span class="lp-send" aria-hidden="true"><i class="bi bi-arrow-up"></i></span></div>
+      </article>
+
+      {# Results mock #}
+      <article class="lp-card lp-card-results" aria-label="Example grade distribution">
+        <header class="lp-card-head"><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Results · class average 73.8</header>
+        <div class="lp-bars">
+          <div><span>A</span><i style="--w: 75%"></i><b>3</b></div>
+          <div><span>B</span><i style="--w: 10%"></i><b>0</b></div>
+          <div><span>C</span><i style="--w: 25%"></i><b>1</b></div>
+          <div><span>D</span><i style="--w: 25%"></i><b>1</b></div>
+          <div><span>E</span><i style="--w: 25%"></i><b>1</b></div>
+        </div>
+      </article>
+
+      {# Collaborator tags #}
+      <span class="lp-cursor lp-cursor-1" aria-hidden="true"><i class="bi bi-cursor-fill"></i>Mrs. Bello</span>
+      <span class="lp-cursor lp-cursor-2" aria-hidden="true"><i class="bi bi-cursor-fill"></i>Mr. Eze</span>
+    </div>
+  </section>
+
+  {# ---------------- Classes strip (in place of a logo wall) ---------------- #}
+  <section class="lp-strip" id="classes" aria-labelledby="classes-title">
+    <h2 class="visually-hidden" id="classes-title">Classes covered</h2>
+    <p class="eyebrow text-center mb-3">Built for every class at {{ SCHOOL_NAME }}</p>
+    <ul class="lp-wordmarks">
+      <li>Creche</li><li>Nursery 1</li><li>Nursery 2</li><li>Primary 1</li><li>Primary 2</li>
+      <li>Primary 3</li><li>Primary 4</li><li>Primary 5</li><li>Primary 6</li>
+    </ul>
+  </section>
+
+  {# ---------------- Features ---------------- #}
+  <section class="lp-section" id="features" aria-labelledby="features-title">
+    <div class="lp-container">
+      <p class="eyebrow">Features</p>
+      <h2 class="lp-h2" id="features-title">Everything a term needs, nothing it doesn't</h2>
+      <div class="row g-3 mt-2">
+        <div class="col-12 col-md-6 col-xl-3"><div class="card lp-feature h-100"><div class="card-body">
+          <span class="lp-feature-icon" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
+          <h3 class="h6">Student records &amp; IDs</h3>
+          <p>Every pupil gets a permanent PETFA ID like <span class="mono">PET/2026/0001</span>. Search by name or ID in a second.</p>
+        </div></div></div>
+        <div class="col-12 col-md-6 col-xl-3"><div class="card lp-feature h-100"><div class="card-body">
+          <span class="lp-feature-icon" aria-hidden="true"><i class="bi bi-sliders"></i></span>
+          <h3 class="h6">Flexible assessments</h3>
+          <p>Choose how many tests and their marks. The exam takes the rest of the 100 automatically — no spreadsheets.</p>
+        </div></div></div>
+        <div class="col-12 col-md-6 col-xl-3"><div class="card lp-feature h-100"><div class="card-body">
+          <span class="lp-feature-icon" aria-hidden="true"><i class="bi bi-lightning-charge"></i></span>
+          <h3 class="h6">Whole-class score entry</h3>
+          <p>One grid for the whole class with live totals and grades. Saves everything at once, and refuses impossible marks.</p>
+        </div></div></div>
+        <div class="col-12 col-md-6 col-xl-3"><div class="card lp-feature h-100"><div class="card-body">
+          <span class="lp-feature-icon" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
+          <h3 class="h6">Results by session &amp; term</h3>
+          <p>Each pupil's profile shows every term's results, averages and grades, ready to filter and print.</p>
+        </div></div></div>
+      </div>
+    </div>
+  </section>
+
+  {# ---------------- How it works ---------------- #}
+  <section class="lp-section lp-section-alt" id="how-it-works" aria-labelledby="how-title">
+    <div class="lp-container">
+      <p class="eyebrow">How it works</p>
+      <h2 class="lp-h2" id="how-title">From registration to report in four steps</h2>
+      <ol class="lp-steps">
+        <li><span class="lp-step-n mono">01</span><h3 class="h6">Register pupils</h3><p>Add each pupil to their class. Their PETFA ID is created for you.</p></li>
+        <li><span class="lp-step-n mono">02</span><h3 class="h6">Assign subjects</h3><p>Pick which subjects each class takes, from Creche to Primary 6.</p></li>
+        <li><span class="lp-step-n mono">03</span><h3 class="h6">Set up tests &amp; exam</h3><p>Decide the tests for the term; the exam marks are worked out for you.</p></li>
+        <li><span class="lp-step-n mono">04</span><h3 class="h6">Enter scores, see grades</h3><p>Type the class's scores and grades appear instantly, with class averages.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="lp-final" aria-labelledby="final-title">
+    <div class="lp-container text-center">
+      <h2 class="lp-h2" id="final-title">Ready for this term?</h2>
+      <p class="lp-lead mx-auto">Sign in with your staff account to get started.</p>
+      <a class="btn btn-primary btn-lg" href="{% url 'login' %}">Staff sign in</a>
+    </div>
+  </section>
+</main>
+
+<footer class="lp-footer">
+  <div class="lp-container d-flex flex-wrap justify-content-between gap-2">
+    <span class="d-flex align-items-center gap-2"><span class="brand-mark" aria-hidden="true">PET</span>{{ SCHOOL_NAME }} · Student records &amp; assessment</span>
+    <span class="text-body-secondary mono small">{{ CURRENT_SESSION }} · {{ CURRENT_TERM_LABEL }}</span>
+  </div>
+</footer>
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+</body>
+</html>
