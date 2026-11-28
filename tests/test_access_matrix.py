@@ -33,6 +33,10 @@ OBJECT_ROUTES = {
     "staff_reset_password": "profile",
     "staff_set_active": "profile",
     "staff_assignments": "profile",
+    "reports:class": "class",
+    "reports:remarks": "class",
+    "reports:print": "class",
+    "reports:student": "pupil",
 }
 ALLOWED_OK = {200, 302, 405}
 

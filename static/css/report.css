@@ -1,0 +1,57 @@
+/* PETFA report cards: one A4 page per pupil. Black on white, monospace figures. */
+@page { size: A4; margin: 12mm; }
+:root { --ink: #111; --muted: #555; --line: #cfcfcf; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #eee; }
+.mono { font-family: var(--mono); }
+.rc-toolbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 1rem; background: #111; color: #fff; }
+.rc-toolbar a, .rc-toolbar button { color: #fff; background: none; border: 1px solid #555; border-radius: 99px; padding: .4rem .9rem; font: inherit; text-decoration: none; cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; gap: .35rem; }
+.rc-toolbar button { background: #fff; color: #111; border-color: #fff; font-weight: 600; }
+.rc-toolbar span { font-size: 12px; color: #ccc; }
+main { padding: 16px; }
+.report-card { background: #fff; width: 100%; max-width: 186mm; margin: 0 auto 16px; padding: 10mm; box-shadow: 0 1px 4px rgba(0,0,0,.15); break-after: page; page-break-after: always; }
+.report-card:last-child { break-after: auto; page-break-after: auto; }
+.rc-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
+.rc-mark { width: 44px; height: 44px; border-radius: 10px; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.rc-school { display: flex; flex-direction: column; }
+.rc-school strong { font-size: 18px; letter-spacing: .02em; }
+.rc-school span, .rc-school em { color: var(--muted); font-size: 12px; }
+.rc-title { text-align: right; display: flex; flex-direction: column; }
+.rc-kicker { font-family: var(--mono); text-transform: uppercase; letter-spacing: .14em; font-size: 10px; color: var(--muted); }
+.rc-title strong { font-size: 15px; }
+.rc-pupil { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 10px 0; border: 1px solid var(--line); }
+.rc-pupil div { padding: 6px 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.rc-pupil div:nth-child(3n) { border-right: 0; }
+.rc-pupil div:nth-last-child(-n+3) { border-bottom: 0; }
+.rc-pupil dt { font-family: var(--mono); text-transform: uppercase; letter-spacing: .1em; font-size: 9px; color: var(--muted); }
+.rc-pupil dd { margin: 2px 0 0; font-weight: 600; }
+.rc-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.rc-table th, .rc-table td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; font-family: var(--mono); font-size: 12px; }
+.rc-table thead th { background: #f2f2f2; font-family: inherit; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+.rc-table tbody th { text-align: left; font-family: inherit; font-weight: 600; }
+.rc-table small { color: var(--muted); font-family: inherit; font-size: 10px; }
+.rc-table .strong { font-weight: 700; }
+.rc-key { font-size: 10.5px; color: var(--muted); margin: 8px 0; }
+.rc-remarks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.rc-remarks > div { border: 1px solid var(--line); padding: 8px; min-height: 30mm; display: flex; flex-direction: column; }
+.rc-remarks p { flex: 1; margin: 4px 0 8px; }
+.rc-label { font-family: var(--mono); text-transform: uppercase; letter-spacing: .1em; font-size: 9px; color: var(--muted); }
+.rc-sign { font-size: 11px; color: var(--muted); }
+.rc-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; }
+.rc-empty { text-align: center; padding: 3rem; }
+@media screen and (max-width: 640px) {
+  main { padding: 8px; }
+  .report-card { padding: 14px; }
+  .rc-head { grid-template-columns: auto 1fr; }
+  .rc-title { grid-column: 1 / -1; text-align: left; }
+  .rc-pupil { grid-template-columns: 1fr 1fr; }
+  .rc-pupil div { border-right: 1px solid var(--line) !important; border-bottom: 1px solid var(--line) !important; }
+  .rc-remarks { grid-template-columns: 1fr; }
+  .rc-table-wrap, .rc-table { display: block; overflow-x: auto; }
+}
+@media print {
+  body { background: #fff; }
+  .rc-toolbar { display: none; }
+  main { padding: 0; }
+  .report-card { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+}

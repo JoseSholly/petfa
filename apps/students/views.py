@@ -106,6 +106,14 @@ def student_detail(request, uuid):
     service = StudentResultService(student, scope=policy.score_q())
     filters = SessionTermFilterForm(request.GET or None, sessions=service.sessions())
     session, term = filters.selected()
+    # Which class+session report cards this user may open ("<class id>:<session>"); None means all.
+    report_keys = set()
+    if policy.can(Capability.PRINT_REPORT_CARDS):
+        report_keys = (
+            None
+            if policy.is_admin
+            else {f"{cid}:{year}" for (cid, year), subjects in policy.scope.items() if subjects is None}
+        )
     return render(
         request,
         "students/detail.html",
@@ -113,6 +121,7 @@ def student_detail(request, uuid):
             "student": student,
             "history": StudentService.class_history(student, policy=policy),
             "can_edit": policy.can(Capability.EDIT_STUDENTS),
+            "report_keys": report_keys,
             "filters": filters,
             "filtered": bool(session or term),
             "sessions": service.by_session(session, term),

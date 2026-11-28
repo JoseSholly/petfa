@@ -27,6 +27,7 @@ NAV_SECTIONS = {
         {"staff_list", "staff_create", "staff_detail", "staff_edit", "staff_credentials", "staff_assignments"},
     ),
     "account": ("core", {"my_account", "account_password"}),
+    "reports": ("reports", None),
 }
 
 

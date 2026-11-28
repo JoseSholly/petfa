@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Report cards{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="page-kicker">Results</p><h1>Report cards</h1></div></div>
+{% if classes %}
+<form method="get" class="card panel" style="max-width: 40rem">
+  <header class="panel-header"><h2 class="panel-title">Choose a class and term</h2></header>
+  <div class="panel-body">
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label" for="rc-class">Class</label>
+        <select id="rc-class" name="school_class" class="form-select" required>
+          {% for c in classes %}<option value="{{ c.uuid }}"{% if c.uuid|stringformat:'s' == selected_class %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label" for="rc-session">Session</label>
+        <select id="rc-session" name="session" class="form-select">
+          {% for s in sessions %}<option value="{{ s }}"{% if s == session %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6">
+        <label class="form-label" for="rc-term">Term</label>
+        <select id="rc-term" name="term" class="form-select">
+          {% for v, l in terms %}<option value="{{ v }}"{% if v == term %} selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>The Third Term report is cumulative: it shows every term of the session and the promotion outcome.</p>
+  </div>
+  <footer class="panel-footer justify-content-end"><button class="btn btn-primary" type="submit">Open report cards</button></footer>
+</form>
+{% else %}
+<div class="card panel" style="max-width: 40rem"><div class="panel-body text-center py-5">
+  <i class="bi bi-journal-x fs-1 text-body-secondary" aria-hidden="true"></i>
+  <p class="mt-2 mb-0">Report cards are available to class teachers. You're not class teacher of any class yet.</p>
+</div></div>
+{% endif %}
+{% endblock %}

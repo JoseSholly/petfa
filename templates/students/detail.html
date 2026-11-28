@@ -96,6 +96,11 @@
         <div>
           <h4 class="h6 mb-0" id="term-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ term.term_label }}</h4>
           <small class="text-body-secondary">{{ term.school_class.name }} · {{ term.subjects|length }} subject{{ term.subjects|length|pluralize }}{% if term.incomplete_count %} · {{ term.incomplete_count }} in progress{% endif %}</small>
+          {% with key=term.school_class.id|stringformat:"s"|add:":"|add:session.academic_year %}
+          {% if report_keys is None or key in report_keys %}
+          <a class="d-inline-block small mt-1 no-print" href="{% url 'reports:student' student.uuid %}?session={{ session.academic_year }}&term={{ term.term }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Report card</a>
+          {% endif %}
+          {% endwith %}
         </div>
         <div class="text-end">
           <span class="d-block small text-body-secondary">Average</span>

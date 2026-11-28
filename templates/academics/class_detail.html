@@ -11,6 +11,7 @@
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
     {% if can.register_students %}<a href="{% url 'students:create' %}?class={{ school_class.uuid }}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>{% endif %}
     {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}?class={{ school_class.uuid }}" class="btn btn-outline-primary flex-fill"><i class="bi bi-ui-checks-grid me-1" aria-hidden="true"></i>Set up assessment</a>{% endif %}
+    {% if can_reports %}<a href="{% url 'reports:class' school_class.uuid %}?session={{ session }}" class="btn btn-outline-primary flex-fill"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Report cards</a>{% endif %}
   </div>
 </div>
 

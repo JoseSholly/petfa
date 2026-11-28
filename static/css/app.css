@@ -389,3 +389,11 @@ a.topbar-icon:hover { background: var(--app-hover); }
 .sheet-chip:hover { border-color: var(--app-ink); }
 .sheet-chip.has-scores { background: #f0fdf4; border-color: #86efac; }
 @media (max-width: 575.98px) { .my-class-row { padding: .85rem 1rem; } }
+
+/* Report cards (screen pages) */
+.rc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem 1rem; align-items: center; padding: .85rem 1.5rem; border-bottom: 1px solid var(--app-border); }
+.rc-row:last-child { border-bottom: 0; }
+.rc-figures { display: flex; flex-direction: column; align-items: flex-end; }
+.remark-row { display: grid; grid-template-columns: 1fr; gap: .6rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--app-border); }
+@media (min-width: 992px) { .remark-row { grid-template-columns: 16rem 1fr; } }
+@media (max-width: 575.98px) { .rc-row, .remark-row { padding: .85rem 1rem; } }

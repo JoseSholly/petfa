@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Report cards · {{ report.school_class.name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'reports:index' %}">Report cards</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ report.school_class.name }}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-kicker">{{ report.term_label }} · {{ report.academic_year }}{% if report.cumulative %} · Cumulative{% endif %}</p>
+    <h1>{{ report.school_class.name }} report cards</h1>
+  </div>
+  <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
+    {% if can_edit_remarks %}<a class="btn btn-outline-primary flex-fill" href="{% url 'reports:remarks' report.school_class.uuid %}{{ qs }}"><i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Edit remarks</a>{% endif %}
+    <a class="btn btn-primary flex-fill" href="{% url 'reports:print' report.school_class.uuid %}{{ qs }}" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print whole class</a>
+  </div>
+</div>
+
+<section class="card panel" aria-labelledby="rc-title">
+  <header class="panel-header flex-wrap">
+    <h2 class="panel-title" id="rc-title">{{ report.cards|length }} pupil{{ report.cards|length|pluralize }}</h2>
+    <form method="get" class="results-filter" aria-label="Change term">
+      <label class="visually-hidden" for="rc-term">Term</label>
+      <select id="rc-term" name="term" class="form-select" onchange="this.form.requestSubmit()">
+        {% for v, l in report.terms %}<option value="{{ v }}"{% if v == report.term %} selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+      <input type="hidden" name="session" value="{{ report.academic_year }}">
+      <noscript><button class="btn btn-primary" type="submit">Show</button></noscript>
+    </form>
+  </header>
+  {% if report.cards %}
+  <ul class="list-unstyled mb-0">
+    {% for card in report.cards %}
+    <li class="rc-row">
+      <div class="min-w-0">
+        <span class="fw-semibold">{{ card.student.full_name }}</span>
+        <span class="mono small text-body-secondary ms-1">{{ card.student.student_id }}</span>
+        <span class="d-block small text-body-secondary">
+          {% if card.has_results %}{% if card.remarks_saved %}<i class="bi bi-check2 me-1" aria-hidden="true"></i>Remarks written{% else %}Suggested remarks{% endif %}{% else %}No results yet{% endif %}
+          {% if card.outcome %} · {{ card.outcome }}{% endif %}
+        </span>
+      </div>
+      <div class="rc-figures">
+        {% if card.has_results %}
+        <span><span class="figure fs-5">{{ card.average|score }}</span> <span class="grade {{ card.grade|grade_class }}">{{ card.grade.grade }}</span></span>
+        <span class="small text-body-secondary">{{ card.position|ordinal }} of {{ card.out_of }}</span>
+        {% else %}<span class="small text-body-secondary">—</span>{% endif %}
+      </div>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'reports:student' card.student.uuid %}{{ qs }}" target="_blank" rel="noopener">View<span class="visually-hidden"> {{ card.student.full_name }}'s card</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="panel-body text-center small text-body-secondary py-5">No pupils were in {{ report.school_class.name }} in {{ report.academic_year }}.</div>
+  {% endif %}
+</section>
+{% endblock %}

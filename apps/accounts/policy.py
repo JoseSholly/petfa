@@ -125,6 +125,16 @@ class AccessPolicy:
             q |= part
         return qs.filter(q)
 
+    def report_classes(self, qs, session: str | None = None):
+        """Classes whose report cards the user may see: every class for Admins; for staff,
+        only classes where they are class teacher (a report card shows every subject)."""
+        if self.is_admin:
+            return qs
+        ids = {
+            cid for (cid, year), subjects in self.scope.items() if subjects is None and (not session or year == session)
+        }
+        return qs.filter(id__in=ids)
+
     def score_q(self, prefix: str = "component__scheme__") -> Q | None:
         """Scores the user may see (results on profiles)."""
         return self.scheme_q(prefix)

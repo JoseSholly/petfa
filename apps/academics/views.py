@@ -10,7 +10,7 @@ from apps.accounts.services import AuditService
 from apps.students.services import current_session
 
 from .forms import AssignSubjectsForm, SubjectForm
-from .models import ClassSubject, Subject
+from .models import ClassSubject, SchoolClass, Subject
 from .services import ClassService, SubjectAllocationService
 
 
@@ -29,10 +29,20 @@ def class_detail(request, uuid):
     assigned_ids = {cs.subject_id for cs in school_class.class_subjects.all()}
     form = AssignSubjectsForm(initial={"school_class": school_class.uuid})
     form.fields["subjects"].queryset = form.fields["subjects"].queryset.exclude(id__in=assigned_ids)
+    can_reports = (
+        policy.can(Capability.PRINT_REPORT_CARDS)
+        and policy.report_classes(SchoolClass.objects.filter(pk=school_class.pk), current_session()).exists()
+    )
     return render(
         request,
         "academics/class_detail.html",
-        {"school_class": school_class, "assign_form": form, "can_manage": policy.is_admin},
+        {
+            "school_class": school_class,
+            "assign_form": form,
+            "can_manage": policy.is_admin,
+            "can_reports": can_reports,
+            "session": current_session(),
+        },
     )
 
 
