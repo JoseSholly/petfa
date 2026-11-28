@@ -23,7 +23,7 @@
     {% if not report.cumulative %}<div><dt>Total</dt><dd class="mono">{{ card.total|score }}</dd></div>{% endif %}
   </dl>
 
-  <table class="rc-table">
+  <table class="rc-table" tabindex="0" aria-label="Subject results for {{ card.student.full_name }}">
     <caption class="visually-hidden">Subject results</caption>
     {% if report.cumulative %}
     <thead><tr><th scope="col">Subject</th><th scope="col">1st term</th><th scope="col">2nd term</th><th scope="col">3rd term</th><th scope="col">Average</th><th scope="col">Class avg</th><th scope="col">Pos.</th><th scope="col">Grade</th></tr></thead>

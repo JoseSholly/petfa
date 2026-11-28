@@ -69,7 +69,7 @@ def settings_view(request):
     form = SchoolSettingsForm(request.POST or None, instance=school)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, f"Pass mark saved: {school.pass_mark:g}.")
+        messages.success(request, "Settings saved.")
         return redirect("settings")
     return render(
         request,

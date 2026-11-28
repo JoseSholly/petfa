@@ -36,6 +36,23 @@ uv run python manage.py runserver
 
 Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
 
+## Report cards
+
+Open **Report cards** in the sidebar, then choose a class, a session and a term.
+
+- **The class page** lists each pupil's average, grade and position (e.g. "3rd of 28"). From there you can edit remarks, open one pupil's card, or **Print whole class**.
+- **Printing:** each card is one A4 page, and the browser's Print or Save as PDF produces the file.
+- **What a card shows:**
+  - every subject's tests, exam and total, with the grade, class average and the pupil's position in that subject
+  - the overall average, grade and class position; ties share a place (1st, 2nd, 2nd, 4th)
+  - a grading key
+  - the class teacher's and head teacher's remarks, with signature lines
+  - the next term's start date
+- **Third Term** cards are cumulative. They show each subject's First, Second and Third Term totals, a session average (the same figure used for promotion), and the promotion outcome once it's confirmed.
+- **Remarks** are pre-filled from the pupil's grade and can be edited for the whole class on one page. Class teachers write their own remark, and only Admins write the head teacher's remark.
+- **Who can see report cards:** only Admins and a class's **class teacher**. Subject teachers can't see them, because a card shows every subject. Staff also need the *Print report cards* permission, and editing remarks needs *Write teacher remarks*.
+- **Settings → General** holds the details printed on every card: school address, motto, head teacher's name and the date next term begins.
+
 ## Accounts, roles and access
 
 - **Sign-in is by email and password.** There's no "forgot password" page; an Admin resets passwords.
