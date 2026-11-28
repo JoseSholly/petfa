@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from apps.academics.models import ClassSubject
 from apps.core.terms import TERM_CHOICES
@@ -105,9 +106,16 @@ class ScoreEntryService:
         return self._components
 
     def roster(self) -> list[Student]:
+        """Pupils who were in the scheme's class in the scheme's session (from class history),
+        so a sheet stays correct after promotion. Graduated pupils remain on their last sheets."""
         if self._roster is None:
             self._roster = list(
-                Student.objects.active().filter(school_class_id=self.scheme.class_subject.school_class_id)
+                Student.objects.filter(
+                    enrollments__school_class_id=self.scheme.class_subject.school_class_id,
+                    enrollments__academic_year=self.scheme.academic_year,
+                )
+                .filter(Q(active=True) | ~Q(graduated_session=""))
+                .order_by("last_name", "first_name")
             )
         return self._roster
 
@@ -126,12 +134,14 @@ class ScoreEntryService:
 
         A ``None`` value clears an existing score.
         """
-        class_id = self.scheme.class_subject.school_class_id
+        roster_ids = {s.id for s in self.roster()}
         component_ids = {c.id for c in self.components()}
         errors = []
         for (student, component), value in data.items():
-            if student.school_class_id != class_id:
-                errors.append(f"{student.full_name} is not in {self.scheme.school_class}.")
+            if student.id not in roster_ids:
+                errors.append(
+                    f"{student.full_name} is not in {self.scheme.school_class} for {self.scheme.academic_year}."
+                )
             if component.id not in component_ids:
                 errors.append(f"{component.name} does not belong to this assessment.")
             if value is not None and not (0 <= value <= component.max_mark):

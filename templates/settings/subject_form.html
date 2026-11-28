@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{% if subject %}{{ subject.name }}{% else %}New subject{% endif %} · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<form method="post" novalidate class="card panel" style="max-width: 52rem">
+  {% csrf_token %}
+  <header class="panel-header">
+    <h2 class="panel-title">{% if subject %}Edit {{ subject.name }}{% else %}New subject{% endif %}</h2>
+    <a class="small" href="{% url 'academics:subject_list' %}">All subjects</a>
+  </header>
+  <div class="panel-body">
+    {% include "partials/_form_errors.html" %}
+    <div class="row g-3">
+      <div class="col-12 col-md-8">{% include "partials/_field.html" with field=form.name wrapper="" %}</div>
+      <div class="col-12 col-md-4">{% include "partials/_field.html" with field=form.code wrapper="" %}</div>
+    </div>
+    <hr>
+    <fieldset>
+      <legend class="form-label">{{ form.classes.label }}</legend>
+      <p class="form-text mt-0">{{ form.classes.help_text }}</p>
+      <div class="row row-cols-2 row-cols-md-3 g-2">
+        {% for cb in form.classes %}
+        {% with value=cb.data.value|stringformat:"s" %}
+        <div class="col"><div class="form-check class-check">
+          {% if value in locked_classes %}
+            <input type="hidden" name="{{ cb.data.name }}" value="{{ value }}">
+            <input class="form-check-input" type="checkbox" id="{{ cb.id_for_label }}" checked disabled aria-describedby="lock-note">
+            <label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }} <i class="bi bi-lock-fill text-body-secondary" aria-hidden="true"></i></label>
+          {% else %}
+            {{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label>
+          {% endif %}
+        </div></div>
+        {% endwith %}
+        {% endfor %}
+      </div>
+      {% if locked_classes %}<p class="form-text" id="lock-note"><i class="bi bi-lock-fill" aria-hidden="true"></i> Classes with assessments for this subject can't be removed. Switch the subject off instead.</p>{% endif %}
+    </fieldset>
+    <hr>
+    {% include "partials/_field.html" with field=form.active %}
+  </div>
+  <footer class="panel-footer justify-content-end">
+    <a href="{% url 'academics:subject_list' %}" class="btn btn-outline-primary">Cancel</a>
+    {% if not subject %}<button type="submit" name="add_another" value="1" class="btn btn-outline-primary">Save &amp; add another</button>{% endif %}
+    <button type="submit" class="btn btn-primary">Save subject</button>
+  </footer>
+</form>
+{% endblock %}

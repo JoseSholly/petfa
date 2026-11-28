@@ -160,7 +160,8 @@ def hx_class_subjects(request):
     if class_key:
         try:
             options = list(
-                ClassSubject.objects.filter(school_class__uuid=class_key).select_related("subject").order_by("subject__name")
+                ClassSubject.objects.filter(school_class__uuid=class_key, subject__active=True)
+                .select_related("subject").order_by("subject__name")
             )
         except ValidationError:
             options = []

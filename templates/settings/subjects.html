@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Subjects · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<section class="card panel" aria-labelledby="subjects-title">
+  <header class="panel-header flex-wrap">
+    <div class="flex-grow-1" style="flex-basis: 16rem">
+      <h2 class="panel-title" id="subjects-title">Subjects</h2>
+      <p class="small text-body-secondary mb-0">Add subjects, choose the classes that take them, and switch off ones no longer taught.</p>
+    </div>
+    <a href="{% url 'academics:subject_create' %}" class="btn btn-primary text-nowrap"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New subject</a>
+  </header>
+  {% if subjects %}
+  <ul class="list-unstyled mb-0 subject-settings">
+    {% for subject in subjects %}
+    <li class="subject-setting{% if not subject.active %} is-inactive{% endif %}">
+      <div class="min-w-0">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <a class="fw-semibold text-decoration-none" href="{% url 'academics:subject_edit' subject.uuid %}">{{ subject.name }}</a>
+          {% if subject.code %}<span class="mono small text-body-secondary">{{ subject.code }}</span>{% endif %}
+          {% if not subject.active %}<span class="badge badge-soft-secondary">Not taught</span>{% endif %}
+        </div>
+        {% with links=subject.class_subjects.all %}
+        <div class="class-chips mt-1">
+          {% for cs in links %}<span class="class-chip">{{ cs.school_class.name }}</span>{% empty %}<span class="small text-body-secondary">Not offered in any class</span>{% endfor %}
+        </div>
+        {% endwith %}
+      </div>
+      <a href="{% url 'academics:subject_edit' subject.uuid %}" class="btn btn-sm btn-outline-primary">Edit<span class="visually-hidden"> {{ subject.name }}</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="panel-body text-center py-5">
+    <p class="mb-3">No subjects yet.</p>
+    <a href="{% url 'academics:subject_create' %}" class="btn btn-primary">Create the first subject</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

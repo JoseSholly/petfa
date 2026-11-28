@@ -16,7 +16,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
         <span class="student-id-badge"><span class="visually-hidden">Student ID </span>{{ student.student_id }}</span>
         <span class="text-body-secondary">{{ student.school_class.name }}</span>
-        {% if student.active %}<span class="badge badge-status badge-soft-success">Active</span>{% else %}<span class="badge badge-status badge-soft-secondary">Inactive</span>{% endif %}
+        {% include "partials/_status_badge.html" with s=student %}
       </div>
     </div>
   </div>
@@ -42,6 +42,31 @@
     <div><dt>Parent / guardian</dt><dd>{{ student.guardian_name|default:"—" }}</dd></div>
     <div><dt>Phone</dt><dd>{% if student.guardian_phone %}<a href="tel:{{ student.guardian_phone }}" class="mono">{{ student.guardian_phone }}</a>{% else %}—{% endif %}</dd></div>
   </dl>
+</section>
+
+{# ---------------- Class history ---------------- #}
+<section class="card panel mb-4" aria-labelledby="history-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="history-title">Class history</h2>
+    <span class="panel-meta small">{{ history|length }} session{{ history|length|pluralize }}</span>
+  </header>
+  {% if history %}
+  <ol class="class-history">
+    {% for e in history %}
+    <li class="{% if e.is_repeat %}is-repeat{% endif %}">
+      <span class="eyebrow">{{ e.academic_year }}</span>
+      <span class="fw-semibold">{{ e.school_class.name }}</span>
+      {% if e.is_repeat %}<span class="badge badge-soft-warning">Repeating</span>{% endif %}
+      {% if e.outcome == "PROMOTED" %}<span class="small text-body-secondary">Promoted{% if e.session_average is not None %} · avg <span class="figure">{{ e.session_average|score }}</span>{% endif %}</span>
+      {% elif e.outcome == "REPEATED" %}<span class="small text-body-secondary">Kept back to repeat{% if e.session_average is not None %} · avg <span class="figure">{{ e.session_average|score }}</span>{% endif %}</span>
+      {% elif e.outcome == "GRADUATED" %}<span class="small text-body-secondary">Graduated</span>
+      {% else %}<span class="small text-body-secondary">Current session</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="panel-body small text-body-secondary">No class history yet.</div>
+  {% endif %}
 </section>
 
 {# ---------------- Results ---------------- #}

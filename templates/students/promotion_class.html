@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}Promotion · {{ review.school_class.name }}{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+
+<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'students:promotion' %}?session={{ session }}">Promotion {{ session }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ review.school_class.name }}</li>
+</ol></nav>
+
+<form method="post" class="card panel" id="promotion-form" data-confirm="Confirm promotion for {{ review.school_class.name }}? Pupils will move into {{ review.next_year }}.">
+  {% csrf_token %}
+  <input type="hidden" name="session" value="{{ session }}">
+  <header class="panel-header flex-wrap">
+    <div>
+      <h2 class="panel-title">{{ review.school_class.name }} · {{ session }}</h2>
+      <p class="small text-body-secondary mb-0">
+        {% if review.next_class %}Promote → <strong class="text-body">{{ review.next_class.name }}</strong>{% else %}Promote → <strong class="text-body">Graduate</strong>{% endif %}
+        · Repeat → stay in {{ review.school_class.name }} for {{ review.next_year }}
+        {% if review.early_years %}· Early years: everyone moves up unless you choose otherwise{% else %}· Pass mark <span class="figure">{{ review.pass_mark|floatformat:"-2" }}</span>{% endif %}
+      </p>
+    </div>
+    {% if review.pending %}
+    <div class="segmented" role="group" aria-label="Set every pupil">
+      <button type="button" class="segmented-btn px-3" data-set-all="suggested">Use suggestions</button>
+      <button type="button" class="segmented-btn px-3" data-set-all="PROMOTE">All {% if review.next_class %}promote{% else %}graduate{% endif %}</button>
+    </div>
+    {% endif %}
+  </header>
+
+  {% if in_progress and review.pending %}
+  <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 small" role="status"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>This session is still running ({{ CURRENT_TERM_LABEL }}). Averages only include results entered so far.</div>
+  {% endif %}
+  {% if errors %}
+  <div class="alert alert-danger rounded-0 border-0 border-bottom mb-0" role="alert" tabindex="-1" id="form-errors">
+    <ul class="mb-0 small">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if review.rows %}
+  <ul class="list-unstyled mb-0">
+    {% for row in review.rows %}
+    <li class="promo-row">
+      <div class="min-w-0 flex-grow-1">
+        <a class="fw-semibold text-decoration-none" href="{{ row.student.get_absolute_url }}">{{ row.student.full_name }}</a>
+        <span class="mono small text-body-secondary ms-1">{{ row.student.student_id }}</span>
+        <span class="small text-body-secondary d-block">
+          {% if row.average is not None %}Session average <span class="figure text-body">{{ row.average|score }}</span> · {% endif %}{{ row.reason }}
+        </span>
+      </div>
+      {% if row.decided %}
+        {% with o=row.enrollment.outcome %}
+        <span class="badge {% if o == 'REPEATED' %}badge-soft-warning{% else %}badge-soft-success{% endif %}">{{ row.enrollment.get_outcome_display }}</span>
+        {% endwith %}
+      {% else %}
+        {% with chosen_value=chosen|get_item:row.enrollment.id %}
+        <fieldset class="decision" data-suggested="{{ row.suggestion|default:'' }}">
+          <legend class="visually-hidden">Decision for {{ row.student.full_name }}</legend>
+          <input class="btn-check" type="radio" name="d_{{ row.enrollment.uuid }}" id="p_{{ row.enrollment.uuid }}" value="PROMOTE"
+                 {% if chosen_value == 'PROMOTE' or not chosen_value and row.suggestion == 'PROMOTE' %}checked{% endif %}>
+          <label class="btn btn-sm decision-promote" for="p_{{ row.enrollment.uuid }}">{% if review.next_class %}Promote{% else %}Graduate{% endif %}</label>
+          <input class="btn-check" type="radio" name="d_{{ row.enrollment.uuid }}" id="r_{{ row.enrollment.uuid }}" value="REPEAT"
+                 {% if chosen_value == 'REPEAT' or not chosen_value and row.suggestion == 'REPEAT' %}checked{% endif %}>
+          <label class="btn btn-sm decision-repeat" for="r_{{ row.enrollment.uuid }}">Repeat</label>
+        </fieldset>
+        {% endwith %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="panel-body text-center py-5"><p class="mb-0">No pupils were in {{ review.school_class.name }} in {{ session }}.</p></div>
+  {% endif %}
+
+  <footer class="panel-footer">
+    {% if review.pending %}
+      <span class="small text-body-secondary" id="decision-summary" aria-live="polite"></span>
+      <button type="submit" class="btn btn-primary">Confirm {{ review.pending|length }} pupil{{ review.pending|length|pluralize }}</button>
+    {% else %}
+      <span class="small text-body-secondary">Promotion for this class is complete.</span>
+      <a class="btn btn-outline-primary" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
+    {% endif %}
+  </footer>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/promotion.js' %}"></script>{% endblock %}

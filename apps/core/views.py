@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -6,6 +7,8 @@ from apps.assessments.calculations import GradingScale
 from apps.assessments.forms import ScorePickerForm
 from apps.students.services import StudentService
 
+from .forms import SchoolSettingsForm
+from .models import SchoolSettings
 from .preferences import get_prefs
 from .services import DashboardService
 
@@ -47,4 +50,13 @@ def global_search(request):
 
 
 def settings_view(request):
-    return render(request, "dashboard/settings.html", {"grading": GradingScale.default().ranges()})
+    """School settings: promotion pass mark and the grading scale."""
+    school = SchoolSettings.load()
+    form = SchoolSettingsForm(request.POST or None, instance=school)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Pass mark saved: {school.pass_mark:g}.")
+        return redirect("settings")
+    return render(request, "settings/general.html", {
+        "form": form, "grading": GradingScale.default().ranges(), "settings_tab": "general",
+    })

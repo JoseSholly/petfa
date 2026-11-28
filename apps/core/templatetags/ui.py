@@ -12,9 +12,10 @@ GRADE_CLASSES = {
 
 NAV_SECTIONS = {
     "dashboard": ("core", {"dashboard"}),
-    "students": ("students", None),
+    "students": ("students", {"list", "create", "detail", "edit"}),
+    "promotion": ("students", {"promotion", "promotion_class"}),
     "classes": ("academics", {"class_list", "class_detail"}),
-    "subjects": ("academics", {"subject_list", "subject_create", "assign", "unassign"}),
+    "subjects": ("academics", {"subject_list", "subject_create", "subject_edit", "assign", "unassign"}),
     "assessments": ("assessments", {"list", "create", "edit", "scores", "enter_scores"}),
     "results": ("assessments", {"results", "results_index"}),
     "settings": ("core", {"settings"}),
@@ -51,3 +52,8 @@ def nav_active(context, section: str) -> str:
     if namespace == app and (names is None or name in names):
         return 'aria-current="page"'
     return ""
+
+
+@register.filter
+def get_item(mapping, key):
+    return (mapping or {}).get(key)

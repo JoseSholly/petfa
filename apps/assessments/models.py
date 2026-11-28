@@ -134,8 +134,10 @@ class StudentScore(BaseModel):
         if self.score is not None and self.component_id and self.score > self.component.max_mark:
             errors["score"] = f"Score cannot exceed {self.component.max_mark}."
         if self.student_id and self.component_id:
-            scheme_class_id = self.component.scheme.class_subject.school_class_id
-            if self.student.school_class_id != scheme_class_id:
-                errors["student"] = "Student is not in the class this assessment belongs to."
+            scheme = self.component.scheme
+            if not self.student.enrollments.filter(
+                school_class_id=scheme.class_subject.school_class_id, academic_year=scheme.academic_year
+            ).exists():
+                errors["student"] = "Student was not in this class for this assessment's session."
         if errors:
             raise ValidationError(errors)

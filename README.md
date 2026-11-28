@@ -59,6 +59,31 @@ The suite covers:
 5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
 6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
 
+## Subjects (Settings → Subjects)
+
+Admins manage subjects in one place:
+- add a subject
+- rename it or change its code
+- tick the classes that take it
+- switch off a subject that's no longer taught
+
+A switched-off subject disappears from new assessments and score-sheet pickers, but its past results stay. A class can't be removed from a subject once that class has assessments for it (it shows a lock). Old `/subjects/` links redirect to the new page.
+
+## Promotion and repeating (Settings → Promotion)
+
+Every pupil has a **class history**: one record per session saying which class they were in and how that session ended (Promoted, Repeated or Graduated). It shows on the student's profile. A pupil sitting the same class two sessions in a row is marked **Repeating**.
+
+At the end of a session (after Third Term), open Settings → Promotion, choose the session, then review each class:
+
+- **Primary pupils** are suggested for **Promote** when their session average reaches the pass mark (Settings → General, default 40), and **Repeat** when it's below.
+- **Creche and Nursery pupils** are always suggested to move up.
+- **Pupils with no results** get no suggestion, and staff must choose for them.
+- **Primary 6 pupils who are promoted graduate.** They're marked "Graduated 2026/2027", leave the active lists, and keep their records.
+
+Staff can change any suggestion, then **Confirm** the class. Nothing moves until then. Confirming moves each pupil into next session's class (or keeps them in the same class) and records the outcome. A class can only be confirmed once. Score sheets use the class history, so earlier sessions' sheets still list the pupils who sat in that class at the time.
+
+The session average is the mean of the term averages, and each term average is the mean of that term's subject totals. The profile page uses the same calculation.
+
 ## Student IDs
 
 Every student gets a matric-style **student ID** in the form `PET/2026/0001`:

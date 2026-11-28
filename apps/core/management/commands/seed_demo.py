@@ -10,7 +10,7 @@ from apps.academics.services import SubjectAllocationService
 from apps.assessments.models import AssessmentScheme, StudentScore
 from apps.assessments.services import AssessmentSchemeService
 from apps.core.terms import FIRST
-from apps.students.models import Student
+from apps.students.models import Enrollment, Student
 from apps.students.services import StudentService
 
 SUBJECTS = [
@@ -79,6 +79,11 @@ class Command(BaseCommand):
         """
         primary2 = SchoolClass.objects.get(code="PRI2")
         pupils = list(Student.objects.filter(school_class=primary3, first_name__in=[s[0] for s in STUDENTS]))
+        for pupil in pupils:  # last session they were in Primary 2 and moved up
+            Enrollment.objects.get_or_create(
+                student=pupil, academic_year="2025/2026",
+                defaults={"school_class": primary2, "outcome": Enrollment.Outcome.PROMOTED},
+            )
         plan = [(primary2, "2025/2026", term) for term in ("FIRST", "SECOND", "THIRD")] + [(primary3, "2026/2027", FIRST)]
         subjects = ["Mathematics", "English Language", "Basic Science"]
         for school_class, year, term in plan:

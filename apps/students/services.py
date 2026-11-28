@@ -4,11 +4,15 @@ from django.utils import timezone
 from apps.core.terms import academic_year_for
 
 from .ids import StudentId, next_sequence
-from .models import Student
+from .models import Enrollment, Student
+
+
+def current_session() -> str:
+    return academic_year_for(timezone.localdate())
 
 
 def current_admission_year() -> int:
-    return int(academic_year_for(timezone.localdate())[:4])
+    return int(current_session()[:4])
 
 
 class StudentService:
@@ -63,6 +67,9 @@ class StudentService:
             try:
                 with transaction.atomic():
                     student.save()
+                    Enrollment.objects.create(
+                        student=student, school_class=student.school_class, academic_year=current_session()
+                    )
                 return student
             except IntegrityError:
                 if attempt == self.ID_RETRIES - 1:
@@ -77,7 +84,32 @@ class StudentService:
         student.admission_number = self.normalise_admission_number(student.admission_number)
         student.full_clean()
         student.save()
+        self._sync_current_enrollment(student)
         return student
+
+    @staticmethod
+    def _sync_current_enrollment(student: Student) -> None:
+        """Keep this session's class record in line with a class change made by editing the pupil.
+
+        A session whose promotion decision is already recorded is left untouched.
+        """
+        if not student.active:
+            return
+        enrollment, created = Enrollment.objects.get_or_create(
+            student=student, academic_year=current_session(),
+            defaults={"school_class": student.school_class},
+        )
+        if not created and not enrollment.outcome and enrollment.school_class_id != student.school_class_id:
+            enrollment.school_class = student.school_class
+            enrollment.save(update_fields=["school_class", "updated_at"])
+
+    @staticmethod
+    def class_history(student: Student) -> list[Enrollment]:
+        """Every session's class for a pupil, oldest first, with repeats flagged."""
+        history = list(student.enrollments.select_related("school_class").order_by("academic_year"))
+        for previous, enrollment in zip([None] + history, history):
+            enrollment._is_repeat = bool(previous and previous.school_class_id == enrollment.school_class_id)
+        return history
 
     # ----- Queries -----
 
@@ -91,7 +123,9 @@ class StudentService:
         if status == "active":
             qs = qs.filter(active=True)
         elif status == "inactive":
-            qs = qs.filter(active=False)
+            qs = qs.filter(active=False, graduated_session="")
+        elif status == "graduated":
+            qs = qs.exclude(graduated_session="")
         return qs.order_by("school_class__level_order", "last_name", "first_name")
 
     @staticmethod

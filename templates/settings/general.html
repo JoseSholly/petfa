@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<div class="row g-4">
+  <div class="col-12 col-xl-6">
+    <section class="card panel" aria-labelledby="promo-title">
+      <header class="panel-header"><h2 class="panel-title" id="promo-title">Promotion</h2></header>
+      <form method="post" novalidate class="panel-body">
+        {% csrf_token %}
+        {% include "partials/_form_errors.html" %}
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-sm-6">{% include "partials/_field.html" with field=form.pass_mark wrapper="" %}</div>
+          <div class="col-12 col-sm-6"><button class="btn btn-primary" type="submit">Save pass mark</button></div>
+        </div>
+        <p class="small text-body-secondary mt-3 mb-0">At the end of a session, Primary pupils whose session average reaches this mark are suggested for promotion; the rest are suggested to repeat. Creche and Nursery pupils are always suggested to move up. Staff confirm every class before anyone moves. <a href="{% url 'students:promotion' %}">Go to promotion</a></p>
+      </form>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6">
+    <section class="card panel" aria-labelledby="grading-title">
+      <header class="panel-header"><h2 class="panel-title" id="grading-title">Grading scale</h2></header>
+      <table class="table align-middle mb-0">
+        <caption class="visually-hidden">Grading scale</caption>
+        <thead><tr><th scope="col" class="ps-4">Score</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>
+        <tbody>
+        {% for range, grade, remark in grading %}
+          <tr><td class="ps-4 figure">{{ range }}</td><td><span class="grade {{ grade|grade_class }}">{{ grade }}</span></td><td>{{ remark }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% if user.is_staff %}
+    <section class="card panel mt-4" aria-labelledby="accounts-title">
+      <header class="panel-header"><h2 class="panel-title" id="accounts-title">Staff accounts</h2></header>
+      <div class="panel-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="small text-body-secondary">Create staff logins and reset passwords.</span>
+        <a class="btn btn-outline-primary" href="{% url 'admin:auth_user_changelist' %}">Manage staff accounts</a>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

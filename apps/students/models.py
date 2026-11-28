@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
@@ -50,6 +51,9 @@ class Student(BaseModel):
     guardian_name = models.CharField("parent/guardian name", max_length=120, blank=True)
     guardian_phone = models.CharField("parent/guardian phone", max_length=20, blank=True)
     active = models.BooleanField("currently enrolled", default=True)
+    graduated_session = models.CharField(
+        max_length=9, blank=True, help_text="Session in which the pupil completed Primary 6, e.g. 2026/2027.",
+    )
 
     objects = StudentQuerySet.as_manager()
 
@@ -66,6 +70,12 @@ class Student(BaseModel):
         return f"{self.full_name} ({self.student_id})"
 
     @property
+    def status(self) -> str:
+        if self.graduated_session:
+            return "graduated"
+        return "active" if self.active else "inactive"
+
+    @property
     def admission_session(self) -> str:
         return f"{self.admission_year}/{self.admission_year + 1}"
 
@@ -79,3 +89,49 @@ class Student(BaseModel):
 
     def get_absolute_url(self):
         return reverse("students:detail", kwargs={"uuid": self.uuid})
+
+
+class EnrollmentQuerySet(models.QuerySet):
+    def for_session(self, academic_year: str):
+        return self.filter(academic_year=academic_year)
+
+
+class Enrollment(BaseModel):
+    """The class a pupil belongs to in one session, and how that session ended for them.
+
+    One row per pupil per session. Promotion closes the current row with an
+    outcome and opens the next session's row, so the history shows every
+    class a pupil sat in, including repeated ones.
+    """
+
+    class Outcome(models.TextChoices):
+        PROMOTED = "PROMOTED", "Promoted"
+        REPEATED = "REPEATED", "Repeated"
+        GRADUATED = "GRADUATED", "Graduated"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="enrollments")
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.PROTECT, related_name="enrollments")
+    academic_year = models.CharField(max_length=9)
+    outcome = models.CharField(max_length=9, choices=Outcome.choices, blank=True)
+    session_average = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    objects = EnrollmentQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-academic_year"]
+        constraints = [
+            models.UniqueConstraint(fields=["student", "academic_year"], name="one_enrollment_per_session"),
+        ]
+        indexes = [models.Index(fields=["school_class", "academic_year"])]
+
+    def __str__(self):
+        return f"{self.student} · {self.school_class} {self.academic_year}"
+
+    @property
+    def is_repeat(self) -> bool:
+        """Set by the history service when the previous session was the same class."""
+        return getattr(self, "_is_repeat", False)

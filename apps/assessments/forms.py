@@ -77,7 +77,7 @@ class ClassSubjectPickerMixin(forms.Form):
         self.fields["academic_year"].choices = academic_year_choices(timezone.localdate())
         class_key = self.data.get(self.add_prefix("school_class")) if self.is_bound else None
         class_key = class_key or (self.initial.get("school_class") and str(self.initial["school_class"]))
-        qs = ClassSubject.objects.select_related("subject").order_by("subject__name")
+        qs = ClassSubject.objects.filter(subject__active=True).select_related("subject").order_by("subject__name")
         self.fields["class_subject"].queryset = qs.filter(school_class__uuid=class_key) if class_key else qs.none()
         self.fields["class_subject"].label_from_instance = lambda cs: cs.subject.name
         self.fields["school_class"].widget.attrs["data-role"] = "class-select"

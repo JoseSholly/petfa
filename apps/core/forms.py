@@ -54,3 +54,12 @@ class SessionTermFilterForm(BootstrapFormMixin, forms.Form):
         if not self.is_valid():
             return None, None
         return self.cleaned_data["session"] or None, self.cleaned_data["term"] or None
+
+
+class SchoolSettingsForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        from .models import SchoolSettings
+
+        model = SchoolSettings
+        fields = ["pass_mark"]
+        widgets = {"pass_mark": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.5", "min": 0, "max": 100})}

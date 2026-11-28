@@ -67,7 +67,7 @@ class StudentForm(BootstrapFormMixin, forms.ModelForm):
 
 
 class StudentFilterForm(BootstrapFormMixin, forms.Form):
-    STATUS_CHOICES = [("active", "Active"), ("inactive", "Inactive"), ("all", "All")]
+    STATUS_CHOICES = [("active", "Active"), ("graduated", "Graduated"), ("inactive", "Left"), ("all", "All")]
 
     q = forms.CharField(required=False, label="Search", widget=forms.TextInput(attrs={
         "placeholder": "Name, student ID or admission no.", "type": "search",

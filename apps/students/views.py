@@ -5,14 +5,20 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from apps.academics.models import SchoolClass
+from apps.assessments.models import validate_academic_year
 from apps.assessments.services import StudentResultService
 from apps.core.forms import SessionTermFilterForm
+from apps.core.models import SchoolSettings
+from apps.core.terms import THIRD, term_for
 
 from .forms import StudentFilterForm, StudentForm
 from .models import Student
-from .services import StudentService
+from .promotion import PromotionService, next_session
+from .services import StudentService, current_session
 
 
 def student_list(request):
@@ -84,6 +90,7 @@ def student_detail(request, uuid):
     session, term = filters.selected()
     return render(request, "students/detail.html", {
         "student": student,
+        "history": StudentService.class_history(student),
         "filters": filters,
         "filtered": bool(session or term),
         "sessions": service.by_session(session, term),
@@ -118,3 +125,62 @@ def check_admission_number(request):
             '<div class="invalid-feedback d-block" role="alert">This admission number is already in use.</div>'
         )
     return HttpResponse("")
+
+
+# ---------------- End-of-session promotion ----------------
+
+def _session_param(request) -> str:
+    value = request.GET.get("session") or request.POST.get("session") or ""
+    try:
+        validate_academic_year(value)
+        return value
+    except ValidationError:
+        return current_session()
+
+
+def promotion_index(request):
+    """Settings → Promotion: each class's progress for a session."""
+    session = _session_param(request)
+    sessions = sorted(set(PromotionService.sessions()) | {current_session(), session}, reverse=True)
+    progress = PromotionService.progress(session)
+    return render(request, "students/promotion_index.html", {
+        "session": session, "sessions": sessions, "progress": progress,
+        "next_year": next_session(session), "settings_tab": "promotion",
+        "in_progress": session == current_session() and term_for(timezone.localdate()) != THIRD,
+        "pass_mark": SchoolSettings.load().pass_mark,
+    })
+
+
+def promotion_class(request, uuid):
+    """Review one class: suggested Promote/Repeat per pupil, staff confirm the whole class."""
+    school_class = get_object_or_404(SchoolClass, uuid=uuid)
+    session = _session_param(request)
+    service = PromotionService(request.user)
+    review = service.review(school_class, session)
+    errors = []
+    chosen = {}
+    if request.method == "POST":
+        by_uuid = {str(r.enrollment.uuid): r for r in review.pending}
+        for key, row in by_uuid.items():
+            value = request.POST.get(f"d_{key}")
+            if value:
+                chosen[row.enrollment.id] = value
+        try:
+            result = service.apply(review, chosen)
+        except ValidationError as exc:
+            errors = exc.messages
+        else:
+            parts = []
+            if result.promoted:
+                parts.append(f"{result.promoted} promoted to {review.next_class}")
+            if result.graduated:
+                parts.append(f"{result.graduated} graduated")
+            if result.repeated:
+                parts.append(f"{result.repeated} repeating {school_class}")
+            messages.success(request, f"{school_class} {session}: " + ", ".join(parts) + ".")
+            return redirect(f"{request.path}?session={session}")
+    return render(request, "students/promotion_class.html", {
+        "review": review, "session": session, "errors": errors, "chosen": chosen,
+        "settings_tab": "promotion",
+        "in_progress": session == current_session() and term_for(timezone.localdate()) != THIRD,
+    })

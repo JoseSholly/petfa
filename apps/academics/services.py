@@ -16,6 +16,31 @@ class SubjectAllocationService:
         self.assign_many(subject, classes)
         return subject
 
+    @transaction.atomic
+    def update_subject(self, subject: Subject, name: str, code: str, active: bool, classes) -> Subject:
+        """Rename, (de)activate and set the classes that offer a subject in one step.
+
+        A class can only be removed while it has no assessments for this subject,
+        so recorded scores are never orphaned.
+        """
+        subject.name, subject.code, subject.active = name.strip(), (code or "").strip().upper(), active
+        subject.full_clean()
+        subject.save()
+        wanted = {c.id: c for c in classes}
+        current = {cs.school_class_id: cs for cs in subject.class_subjects.select_related("school_class").annotate(
+            scheme_count=Count("schemes"))}
+        blocked = [cs.school_class.name for cid, cs in current.items() if cid not in wanted and cs.scheme_count]
+        if blocked:
+            raise ValidationError(
+                f"{subject.name} has assessments in {', '.join(blocked)}, so it can't be removed from "
+                f"{'that class' if len(blocked) == 1 else 'those classes'}. Deactivate the subject instead."
+            )
+        ClassSubject.objects.filter(subject=subject).exclude(school_class_id__in=wanted).delete()
+        ClassSubject.objects.bulk_create(
+            [ClassSubject(school_class=c, subject=subject) for cid, c in wanted.items() if cid not in current]
+        )
+        return subject
+
     def assign(self, school_class: SchoolClass, subject: Subject) -> ClassSubject:
         if ClassSubject.objects.filter(school_class=school_class, subject=subject).exists():
             raise ValidationError(f"{subject} is already assigned to {school_class}.")
@@ -86,6 +111,8 @@ class ClassService:
         return Subject.objects.prefetch_related(
             Prefetch(
                 "class_subjects",
-                queryset=ClassSubject.objects.select_related("school_class").annotate(scheme_count=Count("schemes")),
+                queryset=ClassSubject.objects.select_related("school_class")
+                .annotate(scheme_count=Count("schemes"))
+                .order_by("school_class__level_order"),
             )
-        ).order_by("name")
+        ).order_by("-active", "name")

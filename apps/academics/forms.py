@@ -14,6 +14,8 @@ class UUIDCheckboxMultipleField(forms.ModelMultipleChoiceField):
 
 
 class SubjectForm(BootstrapFormMixin, forms.ModelForm):
+    """Create or edit a subject, including which classes offer it."""
+
     classes = UUIDCheckboxMultipleField(
         SchoolClass.objects.filter(active=True),
         required=False,
@@ -23,13 +25,16 @@ class SubjectForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = Subject
-        fields = ["name", "code"]
-        labels = {"name": "Subject name", "code": "Short code (optional)"}
+        fields = ["name", "code", "active"]
+        labels = {"name": "Subject name", "code": "Short code (optional)", "active": "Currently taught"}
+        help_texts = {"active": "Switch off for subjects no longer offered. Past results are kept."}
         widgets = {"name": forms.TextInput(attrs={"placeholder": "e.g. Mathematics", "autocomplete": "off"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["classes"].widget.attrs["class"] = "form-check-input"
+        if self.instance.pk and not self.is_bound:
+            self.initial["classes"] = [cs.school_class.uuid for cs in self.instance.class_subjects.all()]
 
 
 class AssignSubjectsForm(BootstrapFormMixin, forms.Form):
@@ -37,6 +42,7 @@ class AssignSubjectsForm(BootstrapFormMixin, forms.Form):
         SchoolClass.objects.filter(active=True), label="Class", empty_label="Select a class"
     )
     subjects = UUIDCheckboxMultipleField(Subject.objects.filter(active=True), label="Subjects")
+
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
