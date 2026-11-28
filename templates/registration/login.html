@@ -16,7 +16,7 @@
         <a href="{% url 'landing' %}" class="brand-mark brand-mark-lg mb-3 text-decoration-none" aria-label="{{ SCHOOL_NAME }} home">PET</a>
         <p class="eyebrow mb-1">School administration</p>
         <h1 class="h4 mb-1">{{ SCHOOL_NAME }}</h1>
-        <p class="text-body-secondary mb-0">Sign in to manage students and assessments.</p>
+        <p class="text-body-secondary mb-0">Sign in with your school email.</p>
       </div>
 
       {% for message in messages %}
@@ -36,14 +36,15 @@
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
         <div class="mb-3">
-          <label class="form-label" for="id_username">Username</label>
-          <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="text" name="username" id="id_username"
-                 value="{% firstof form.username.value request.GET.username %}" autocomplete="username" autocapitalize="none" required{% if not request.GET.username %} autofocus{% endif %}>
+          <label class="form-label" for="id_username">Email</label>
+          <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="email" name="username" id="id_username"
+                 value="{% firstof form.username.value request.GET.email %}" autocomplete="email" autocapitalize="none" spellcheck="false"
+                 placeholder="you@school.ng" required{% if not request.GET.email %} autofocus{% endif %}>
         </div>
         <div class="mb-4">
           <label class="form-label" for="id_password">Password</label>
           <div class="input-group">
-            <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="password" name="password" id="id_password" autocomplete="current-password" required{% if request.GET.username %} autofocus{% endif %}>
+            <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="password" name="password" id="id_password" autocomplete="current-password" required{% if request.GET.email %} autofocus{% endif %}>
             <button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-controls="id_password" aria-pressed="false" aria-label="Show password">
               <i class="bi bi-eye" aria-hidden="true"></i>
             </button>

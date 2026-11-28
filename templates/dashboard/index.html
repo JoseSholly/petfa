@@ -8,8 +8,8 @@
     <h1>Dashboard</h1>
   </div>
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
-    <a href="{% url 'students:create' %}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>
-    <a href="{% url 'assessments:create' %}" class="btn btn-outline-primary flex-fill">Set up assessment</a>
+    {% if can.register_students %}<a href="{% url 'students:create' %}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>{% endif %}
+    {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}" class="btn btn-outline-primary flex-fill">Set up assessment</a>{% endif %}
   </div>
 </div>
 
@@ -69,10 +69,40 @@
   </footer>
 </section>
 
+{% if not access.is_admin %}
+{# ---- Staff: what I teach, with this term's score sheets ---- #}
+<section class="card panel mb-4" aria-labelledby="mine-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="mine-title">My classes</h2>
+    <span class="panel-meta small">{{ CURRENT_TERM_LABEL }} · {{ CURRENT_SESSION }}</span>
+  </header>
+  {% if my_sheets %}
+  <ul class="list-unstyled mb-0">
+    {% for school_class, schemes in my_sheets %}
+    <li class="my-class-row">
+      <span class="fw-semibold">{{ school_class.name }}</span>
+      <span class="class-chips">
+        {% for scheme in schemes %}
+          {% if can.enter_scores %}<a class="sheet-chip{% if scheme.score_count %} has-scores{% endif %}" href="{% url 'assessments:scores' scheme.uuid %}">{{ scheme.class_subject.subject.name }}<span class="visually-hidden"> score sheet</span>{% if scheme.score_count %} <i class="bi bi-check2" aria-label="scores entered"></i>{% endif %}</a>
+          {% else %}<span class="class-chip">{{ scheme.class_subject.subject.name }}</span>{% endif %}
+        {% endfor %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif assignments %}
+  <div class="panel-body small text-body-secondary">No assessments have been set up for your subjects this term yet.</div>
+  {% else %}
+  <div class="panel-body small text-body-secondary">You haven't been assigned to a class yet. Ask the school administrator.</div>
+  {% endif %}
+</section>
+{% endif %}
+
 {# ---- Day-to-day work ---- #}
 <section class="card panel mb-4" aria-labelledby="work-title">
   <header class="panel-header"><h2 class="panel-title" id="work-title">Daily work</h2></header>
   <div class="panel-columns">
+    {% if can.enter_scores %}
     <div class="panel-col">
       <div class="d-flex justify-content-between align-items-start gap-3 mb-1">
         <h3 class="h6 fw-semibold mb-0">Enter scores</h3>
@@ -84,6 +114,7 @@
         <button type="submit" class="btn btn-primary mt-3">Open score sheet</button>
       </form>
     </div>
+    {% endif %}
     <div class="panel-col">
       <div class="d-flex justify-content-between align-items-start gap-3 mb-1">
         <h3 class="h6 fw-semibold mb-0">Recent registrations</h3>
@@ -104,7 +135,7 @@
       {% else %}
       <p class="text-body-secondary small">No students registered yet.</p>
       {% endif %}
-      <a href="{% url 'students:create' %}" class="btn btn-outline-primary">Register student</a>
+      {% if can.register_students %}<a href="{% url 'students:create' %}" class="btn btn-outline-primary">Register student</a>{% endif %}
     </div>
   </div>
 </section>

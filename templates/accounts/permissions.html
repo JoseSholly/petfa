@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Permissions · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<form method="post" class="card panel" style="max-width: 52rem">
+  {% csrf_token %}
+  <header class="panel-header flex-wrap">
+    <div>
+      <h2 class="panel-title">What staff can do</h2>
+      <p class="small text-body-secondary mb-0">These apply to every Staff account, and only inside the classes and subjects each person is assigned. Admins can always do everything.</p>
+    </div>
+  </header>
+  <ul class="list-unstyled mb-0">
+    {% for cap, on in caps %}
+    <li class="perm-row">
+      <label class="perm-text" for="cap-{{ cap.codename }}">
+        <strong>{{ cap.label }}</strong>
+        <span class="d-block small text-body-secondary">{{ cap.description }}</span>
+      </label>
+      <div class="form-check form-switch m-0">
+        <input class="form-check-input perm-switch" type="checkbox" role="switch" id="cap-{{ cap.codename }}" name="{{ cap.codename }}" value="1"{% if on %} checked{% endif %}>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="panel-body border-top small text-body-secondary">
+    <i class="bi bi-lock me-1" aria-hidden="true"></i>Always Admin-only: settings, subjects, staff accounts and assignments, permissions, promotion, head teacher remarks and the admin site.
+  </div>
+  <footer class="panel-footer justify-content-end">
+    <button class="btn btn-primary" type="submit">Save permissions</button>
+  </footer>
+</form>
+{% endblock %}

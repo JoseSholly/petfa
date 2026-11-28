@@ -13,7 +13,7 @@
     <h1>{{ scheme.school_class.name }} — {{ scheme.subject.name }}</h1>
   </div>
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto no-print">
-    <a class="btn btn-primary flex-fill" href="{% url 'assessments:scores' scheme.uuid %}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</a>
+    {% if can.enter_scores %}<a class="btn btn-primary flex-fill" href="{% url 'assessments:scores' scheme.uuid %}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</a>{% endif %}
     <button class="btn btn-outline-secondary flex-fill" type="button" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
   </div>
 </div>

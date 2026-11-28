@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Staff · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<section class="card panel" aria-labelledby="staff-title">
+  <header class="panel-header flex-wrap">
+    <div class="flex-grow-1" style="flex-basis: 16rem">
+      <h2 class="panel-title" id="staff-title">Staff</h2>
+      <p class="small text-body-secondary mb-0">Create accounts, give them classes and subjects to teach, and manage access. Assignments shown for <span class="mono">{{ session }}</span>.</p>
+    </div>
+    <a href="{% url 'staff_create' %}" class="btn btn-primary text-nowrap"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Add staff</a>
+  </header>
+
+  <form method="get" class="staff-filters" role="search" aria-label="Filter staff">
+    <label class="visually-hidden" for="sf-q">Search staff</label>
+    <input id="sf-q" class="form-control" type="search" name="q" value="{{ filters.q }}" placeholder="Name or email">
+    <label class="visually-hidden" for="sf-role">Role</label>
+    <select id="sf-role" name="role" class="form-select">
+      <option value="">All roles</option>
+      <option value="STAFF"{% if filters.role == "STAFF" %} selected{% endif %}>Staff</option>
+      <option value="ADMIN"{% if filters.role == "ADMIN" %} selected{% endif %}>Admin</option>
+    </select>
+    <label class="visually-hidden" for="sf-status">Status</label>
+    <select id="sf-status" name="status" class="form-select">
+      <option value="active"{% if filters.status == "active" %} selected{% endif %}>Active</option>
+      <option value="deactivated"{% if filters.status == "deactivated" %} selected{% endif %}>Deactivated</option>
+      <option value="all"{% if filters.status == "all" %} selected{% endif %}>All</option>
+    </select>
+    <div class="form-check form-switch m-0 align-self-center">
+      <input class="form-check-input" type="checkbox" role="switch" id="sf-unassigned" name="unassigned" value="1"{% if filters.unassigned %} checked{% endif %}>
+      <label class="form-check-label small" for="sf-unassigned">Not assigned this session</label>
+    </div>
+    <button class="btn btn-outline-primary" type="submit">Filter</button>
+  </form>
+
+  {% if rows %}
+  <ul class="list-unstyled mb-0">
+    {% for row in rows %}
+    <li class="staff-row">
+      <span class="avatar" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span>
+      <div class="staff-main">
+        <a class="fw-semibold text-decoration-none" href="{% url 'staff_detail' row.profile.uuid %}">{{ row.name }}</a>
+        {% include "accounts/_role_badge.html" %}
+        <span class="d-block small text-body-secondary mono text-truncate">{{ row.user.email }}</span>
+      </div>
+      <div class="staff-assign">{% include "accounts/_assignment_chips.html" %}</div>
+      <a class="btn btn-sm btn-outline-primary staff-open" href="{% url 'staff_detail' row.profile.uuid %}">Manage<span class="visually-hidden"> {{ row.name }}</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="panel-body text-center py-5">
+    <p class="mb-3">No staff match these filters.</p>
+    <a href="{% url 'staff_create' %}" class="btn btn-primary">Add staff</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

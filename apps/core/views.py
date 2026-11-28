@@ -1,8 +1,9 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from apps.accounts.capabilities import Capability
+from apps.accounts.decorators import admin_required, capability_required, public, signed_in
 from apps.assessments.calculations import GradingScale
 from apps.assessments.forms import ScorePickerForm
 from apps.students.services import StudentService
@@ -13,7 +14,7 @@ from .preferences import get_prefs
 from .services import DashboardService
 
 
-@login_not_required
+@public
 def landing(request):
     """Public landing page. Signed-in staff go straight to the dashboard."""
     if request.user.is_authenticated:
@@ -21,8 +22,10 @@ def landing(request):
     return render(request, "landing.html")
 
 
+@signed_in
 def dashboard(request):
-    service = DashboardService()
+    policy = request.access
+    service = DashboardService(policy)
     activity = service.score_activity()
     prefs = get_prefs(request)
     picker = ScorePickerForm(
@@ -30,7 +33,8 @@ def dashboard(request):
             "school_class": prefs.get("school_class"),
             "academic_year": prefs["academic_year"],
             "term": prefs["term"],
-        }
+        },
+        policy=policy,
     )
     return render(
         request,
@@ -43,18 +47,22 @@ def dashboard(request):
             "recent_students": service.recent_students(),
             "class_sizes": service.students_per_class(),
             "picker": picker,
+            "my_sheets": [] if policy.is_admin else service.my_score_sheets(),
+            "assignments": policy.assignments,
         },
     )
 
 
+@capability_required(Capability.VIEW_STUDENTS)
 def global_search(request):
     q = request.GET.get("q", "").strip()
     if request.headers.get("HX-Request"):
-        results = StudentService.quick_search(q)
+        results = StudentService.quick_search(q, policy=request.access)
         return render(request, "partials/_search_results.html", {"results": results, "q": q})
     return redirect(f"{reverse('students:list')}?q={q}")
 
 
+@admin_required
 def settings_view(request):
     """School settings: promotion pass mark and the grading scale."""
     school = SchoolSettings.load()

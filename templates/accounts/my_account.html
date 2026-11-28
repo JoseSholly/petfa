@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><p class="page-kicker">My account</p><h1>{{ profile.full_name|default:user.email }}</h1></div>
+  <a class="btn btn-outline-primary" href="{% url 'account_password' %}"><i class="bi bi-key me-1" aria-hidden="true"></i>Change password</a>
+</div>
+<section class="card panel mb-4" aria-labelledby="acct-title">
+  <header class="panel-header"><h2 class="panel-title" id="acct-title">Details</h2></header>
+  <dl class="detail-grid">
+    <div><dt>Name</dt><dd>{{ profile.full_name|default:"—" }}</dd></div>
+    <div><dt>Email</dt><dd class="mono">{{ user.email }}</dd></div>
+    <div><dt>Role</dt><dd>{% if role == "ADMIN" %}Admin{% else %}Staff{% endif %}</dd></div>
+    <div><dt>Last sign-in</dt><dd>{{ user.last_login|date:"j M Y, H:i"|default:"—" }}</dd></div>
+  </dl>
+</section>
+{% if role != "ADMIN" %}
+<section class="card panel" aria-labelledby="teach-title">
+  <header class="panel-header"><h2 class="panel-title" id="teach-title">What I teach</h2></header>
+  {% if assignments %}
+  <ul class="list-unstyled mb-0">
+    {% for a in assignments %}
+    <li class="promo-row">
+      <span><span class="eyebrow d-block">{{ a.academic_year }}</span><strong>{{ a.school_class.name }}</strong></span>
+      <span class="class-chips justify-content-end">
+        {% if a.is_class_teacher %}<span class="class-chip chip-strong">Class teacher · all subjects</span>
+        {% else %}{% for s in a.subjects.all %}<span class="class-chip">{{ s.name }}</span>{% endfor %}{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="panel-body small text-body-secondary">You haven't been assigned to a class yet. Ask the school administrator.</div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

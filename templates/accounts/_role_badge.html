@@ -1,0 +1,2 @@
+{% if row.is_admin %}<span class="badge badge-role-admin">Admin</span>{% else %}<span class="badge badge-role-staff">Staff</span>{% endif %}
+{% if not row.user.is_active %}<span class="badge badge-soft-secondary">Deactivated</span>{% elif row.profile.must_change_password %}<span class="badge badge-soft-warning">Awaiting first sign-in</span>{% endif %}

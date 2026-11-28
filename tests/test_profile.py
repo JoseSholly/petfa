@@ -92,5 +92,5 @@ def test_profile_query_count_is_flat(auth_client, history, primary2, django_asse
     for i in range(extra_subjects):
         for term in ("FIRST", "SECOND", "THIRD"):
             _score(history, _scheme(primary2, f"Subject {i}", "2025/2026", term), [5, 5, 5, 35])
-    with django_assert_max_num_queries(7):
+    with django_assert_max_num_queries(8):
         assert auth_client.get(history.get_absolute_url()).status_code == 200

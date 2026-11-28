@@ -16,8 +16,8 @@
     </p>
   </div>
   <div class="d-flex flex-wrap gap-2 w-100 w-md-auto no-print">
-    <a class="btn btn-outline-primary flex-fill" href="{% url 'assessments:results' scheme.uuid %}"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>View results</a>
-    <a class="btn btn-outline-secondary flex-fill" href="{% url 'assessments:edit' scheme.uuid %}"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Structure</a>
+    {% if can.view_results %}<a class="btn btn-outline-primary flex-fill" href="{% url 'assessments:results' scheme.uuid %}"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>View results</a>{% endif %}
+    {% if can.setup_assessments %}<a class="btn btn-outline-secondary flex-fill" href="{% url 'assessments:edit' scheme.uuid %}"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Structure</a>{% endif %}
   </div>
 </div>
 
@@ -25,7 +25,7 @@
 <div class="card"><div class="card-body text-center py-5">
   <i class="bi bi-people fs-1 text-body-secondary" aria-hidden="true"></i>
   <p class="mt-2 mb-3">There are no active students in {{ scheme.school_class.name }} yet.</p>
-  <a href="{% url 'students:create' %}?class={{ scheme.school_class.uuid }}" class="btn btn-primary">Register a student</a>
+  {% if can.register_students %}<a href="{% url 'students:create' %}?class={{ scheme.school_class.uuid }}" class="btn btn-primary">Register a student</a>{% endif %}
 </div></div>
 {% else %}
 

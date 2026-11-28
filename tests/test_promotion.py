@@ -156,7 +156,7 @@ def test_promotion_pages(auth_client, p3_pupils, primary3, django_assert_max_num
     index = auth_client.get(reverse("students:promotion")).content.decode()
     assert "Primary 3" in index and "Review" in index
     url = reverse("students:promotion_class", args=[primary3.uuid]) + f"?session={current_session()}"
-    with django_assert_max_num_queries(10):
+    with django_assert_max_num_queries(11):
         page = auth_client.get(url).content.decode()
     assert "No results recorded" in page
     review = PromotionService().review(primary3, current_session())
@@ -171,7 +171,7 @@ def test_promotion_review_query_count_is_flat(auth_client, primary3, make_studen
     for pupil in make_students(primary3, 25):
         _score(scheme, pupil, 60)
     url = reverse("students:promotion_class", args=[primary3.uuid])
-    with django_assert_max_num_queries(10):
+    with django_assert_max_num_queries(11):
         assert auth_client.get(url).status_code == 200
 
 

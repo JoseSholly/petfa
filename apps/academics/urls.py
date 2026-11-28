@@ -1,9 +1,16 @@
 from django.urls import path
 from django.views.generic import RedirectView
 
+from apps.accounts.decorators import admin_required
+
 from . import views
 
 app_name = "academics"
+
+
+def _redirect(name):
+    return admin_required(RedirectView.as_view(pattern_name=name, permanent=True))
+
 
 urlpatterns = [
     path("classes/", views.class_list, name="class_list"),
@@ -12,8 +19,10 @@ urlpatterns = [
     path("settings/subjects/new/", views.subject_create, name="subject_create"),
     path("settings/subjects/<uuid:uuid>/", views.subject_edit, name="subject_edit"),
     # Old addresses still work.
-    path("subjects/", RedirectView.as_view(pattern_name="academics:subject_list", permanent=True)),
-    path("subjects/new/", RedirectView.as_view(pattern_name="academics:subject_create", permanent=True)),
+    path("subjects/", admin_required(RedirectView.as_view(pattern_name="academics:subject_list", permanent=True))),
+    path(
+        "subjects/new/", admin_required(RedirectView.as_view(pattern_name="academics:subject_create", permanent=True))
+    ),
     path("subjects/assign/", views.assign_subjects, name="assign"),
     path("subjects/assign/<uuid:uuid>/remove/", views.unassign_subject, name="unassign"),
 ]

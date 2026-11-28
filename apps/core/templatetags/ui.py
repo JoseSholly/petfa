@@ -21,7 +21,12 @@ NAV_SECTIONS = {
     "subjects": ("academics", {"subject_list", "subject_create", "subject_edit", "assign", "unassign"}),
     "assessments": ("assessments", {"list", "create", "edit", "scores", "enter_scores"}),
     "results": ("assessments", {"results", "results_index"}),
-    "settings": ("core", {"settings"}),
+    "settings": ("core", {"settings", "permissions", "audit_log"}),
+    "staff": (
+        "core",
+        {"staff_list", "staff_create", "staff_detail", "staff_edit", "staff_credentials", "staff_assignments"},
+    ),
+    "account": ("core", {"my_account", "account_password"}),
 }
 
 

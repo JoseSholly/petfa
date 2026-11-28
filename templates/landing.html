@@ -39,8 +39,8 @@
       <h1 id="hero-title">Every score, every pupil,<br class="d-none d-sm-inline"> in one place</h1>
       <p class="lp-lead">The records and assessment system for {{ SCHOOL_NAME }}. Register pupils, set up tests and exams, enter a whole class's scores and see grades the moment you save — on a phone or a laptop.</p>
       <form class="lp-cta" method="get" action="{% url 'login' %}">
-        <label for="lp-username" class="visually-hidden">Staff username</label>
-        <input id="lp-username" class="form-control form-control-lg" type="text" name="username" placeholder="Enter your staff username" autocomplete="username" autocapitalize="none">
+        <label for="lp-email" class="visually-hidden">Staff email</label>
+        <input id="lp-email" class="form-control form-control-lg" type="email" name="email" placeholder="Enter your staff email" autocomplete="email" autocapitalize="none">
         <button class="btn btn-primary btn-lg" type="submit">Sign in to {{ SCHOOL_NAME }}</button>
       </form>
       <p class="lp-note">Accounts are created by the school administrator.</p>

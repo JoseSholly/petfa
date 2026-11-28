@@ -8,6 +8,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.academics.models import ClassSubject, SchoolClass
+from apps.accounts.capabilities import Capability
+from apps.accounts.decorators import capability_required
 from apps.core.preferences import get_prefs, remember
 from apps.core.terms import TERM_CHOICES, academic_year_for
 
@@ -17,8 +19,9 @@ from .models import AssessmentScheme
 from .services import AssessmentSchemeService, ResultService, ScoreEntryService
 
 
-def _get_scheme(uuid):
-    return get_object_or_404(AssessmentScheme.objects.with_related(), uuid=uuid)
+def _get_scheme(request, uuid):
+    """Only schemes inside the user's assignments can be found; anything else is a 404."""
+    return get_object_or_404(request.access.schemes(AssessmentScheme.objects.with_related()), uuid=uuid)
 
 
 def _apply_errors(form, exc: ValidationError):
@@ -26,9 +29,11 @@ def _apply_errors(form, exc: ValidationError):
         form.add_error(None, message)
 
 
+@capability_required(Capability.ENTER_SCORES, Capability.VIEW_RESULTS, Capability.SETUP_ASSESSMENTS, any_of=True)
 def scheme_list(request, mode="schemes"):
-    schemes = AssessmentScheme.objects.with_related().with_counts()
-    classes = list(SchoolClass.objects.filter(active=True))
+    policy = request.access
+    schemes = policy.schemes(AssessmentScheme.objects.with_related().with_counts())
+    classes = list(policy.school_classes(SchoolClass.objects.filter(active=True)))
     selected = {k: request.GET.get(k, "") for k in ("class", "year", "term")}
     selected_class = next((c for c in classes if str(c.uuid) == selected["class"]), None)
     if selected_class:
@@ -44,7 +49,10 @@ def scheme_list(request, mode="schemes"):
             "schemes": schemes,
             "classes": classes,
             "years": [
-                (y, y) for y in AssessmentScheme.objects.sessions(include=academic_year_for(timezone.localdate()))
+                (y, y)
+                for y in policy.schemes(AssessmentScheme.objects.all()).sessions(
+                    include=academic_year_for(timezone.localdate())
+                )
             ],
             "terms": TERM_CHOICES,
             "selected": selected,
@@ -53,10 +61,12 @@ def scheme_list(request, mode="schemes"):
     )
 
 
+@capability_required(Capability.VIEW_RESULTS)
 def results_index(request):
     return scheme_list(request, mode="results")
 
 
+@capability_required(Capability.SETUP_ASSESSMENTS)
 def scheme_create(request):
     prefs = get_prefs(request)
     initial = {
@@ -65,11 +75,11 @@ def scheme_create(request):
         "term": request.GET.get("term") or prefs["term"],
         "class_subject": request.GET.get("subject"),
     }
-    form = SchemeForm(request.POST or None, initial=initial)
+    form = SchemeForm(request.POST or None, initial=initial, policy=request.access)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            scheme = AssessmentSchemeService(request.user).create(
+            scheme = AssessmentSchemeService(request.user, policy=request.access).create(
                 data["class_subject"], data["academic_year"], data["term"], data["test_maxes"]
             )
         except ValidationError as exc:
@@ -85,8 +95,9 @@ def scheme_create(request):
     return render(request, "assessments/scheme_form.html", {"form": form, "scheme": None})
 
 
+@capability_required(Capability.SETUP_ASSESSMENTS)
 def scheme_edit(request, uuid):
-    scheme = _get_scheme(uuid)
+    scheme = _get_scheme(request, uuid)
     if scheme.is_locked:
         return render(
             request,
@@ -100,7 +111,7 @@ def scheme_edit(request, uuid):
     form = SchemeStructureForm(request.POST or None, initial=SchemeStructureForm.initial_for(scheme))
     if request.method == "POST" and form.is_valid():
         try:
-            AssessmentSchemeService(request.user).update(scheme, form.cleaned_data["test_maxes"])
+            AssessmentSchemeService(request.user, policy=request.access).update(scheme, form.cleaned_data["test_maxes"])
         except ValidationError as exc:
             _apply_errors(form, exc)
         else:
@@ -109,9 +120,10 @@ def scheme_edit(request, uuid):
     return render(request, "assessments/scheme_form.html", {"form": form, "scheme": scheme})
 
 
+@capability_required(Capability.ENTER_SCORES)
 def score_entry(request, uuid):
-    scheme = _get_scheme(uuid)
-    service = ScoreEntryService(scheme, request.user)
+    scheme = _get_scheme(request, uuid)
+    service = ScoreEntryService(scheme, request.user, policy=request.access)
     students, components = service.roster(), service.components()
     form = ScoreGridForm(
         request.POST or None,
@@ -150,8 +162,9 @@ def score_entry(request, uuid):
     )
 
 
+@capability_required(Capability.VIEW_RESULTS)
 def results(request, uuid):
-    scheme = _get_scheme(uuid)
+    scheme = _get_scheme(request, uuid)
     service = ResultService(scheme)
     return render(
         request,
@@ -165,19 +178,26 @@ def results(request, uuid):
     )
 
 
+@capability_required(Capability.ENTER_SCORES)
 def enter_scores(request):
     """Dashboard picker: jump straight to the score sheet (or set one up)."""
-    form = ScorePickerForm(request.GET or None)
+    policy = request.access
+    form = ScorePickerForm(request.GET or None, policy=policy)
     if form.is_valid():
         data = form.cleaned_data
         remember(
             request, school_class=data["school_class"].uuid, academic_year=data["academic_year"], term=data["term"]
         )
-        scheme = AssessmentScheme.objects.filter(
-            class_subject=data["class_subject"], academic_year=data["academic_year"], term=data["term"]
-        ).first()
+        scheme = (
+            policy.schemes(AssessmentScheme.objects.all())
+            .filter(class_subject=data["class_subject"], academic_year=data["academic_year"], term=data["term"])
+            .first()
+        )
         if scheme:
             return redirect("assessments:scores", uuid=scheme.uuid)
+        if not policy.can(Capability.SETUP_ASSESSMENTS):
+            messages.info(request, "That subject hasn't been set up for this term yet. Ask the school administrator.")
+            return render(request, "assessments/enter_scores.html", {"form": form})
         messages.info(request, "No assessment has been set up for that subject and term yet. Set it up below.")
         params = urlencode(
             {
@@ -191,16 +211,17 @@ def enter_scores(request):
     return render(request, "assessments/enter_scores.html", {"form": form})
 
 
+@capability_required(Capability.ENTER_SCORES, Capability.SETUP_ASSESSMENTS, Capability.VIEW_RESULTS, any_of=True)
 @require_GET
 def hx_class_subjects(request):
     class_key = request.GET.get("school_class", "")
+    session = request.GET.get("academic_year") or academic_year_for(timezone.localdate())
     options = []
     if class_key:
         try:
+            qs = ClassSubject.objects.filter(school_class__uuid=class_key, subject__active=True)
             options = list(
-                ClassSubject.objects.filter(school_class__uuid=class_key, subject__active=True)
-                .select_related("subject")
-                .order_by("subject__name")
+                request.access.class_subjects(qs, session).select_related("subject").order_by("subject__name")
             )
         except ValidationError:
             options = []

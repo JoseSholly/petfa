@@ -4,23 +4,39 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from apps.accounts.capabilities import Capability
+from apps.accounts.decorators import admin_required, capability_required, signed_in
+from apps.accounts.services import AuditService
+from apps.students.services import current_session
+
 from .forms import AssignSubjectsForm, SubjectForm
 from .models import ClassSubject, Subject
 from .services import ClassService, SubjectAllocationService
 
 
+@signed_in
 def class_list(request):
-    return render(request, "academics/class_list.html", {"classes": ClassService.list_with_counts()})
+    classes = request.access.school_classes(ClassService.list_with_counts(), session=current_session())
+    return render(request, "academics/class_list.html", {"classes": classes})
 
 
+@capability_required(Capability.VIEW_STUDENTS)
 def class_detail(request, uuid):
-    school_class = get_object_or_404(ClassService.detail_queryset(), uuid=uuid)
+    policy = request.access
+    school_class = get_object_or_404(
+        policy.school_classes(ClassService.detail_queryset(), session=current_session()), uuid=uuid
+    )
     assigned_ids = {cs.subject_id for cs in school_class.class_subjects.all()}
     form = AssignSubjectsForm(initial={"school_class": school_class.uuid})
     form.fields["subjects"].queryset = form.fields["subjects"].queryset.exclude(id__in=assigned_ids)
-    return render(request, "academics/class_detail.html", {"school_class": school_class, "assign_form": form})
+    return render(
+        request,
+        "academics/class_detail.html",
+        {"school_class": school_class, "assign_form": form, "can_manage": policy.is_admin},
+    )
 
 
+@admin_required
 def subject_settings(request):
     """Settings → Subjects: every subject, the classes that offer it, and whether it is taught."""
     return render(
@@ -41,6 +57,7 @@ def _subject_form_errors(form, exc: ValidationError):
         form.add_error(None, exc.messages)
 
 
+@admin_required
 def subject_create(request):
     form = SubjectForm(request.POST or None, initial={"active": True})
     if request.method == "POST" and form.is_valid():
@@ -51,6 +68,7 @@ def subject_create(request):
         except ValidationError as exc:
             _subject_form_errors(form, exc)
         else:
+            AuditService.record(request.user, "subject.created", subject.name)
             count = len(form.cleaned_data["classes"])
             messages.success(
                 request, f"{subject.name} created and offered in {count} class{'es' if count != 1 else ''}."
@@ -61,6 +79,7 @@ def subject_create(request):
     return render(request, "settings/subject_form.html", {"form": form, "subject": None, "settings_tab": "subjects"})
 
 
+@admin_required
 def subject_edit(request, uuid):
     subject = get_object_or_404(Subject.objects.prefetch_related("class_subjects__school_class"), uuid=uuid)
     form = SubjectForm(request.POST or None, instance=subject)
@@ -78,6 +97,7 @@ def subject_edit(request, uuid):
         except ValidationError as exc:
             _subject_form_errors(form, exc)
         else:
+            AuditService.record(request.user, "subject.updated", subject.name, active=data["active"])
             messages.success(request, f"{subject.name} saved.")
             return redirect("academics:subject_list")
     return render(
@@ -92,6 +112,7 @@ def subject_edit(request, uuid):
     )
 
 
+@admin_required
 def assign_subjects(request):
     form = AssignSubjectsForm(request.POST or None, initial={"school_class": request.GET.get("class")})
     if request.method == "POST" and form.is_valid():
@@ -106,6 +127,7 @@ def assign_subjects(request):
     return render(request, "academics/assign_form.html", {"form": form})
 
 
+@admin_required
 @require_POST
 def unassign_subject(request, uuid):
     class_subject = get_object_or_404(ClassSubject.objects.with_related(), uuid=uuid)

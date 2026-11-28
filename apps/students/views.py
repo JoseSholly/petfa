@@ -8,6 +8,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET
 
 from apps.academics.models import SchoolClass
+from apps.accounts.capabilities import Capability
+from apps.accounts.decorators import admin_required, capability_required
+from apps.accounts.services import AuditService
 from apps.assessments.models import validate_academic_year
 from apps.assessments.services import StudentResultService
 from apps.core.forms import SessionTermFilterForm
@@ -19,15 +22,17 @@ from .promotion import PromotionService, next_session, promotion_window
 from .services import StudentService, current_session
 
 
+@capability_required(Capability.VIEW_STUDENTS)
 def student_list(request):
-    form = StudentFilterForm(request.GET or None)
+    policy = request.access
+    form = StudentFilterForm(request.GET or None, policy=policy)
     q, school_class, status, admission_year = "", None, "active", None
     if form.is_valid():
         q = form.cleaned_data["q"]
         school_class = form.cleaned_data["school_class"]
         status = form.cleaned_data["status"] or "active"
         admission_year = form.cleaned_data["admission_year"]
-    page = Paginator(StudentService.search(q, school_class, status, admission_year), 25).get_page(
+    page = Paginator(StudentService.search(q, school_class, status, admission_year, policy=policy), 25).get_page(
         request.GET.get("page")
     )
     query = request.GET.copy()
@@ -45,7 +50,7 @@ def student_list(request):
 
 
 def _save_student(request, form, student=None):
-    service = StudentService(request.user)
+    service = StudentService(request.user, policy=request.access)
     try:
         if student is None:
             return service.register(form.cleaned_data)
@@ -59,8 +64,9 @@ def _save_student(request, form, student=None):
         return None
 
 
+@capability_required(Capability.REGISTER_STUDENTS)
 def student_create(request):
-    form = StudentForm(request.POST or None, initial={"school_class": request.GET.get("class")})
+    form = StudentForm(request.POST or None, initial={"school_class": request.GET.get("class")}, policy=request.access)
     if request.method == "POST" and form.is_valid():
         student = _save_student(request, form)
         if student:
@@ -82,19 +88,22 @@ def student_create(request):
     )
 
 
+@capability_required(Capability.EDIT_STUDENTS)
 def student_edit(request, uuid):
-    student = get_object_or_404(Student.objects.with_class(), uuid=uuid)
-    form = StudentForm(request.POST or None, instance=student)
+    student = get_object_or_404(request.access.students(Student.objects.with_class()), uuid=uuid)
+    form = StudentForm(request.POST or None, instance=student, policy=request.access)
     if request.method == "POST" and form.is_valid() and _save_student(request, form, student):
         messages.success(request, f"Changes to {student.full_name} saved.")
         return redirect(student)
     return render(request, "students/form.html", {"form": form, "student": student})
 
 
+@capability_required(Capability.VIEW_STUDENTS)
 def student_detail(request, uuid):
     """Student profile with results grouped by session and term, filterable by both."""
-    student = get_object_or_404(Student.objects.with_class(), uuid=uuid)
-    service = StudentResultService(student)
+    policy = request.access
+    student = get_object_or_404(policy.students(Student.objects.with_class()), uuid=uuid)
+    service = StudentResultService(student, scope=policy.score_q())
     filters = SessionTermFilterForm(request.GET or None, sessions=service.sessions())
     session, term = filters.selected()
     return render(
@@ -102,7 +111,8 @@ def student_detail(request, uuid):
         "students/detail.html",
         {
             "student": student,
-            "history": StudentService.class_history(student),
+            "history": StudentService.class_history(student, policy=policy),
+            "can_edit": policy.can(Capability.EDIT_STUDENTS),
             "filters": filters,
             "filtered": bool(session or term),
             "sessions": service.by_session(session, term),
@@ -118,19 +128,25 @@ def _year_or_none(value):
     return year if 2000 <= year <= 2100 else None
 
 
+@capability_required(Capability.REGISTER_STUDENTS)
 @require_GET
 def next_student_id(request):
     """HTMX: preview the ID the next student admitted in the chosen session will get."""
     return HttpResponse(StudentService.next_student_id(_year_or_none(request.GET.get("admission_year"))))
 
 
+@capability_required(Capability.REGISTER_STUDENTS, Capability.EDIT_STUDENTS, any_of=True)
 @require_GET
 def check_admission_number(request):
     value = request.GET.get("admission_number", "").strip()
     exclude = None
     try:
         if request.GET.get("student"):
-            exclude = Student.objects.filter(uuid=uuid_lib.UUID(request.GET["student"])).first()
+            exclude = (
+                request.access.students(Student.objects.all())
+                .filter(uuid=uuid_lib.UUID(request.GET["student"]))
+                .first()
+            )
     except ValueError:
         exclude = None
     if value and StudentService.admission_number_taken(value, exclude=exclude):
@@ -152,6 +168,7 @@ def _session_param(request) -> str:
         return current_session()
 
 
+@admin_required
 def promotion_index(request):
     """Settings → Promotion: each class's progress for a session."""
     session = _session_param(request)
@@ -172,6 +189,7 @@ def promotion_index(request):
     )
 
 
+@admin_required
 def promotion_class(request, uuid):
     """Review one class: suggested Promote/Repeat per pupil, staff confirm the whole class."""
     school_class = get_object_or_404(SchoolClass, uuid=uuid)
@@ -183,6 +201,7 @@ def promotion_class(request, uuid):
     if request.method == "POST" and request.POST.get("action") == "undo":
         try:
             count = service.undo(review)
+            AuditService.record(request.user, "promotion.undone", f"{school_class} {session}", pupils=count)
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
         else:
@@ -200,6 +219,14 @@ def promotion_class(request, uuid):
                 chosen[row.enrollment.id] = value
         try:
             result = service.apply(review, chosen)
+            AuditService.record(
+                request.user,
+                "promotion.confirmed",
+                f"{school_class} {session}",
+                promoted=result.promoted,
+                repeated=result.repeated,
+                graduated=result.graduated,
+            )
         except ValidationError as exc:
             errors = exc.messages
         else:

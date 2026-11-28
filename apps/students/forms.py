@@ -56,8 +56,13 @@ class StudentForm(BootstrapFormMixin, forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, policy=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if policy is not None:  # staff can only choose classes they're assigned this session
+            from .services import current_session
+
+            field = self.fields["school_class"]
+            field.queryset = policy.school_classes(field.queryset, session=current_session())
         self.fields["gender"].choices = [("", "Not specified")] + list(Student.Gender.choices)
         if self.instance.pk:
             # The student ID (and so the admission session) never changes after registration.
@@ -103,8 +108,11 @@ class StudentFilterForm(BootstrapFormMixin, forms.Form):
     admission_year = forms.TypedChoiceField(required=False, coerce=int, empty_value=None, label="Admitted")
     status = forms.ChoiceField(choices=STATUS_CHOICES, required=False, initial="active")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, policy=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if policy is not None:
+            field = self.fields["school_class"]
+            field.queryset = policy.school_classes(field.queryset)
         self.fields["admission_year"].choices = [("", "Any session")] + [
-            (y, f"{y}/{y + 1}") for y in StudentService.admission_years()
+            (y, f"{y}/{y + 1}") for y in StudentService.admission_years(policy)
         ]
