@@ -1,0 +1,13 @@
+{% if q|length >= 2 %}
+<div class="list-group shadow" role="listbox" aria-label="Student search results">
+  {% for s in results %}
+  <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" role="option" href="{{ s.get_absolute_url }}">
+    <span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span>
+    <span class="flex-grow-1 text-truncate"><strong>{{ s.full_name }}</strong><br><small class="text-body-secondary">{{ s.admission_number }} · {{ s.school_class.name }}</small></span>
+  </a>
+  {% empty %}
+  <div class="list-group-item text-body-secondary small">No students match “{{ q }}”.</div>
+  {% endfor %}
+  {% if results %}<a class="list-group-item list-group-item-action small text-center" href="{% url 'students:list' %}?q={{ q|urlencode }}">See all results</a>{% endif %}
+</div>
+{% endif %}

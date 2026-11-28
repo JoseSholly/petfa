@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'students:list' %}">Students</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ student.full_name }}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="d-flex align-items-center gap-3">
+    <span class="avatar avatar-lg" aria-hidden="true">{{ student.initials }}</span>
+    <div>
+      <p class="page-kicker mb-0">{{ student.admission_number }}</p>
+      <h1>{{ student.full_name }}</h1>
+      <span class="text-body-secondary">{{ student.school_class.name }}</span>
+      {% if student.active %}<span class="badge badge-status badge-soft-success ms-1">Active</span>{% else %}<span class="badge badge-status badge-soft-secondary ms-1">Inactive</span>{% endif %}
+    </div>
+  </div>
+  <a href="{% url 'students:edit' student.uuid %}" class="btn btn-outline-primary btn-mobile-block"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-4">
+    <section class="card" aria-labelledby="info-title"><div class="card-body">
+      <h2 class="card-title-sm" id="info-title">Details</h2>
+      <dl class="row mb-0 small">
+        <dt class="col-5 fw-semibold">Class</dt><dd class="col-7"><a href="{{ student.school_class.get_absolute_url }}">{{ student.school_class.name }}</a></dd>
+        <dt class="col-5 fw-semibold">Gender</dt><dd class="col-7">{{ student.get_gender_display|default:"—" }}</dd>
+        <dt class="col-5 fw-semibold">Date of birth</dt><dd class="col-7">{{ student.date_of_birth|date:"j M Y"|default:"—" }}</dd>
+        <dt class="col-5 fw-semibold">Guardian</dt><dd class="col-7">{{ student.guardian_name|default:"—" }}</dd>
+        <dt class="col-5 fw-semibold">Phone</dt><dd class="col-7">{% if student.guardian_phone %}<a href="tel:{{ student.guardian_phone }}">{{ student.guardian_phone }}</a>{% else %}—{% endif %}</dd>
+        <dt class="col-5 fw-semibold">Registered</dt><dd class="col-7 mb-0">{{ student.created_at|date:"j M Y" }}</dd>
+      </dl>
+    </div></section>
+  </div>
+  <div class="col-12 col-lg-8">
+    <section class="card" aria-labelledby="results-title"><div class="card-body">
+      <h2 class="card-title-sm" id="results-title">Results</h2>
+      {% if results %}
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <caption class="visually-hidden">Results for {{ student.full_name }}</caption>
+          <thead><tr><th scope="col">Subject</th><th scope="col">Term</th><th scope="col" class="text-end">Total</th><th scope="col">Grade</th></tr></thead>
+          <tbody>
+          {% for r in results %}
+            <tr>
+              <td><a href="{% url 'assessments:results' r.scheme.uuid %}">{{ r.scheme.subject.name }}</a>{% if not r.complete %} <span class="badge badge-soft-warning">In progress</span>{% endif %}</td>
+              <td class="small text-nowrap">{{ r.scheme.get_term_display }} {{ r.scheme.academic_year }}</td>
+              <td class="text-end fw-semibold">{{ r.total|score }}</td>
+              <td><span class="grade {{ r.grade|grade_class }}">{{ r.grade.grade }}</span> <span class="small d-none d-sm-inline">{{ r.grade.remark }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-body-secondary small mb-0">No scores recorded for this student yet.</p>
+      {% endif %}
+    </div></section>
+  </div>
+</div>
+{% endblock %}

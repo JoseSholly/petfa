@@ -1,0 +1,13 @@
+from django.urls import path
+
+from . import views
+
+app_name = "students"
+
+urlpatterns = [
+    path("", views.student_list, name="list"),
+    path("new/", views.student_create, name="create"),
+    path("check-admission-number/", views.check_admission_number, name="check_admission"),
+    path("<uuid:uuid>/", views.student_detail, name="detail"),
+    path("<uuid:uuid>/edit/", views.student_edit, name="edit"),
+]

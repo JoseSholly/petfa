@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Enter scores{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item"><a href="{% url 'assessments:list' %}">Assessments</a></li><li class="breadcrumb-item active" aria-current="page">Enter scores</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="page-kicker">Scores</p><h1>Open a score sheet</h1></div></div>
+<form method="get" class="card" style="max-width: 40rem" novalidate>
+  <div class="card-body">
+    {% if form.is_bound %}{% include "partials/_form_errors.html" %}{% endif %}
+    {% include "assessments/partials/_picker_fields.html" %}
+  </div>
+  <div class="card-footer bg-white text-end"><button class="btn btn-primary btn-mobile-block" type="submit">Open score sheet</button></div>
+</form>
+{% endblock %}

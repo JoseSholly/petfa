@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Subjects{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">Subjects</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><p class="page-kicker">Subject allocation</p><h1>Subjects</h1></div>
+  <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
+    <a href="{% url 'academics:subject_create' %}" class="btn btn-primary flex-fill"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New subject</a>
+    <a href="{% url 'academics:assign' %}" class="btn btn-outline-primary flex-fill"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Assign to class</a>
+  </div>
+</div>
+{% if subjects %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+  {% for subject in subjects %}
+  <div class="col"><section class="card h-100" aria-labelledby="subj-{{ subject.uuid }}"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+      <h2 class="h6 mb-0" id="subj-{{ subject.uuid }}">{{ subject.name }}</h2>
+      {% if subject.code %}<span class="badge text-bg-light border font-monospace">{{ subject.code }}</span>{% endif %}
+    </div>
+    {% with links=subject.class_subjects.all %}
+    {% if links %}
+      <p class="small text-body-secondary mb-1">Offered in {{ links|length }} class{{ links|length|pluralize:"es" }}:</p>
+      <div class="d-flex flex-wrap gap-1">
+        {% for cs in links %}<a href="{{ cs.school_class.get_absolute_url }}" class="badge rounded-pill text-bg-light border text-decoration-none fw-medium">{{ cs.school_class.name }}</a>{% endfor %}
+      </div>
+    {% else %}
+      <p class="small text-body-secondary mb-0">Not assigned to any class yet.</p>
+    {% endif %}
+    {% endwith %}
+  </div></section></div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="card-body text-center py-5">
+  <i class="bi bi-journal-bookmark fs-1 text-body-secondary" aria-hidden="true"></i>
+  <p class="mt-2 mb-3">No subjects yet.</p>
+  <a href="{% url 'academics:subject_create' %}" class="btn btn-primary">Create the first subject</a>
+</div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,312 @@
+"""Assessment business logic: scheme configuration, score entry and results."""
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+
+from apps.academics.models import ClassSubject
+from apps.students.models import Student
+
+from .calculations import AssessmentCalculator, GradeResult, GradingScale
+from .models import AssessmentComponent, AssessmentScheme, StudentScore
+
+TWO_PLACES = Decimal("0.01")
+
+
+class AssessmentSchemeService:
+    """Creates and restructures assessment schemes (tests + examination)."""
+
+    def __init__(self, user=None, calculator: AssessmentCalculator | None = None):
+        self.user = user
+        self.calculator = calculator or AssessmentCalculator()
+
+    def _validate(self, test_maxes: list[int]):
+        errors = self.calculator.validate_test_maxes(test_maxes)
+        if errors:
+            raise ValidationError(errors)
+
+    def _build_components(self, scheme: AssessmentScheme, test_maxes: list[int]):
+        components = [
+            AssessmentComponent(
+                scheme=scheme, name=f"Test {i}", kind=AssessmentComponent.Kind.TEST, max_mark=m, order=i
+            )
+            for i, m in enumerate(test_maxes, start=1)
+        ]
+        components.append(
+            AssessmentComponent(
+                scheme=scheme,
+                name="Examination",
+                kind=AssessmentComponent.Kind.EXAM,
+                max_mark=self.calculator.exam_max(test_maxes),
+                order=len(test_maxes) + 1,
+            )
+        )
+        AssessmentComponent.objects.bulk_create(components)
+
+    @transaction.atomic
+    def create(self, class_subject: ClassSubject, academic_year: str, term: str, test_maxes: list[int]):
+        self._validate(test_maxes)
+        if AssessmentScheme.objects.filter(
+            class_subject=class_subject, academic_year=academic_year, term=term
+        ).exists():
+            raise ValidationError(
+                f"{class_subject} already has an assessment scheme for this term. Edit that one instead."
+            )
+        scheme = AssessmentScheme(
+            class_subject=class_subject,
+            academic_year=academic_year,
+            term=term,
+            total_max=self.calculator.total,
+            created_by=self.user,
+        )
+        scheme.full_clean()
+        scheme.save()
+        self._build_components(scheme, test_maxes)
+        return scheme
+
+    @transaction.atomic
+    def update(self, scheme: AssessmentScheme, test_maxes: list[int]):
+        # Lock the row so a concurrent score save cannot slip in between check and rebuild.
+        scheme = AssessmentScheme.objects.select_for_update().get(pk=scheme.pk)
+        if scheme.is_locked:
+            raise ValidationError(
+                "Scores have already been entered for this scheme, so its structure can no longer be changed."
+            )
+        self._validate(test_maxes)
+        scheme.components.all().delete()
+        self._build_components(scheme, test_maxes)
+        scheme.save(update_fields=["updated_at"])
+        return scheme
+
+
+@dataclass(frozen=True)
+class SaveResult:
+    saved: int
+    cleared: int
+    students: int
+
+
+class ScoreEntryService:
+    """Loads and saves a whole class's scores for one scheme in bulk."""
+
+    def __init__(self, scheme: AssessmentScheme, user=None):
+        self.scheme = scheme
+        self.user = user
+        self._components = None
+        self._roster = None
+
+    def components(self) -> list[AssessmentComponent]:
+        if self._components is None:
+            self._components = list(self.scheme.components.all())
+        return self._components
+
+    def roster(self) -> list[Student]:
+        if self._roster is None:
+            self._roster = list(
+                Student.objects.active().filter(school_class_id=self.scheme.class_subject.school_class_id)
+            )
+        return self._roster
+
+    def _existing(self) -> dict[tuple[int, int], StudentScore]:
+        scores = StudentScore.objects.filter(component__scheme=self.scheme).only(
+            "id", "student_id", "component_id", "score"
+        )
+        return {(s.student_id, s.component_id): s for s in scores}
+
+    def existing_scores(self) -> dict[tuple[int, int], Decimal]:
+        return {key: s.score for key, s in self._existing().items()}
+
+    @transaction.atomic
+    def save(self, data: dict[tuple[Student, AssessmentComponent], Decimal | None]) -> SaveResult:
+        """Validate every cell first; write nothing if any cell is invalid.
+
+        A ``None`` value clears an existing score.
+        """
+        class_id = self.scheme.class_subject.school_class_id
+        component_ids = {c.id for c in self.components()}
+        errors = []
+        for (student, component), value in data.items():
+            if student.school_class_id != class_id:
+                errors.append(f"{student.full_name} is not in {self.scheme.school_class}.")
+            if component.id not in component_ids:
+                errors.append(f"{component.name} does not belong to this assessment.")
+            if value is not None and not (0 <= value <= component.max_mark):
+                errors.append(f"{student.full_name}: {component.name} must be between 0 and {component.max_mark}.")
+        if errors:
+            raise ValidationError(errors)
+
+        existing = self._existing()
+        to_upsert, to_delete = [], []
+        touched_students = set()
+        for (student, component), value in data.items():
+            key = (student.id, component.id)
+            current = existing.get(key)
+            if value is None:
+                if current is not None:
+                    to_delete.append(current.id)
+                    touched_students.add(student.id)
+                continue
+            value = Decimal(value).quantize(TWO_PLACES)
+            if current is not None and current.score == value:
+                continue
+            to_upsert.append(
+                StudentScore(student=student, component=component, score=value, entered_by=self.user)
+            )
+            touched_students.add(student.id)
+
+        if to_delete:
+            StudentScore.objects.filter(id__in=to_delete).delete()
+        if to_upsert:
+            try:
+                StudentScore.objects.bulk_create(
+                    to_upsert,
+                    update_conflicts=True,
+                    unique_fields=["student", "component"],
+                    update_fields=["score", "entered_by", "updated_at"],
+                )
+            except IntegrityError as exc:  # defensive: DB check constraints
+                raise ValidationError("Some scores could not be saved. Please check the values.") from exc
+        return SaveResult(saved=len(to_upsert), cleared=len(to_delete), students=len(touched_students))
+
+
+@dataclass(frozen=True)
+class StudentResult:
+    student: Student
+    scores: list[Decimal | None]
+    total: Decimal
+    grade: GradeResult | None
+    complete: bool
+    has_scores: bool
+
+
+@dataclass(frozen=True)
+class GradeCount:
+    grade: str
+    remark: str
+    count: int
+    percent: int
+
+
+@dataclass(frozen=True)
+class ResultSummary:
+    students: int
+    scored: int
+    complete: int
+    average: Decimal | None
+    highest: Decimal | None
+    lowest: Decimal | None
+    distribution: list[GradeCount] = field(default_factory=list)
+
+
+class ResultService:
+    """Computes totals, grades and class statistics for one scheme.
+
+    Uses a fixed number of queries (components, roster, scores) whatever the class size.
+    """
+
+    def __init__(self, scheme: AssessmentScheme, grading: GradingScale | None = None):
+        self.scheme = scheme
+        self.grading = grading or GradingScale.default()
+        self.entry = ScoreEntryService(scheme)
+        self._rows = None
+
+    def components(self) -> list[AssessmentComponent]:
+        return self.entry.components()
+
+    def rows(self) -> list[StudentResult]:
+        if self._rows is not None:
+            return self._rows
+        components = self.components()
+        scores = self.entry.existing_scores()
+        rows = []
+        for student in self.entry.roster():
+            cells = [scores.get((student.id, c.id)) for c in components]
+            has_scores = any(v is not None for v in cells)
+            total = AssessmentCalculator.total_score(cells)
+            rows.append(
+                StudentResult(
+                    student=student,
+                    scores=cells,
+                    total=total,
+                    grade=self.grading.grade_for(total) if has_scores else None,
+                    complete=has_scores and all(v is not None for v in cells),
+                    has_scores=has_scores,
+                )
+            )
+        self._rows = rows
+        return rows
+
+    def summary(self) -> ResultSummary:
+        rows = self.rows()
+        scored = [r for r in rows if r.has_scores]
+        totals = [r.total for r in scored]
+        counts = Counter(r.grade.grade for r in scored)
+        distribution = [
+            GradeCount(
+                grade=grade,
+                remark=remark,
+                count=counts.get(grade, 0),
+                percent=round(100 * counts.get(grade, 0) / len(scored)) if scored else 0,
+            )
+            for _, grade, remark in self.grading.ranges()
+        ]
+        average = (sum(totals) / len(totals)).quantize(TWO_PLACES, ROUND_HALF_UP) if totals else None
+        return ResultSummary(
+            students=len(rows),
+            scored=len(scored),
+            complete=sum(1 for r in rows if r.complete),
+            average=average,
+            highest=max(totals) if totals else None,
+            lowest=min(totals) if totals else None,
+            distribution=distribution,
+        )
+
+
+@dataclass(frozen=True)
+class StudentSchemeResult:
+    scheme: AssessmentScheme
+    total: Decimal
+    grade: GradeResult
+    complete: bool
+
+
+class StudentResultService:
+    """All results for a single student across schemes (two queries)."""
+
+    def __init__(self, student: Student, grading: GradingScale | None = None):
+        self.student = student
+        self.grading = grading or GradingScale.default()
+
+    def results(self) -> list[StudentSchemeResult]:
+        scores = list(
+            StudentScore.objects.filter(student=self.student).select_related(
+                "component__scheme__class_subject__subject",
+                "component__scheme__class_subject__school_class",
+            )
+        )
+        if not scores:
+            return []
+        by_scheme: dict[int, list[StudentScore]] = defaultdict(list)
+        schemes: dict[int, AssessmentScheme] = {}
+        for s in scores:
+            by_scheme[s.component.scheme_id].append(s)
+            schemes[s.component.scheme_id] = s.component.scheme
+        component_counts = Counter(
+            AssessmentComponent.objects.filter(scheme_id__in=schemes).values_list("scheme_id", flat=True)
+        )
+        results = []
+        for scheme_id, items in by_scheme.items():
+            total = AssessmentCalculator.total_score(s.score for s in items)
+            results.append(
+                StudentSchemeResult(
+                    scheme=schemes[scheme_id],
+                    total=total,
+                    grade=self.grading.grade_for(total),
+                    complete=len(items) == component_counts[scheme_id],
+                )
+            )
+        results.sort(key=lambda r: (r.scheme.academic_year, r.scheme.term, r.scheme.subject.name), reverse=False)
+        return results

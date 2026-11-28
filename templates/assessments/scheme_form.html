@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if scheme %}Assessment structure{% else %}Set up assessment{% endif %}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'assessments:list' %}">Assessments</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{% if scheme %}{{ scheme.subject.name }} – {{ scheme.school_class.name }}{% else %}Set up{% endif %}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-kicker">{% if scheme %}{{ scheme.get_term_display }} · {{ scheme.academic_year }}{% else %}Assessment configuration{% endif %}</p>
+    <h1>{% if scheme %}{{ scheme.school_class.name }} — {{ scheme.subject.name }}{% else %}Set up an assessment{% endif %}</h1>
+  </div>
+  {% if scheme %}<a class="btn btn-outline-primary btn-mobile-block" href="{% url 'assessments:scores' scheme.uuid %}">Enter scores</a>{% endif %}
+</div>
+
+{% if locked %}
+<div class="alert alert-warning d-flex gap-2" role="status">
+  <i class="bi bi-lock-fill mt-1" aria-hidden="true"></i>
+  <div>Scores have already been entered, so this structure is locked to protect them. To change it, clear all scores for this assessment first.</div>
+</div>
+<div class="card" style="max-width: 40rem"><ul class="list-group list-group-flush">
+  {% for c in components %}
+  <li class="list-group-item d-flex justify-content-between"><span>{{ c.name }}</span><strong>{{ c.max_mark }} marks</strong></li>
+  {% endfor %}
+  <li class="list-group-item d-flex justify-content-between total-ok"><span class="fw-semibold">Total</span><strong>{{ scheme.total_max }} / 100</strong></li>
+</ul></div>
+{% else %}
+<form method="post" novalidate class="card" style="max-width: 48rem" id="scheme-form" data-total="100">
+  {% csrf_token %}
+  <div class="card-body">
+    {% include "partials/_form_errors.html" %}
+
+    {% if not scheme %}
+    <fieldset class="mb-3">
+      <legend class="card-title-sm mb-3">1. Which class and subject?</legend>
+      {% include "assessments/partials/_picker_fields.html" %}
+    </fieldset>
+    <hr>
+    {% endif %}
+
+    <fieldset>
+      <legend class="card-title-sm mb-1">{% if not scheme %}2. {% endif %}Tests</legend>
+      <p class="small text-body-secondary">Set the maximum mark for each test. The examination automatically gets the remaining marks out of 100.</p>
+      <div class="row g-3 align-items-end mb-3">
+        <div class="col-6 col-md-4">{% include "partials/_field.html" with field=form.test_count wrapper="" %}</div>
+        <div class="col-6 col-md-8 d-flex gap-2" role="group" aria-label="Quick presets">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-preset="10,10,10">3 × 10</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-preset="20,20">2 × 20</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-block" data-preset="10,10,10,10">4 × 10</button>
+        </div>
+      </div>
+      <div class="row row-cols-2 row-cols-md-3 g-3" id="test-fields">
+        {% for field in form.test_fields %}
+        <div class="col" data-test-wrapper="{{ forloop.counter }}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <div class="input-group">
+            {{ field }}
+            <span class="input-group-text">marks</span>
+          </div>
+          {% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="card-footer bg-white sticky-mobile-bottom">
+    <div class="scheme-summary mb-3" id="scheme-summary" aria-live="polite">
+      <div>
+        <div class="small text-body-secondary">Examination (calculated)</div>
+        <div class="exam-value"><span id="exam-max">—</span> <small class="fs-6 fw-normal">marks</small></div>
+      </div>
+      <div class="badge fs-6 px-3 py-2 total-ok" id="total-badge"><i class="bi bi-check-circle me-1" aria-hidden="true"></i><span id="total-text">Total 100 / 100</span></div>
+    </div>
+    <div id="scheme-problems" class="small text-danger mb-2" role="alert"></div>
+    <div class="d-flex gap-2 justify-content-end">
+      <a href="{% if scheme %}{% url 'assessments:scores' scheme.uuid %}{% else %}{% url 'assessments:list' %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary flex-grow-1 flex-md-grow-0">Save assessment</button>
+    </div>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if not locked %}<script src="{% static 'js/scheme_builder.js' %}"></script>{% endif %}{% endblock %}

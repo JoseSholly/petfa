@@ -1,0 +1,12 @@
+<fieldset class="mb-3">
+  <legend class="form-label">{{ field.label }}</legend>
+  {% if field.help_text %}<p class="form-text mt-0">{{ field.help_text }}</p>{% endif %}
+  <div class="row row-cols-2 row-cols-md-3 g-2">
+    {% for cb in field %}
+    <div class="col"><div class="form-check border rounded-3 px-3 py-2 ps-5 h-100">
+      {{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label>
+    </div></div>
+    {% endfor %}
+  </div>
+  {% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+</fieldset>

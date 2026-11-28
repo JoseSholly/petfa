@@ -1,0 +1,74 @@
+{% load static ui %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · {{ SCHOOL_NAME }}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<a class="visually-hidden-focusable skip-link" href="#main">Skip to main content</a>
+
+<div class="app-shell">
+  <aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebarLabel">
+    <div class="offcanvas-header border-bottom border-light-subtle">
+      <span class="offcanvas-title fw-semibold" id="sidebarLabel">Menu</span>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-0">
+      {% include "partials/_sidebar.html" %}
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="app-topbar">
+      <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open menu">
+        <i class="bi bi-list fs-4" aria-hidden="true"></i>
+      </button>
+      <a class="brand-sm d-lg-none text-decoration-none fw-semibold text-truncate" href="{% url 'dashboard' %}">{{ SCHOOL_NAME }}</a>
+
+      <form class="topbar-search" role="search" action="{% url 'search' %}" method="get">
+        <label for="global-search" class="visually-hidden">Search students</label>
+        <div class="input-group">
+          <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search" aria-hidden="true"></i></span>
+          <input id="global-search" class="form-control border-start-0" type="search" name="q" placeholder="Search students…"
+                 autocomplete="off" hx-get="{% url 'search' %}" hx-trigger="input changed delay:300ms, search"
+                 hx-target="#search-results" hx-sync="this:replace" aria-controls="search-results">
+        </div>
+        <div id="search-results" class="search-results" aria-live="polite"></div>
+      </form>
+
+      <div class="dropdown ms-auto">
+        <button class="btn btn-icon dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.get_full_name|default:user.get_username }}">
+          <span class="avatar avatar-sm" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+          <span class="d-none d-md-inline">{{ user.get_full_name|default:user.get_username }}</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li><span class="dropdown-item-text small text-body-secondary">Signed in as <strong>{{ user.get_username }}</strong></span></li>
+          {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2" aria-hidden="true"></i>Administration</a></li>{% endif %}
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+              <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign out</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    </header>
+
+    <main id="main" class="app-content" tabindex="-1">
+      {% block breadcrumb %}{% endblock %}
+      {% include "partials/_messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

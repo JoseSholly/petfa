@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Results · {{ scheme.subject.name }} {{ scheme.school_class.name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'results_index' %}">Results</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ scheme.subject.name }} – {{ scheme.school_class.name }}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-kicker">{{ scheme.get_term_display }} · {{ scheme.academic_year }} · Results</p>
+    <h1>{{ scheme.school_class.name }} — {{ scheme.subject.name }}</h1>
+  </div>
+  <div class="d-flex flex-wrap gap-2 w-100 w-md-auto no-print">
+    <a class="btn btn-primary flex-fill" href="{% url 'assessments:scores' scheme.uuid %}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</a>
+    <button class="btn btn-outline-secondary flex-fill" type="button" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
+  </div>
+</div>
+
+<section class="row row-cols-2 row-cols-lg-4 g-3 mb-3" aria-label="Class summary">
+  <div class="col"><div class="card stat-card"><div class="stat-value">{{ summary.average|score }}</div><div class="stat-label">Class average</div></div></div>
+  <div class="col"><div class="card stat-card"><div class="stat-value">{{ summary.highest|score }}</div><div class="stat-label">Highest score</div></div></div>
+  <div class="col"><div class="card stat-card"><div class="stat-value">{{ summary.lowest|score }}</div><div class="stat-label">Lowest score</div></div></div>
+  <div class="col"><div class="card stat-card"><div class="stat-value">{{ summary.scored }}<span class="fs-6 fw-normal text-body-secondary"> / {{ summary.students }}</span></div><div class="stat-label">Students scored{% if summary.complete != summary.scored %} ({{ summary.complete }} complete){% endif %}</div></div></div>
+</section>
+
+<div class="row g-3">
+  <div class="col-12 col-xl-8 order-2 order-xl-1">
+    {% if rows %}
+    <div class="card d-none d-md-block"><div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <caption class="visually-hidden">Results</caption>
+        <thead><tr>
+          <th scope="col">Student</th>
+          {% for c in components %}<th scope="col" class="text-center"><abbr title="{{ c.name }}" class="text-decoration-none">{{ c.short_name }}</abbr> <span class="fw-normal">/{{ c.max_mark }}</span></th>{% endfor %}
+          <th scope="col" class="text-center">Total</th><th scope="col">Grade</th>
+        </tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <th scope="row" class="fw-normal"><a href="{{ r.student.get_absolute_url }}" class="fw-semibold text-decoration-none">{{ r.student.full_name }}</a>{% if r.has_scores and not r.complete %} <span class="badge badge-soft-warning">Incomplete</span>{% endif %}</th>
+            {% for v in r.scores %}<td class="text-center">{{ v|score }}</td>{% endfor %}
+            <td class="text-center fw-bold">{% if r.has_scores %}{{ r.total|score }}{% else %}—{% endif %}</td>
+            <td>{% if r.grade %}<span class="grade {{ r.grade|grade_class }}">{{ r.grade.grade }}</span> <span class="small">{{ r.grade.remark }}</span>{% else %}<span class="small text-body-secondary">No scores</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+
+    <ul class="list-unstyled d-md-none mb-0">
+      {% for r in rows %}
+      <li class="record-card flex-column align-items-stretch">
+        <div class="d-flex align-items-center gap-2">
+          <span class="flex-grow-1"><a href="{{ r.student.get_absolute_url }}" class="fw-semibold text-decoration-none">{{ r.student.full_name }}</a>{% if r.has_scores and not r.complete %}<br><span class="badge badge-soft-warning">Incomplete</span>{% endif %}</span>
+          <span class="fs-5 fw-bold">{% if r.has_scores %}{{ r.total|score }}{% else %}—{% endif %}</span>
+          {% if r.grade %}<span class="grade {{ r.grade|grade_class }}" title="{{ r.grade.remark }}">{{ r.grade.grade }}</span>{% endif %}
+        </div>
+        {% if r.has_scores %}
+        <details class="mt-2 small">
+          <summary class="text-body-secondary">Breakdown{% if r.grade %} · {{ r.grade.remark }}{% endif %}</summary>
+          <dl class="row mb-0 mt-1">
+            {% for c in components %}{% for v in r.scores %}{% if forloop.counter == forloop.parentloop.counter %}
+              <dt class="col-7 fw-normal">{{ c.name }} (/{{ c.max_mark }})</dt><dd class="col-5 text-end mb-1">{{ v|score }}</dd>
+            {% endif %}{% endfor %}{% endfor %}
+          </dl>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="card"><div class="card-body text-center py-5"><p class="mb-0">No active students in this class.</p></div></div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-4 order-1 order-xl-2">
+    <section class="card" aria-labelledby="dist-title"><div class="card-body">
+      <h2 class="card-title-sm mb-3" id="dist-title">Grade distribution</h2>
+      {% if summary.scored %}
+      {% for g in summary.distribution %}
+      <div class="bar-row">
+        <span><span class="grade {{ g.grade|grade_class }} me-1">{{ g.grade }}</span><span class="small">{{ g.remark }}</span></span>
+        <div class="bar-track" role="img" aria-label="Grade {{ g.grade }}: {{ g.count }} student{{ g.count|pluralize }}, {{ g.percent }} percent"><div class="bar-fill {{ g.grade|grade_class }}" style="width: {{ g.percent }}%"></div></div>
+        <span class="text-end fw-semibold">{{ g.count }}</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="small text-body-secondary mb-0">The chart appears once scores have been entered.</p>
+      {% endif %}
+    </div></section>
+  </div>
+</div>
+{% endblock %}

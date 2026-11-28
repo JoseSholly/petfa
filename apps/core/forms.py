@@ -1,0 +1,37 @@
+from django import forms
+
+
+class UUIDModelChoiceField(forms.ModelChoiceField):
+    """A ModelChoiceField whose option values are the object's public uuid."""
+
+    def __init__(self, queryset, **kwargs):
+        kwargs.setdefault("to_field_name", "uuid")
+        super().__init__(queryset, **kwargs)
+
+
+class BootstrapFormMixin:
+    """Adds Bootstrap classes and accessibility attributes to every widget."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            widget = field.widget
+            if isinstance(widget, (forms.CheckboxInput,)):
+                css = "form-check-input"
+            elif isinstance(widget, (forms.Select, forms.SelectMultiple)):
+                css = "form-select"
+            else:
+                css = "form-control"
+            existing = widget.attrs.get("class", "")
+            widget.attrs["class"] = f"{existing} {css}".strip()
+            if field.required:
+                widget.attrs.setdefault("aria-required", "true")
+
+    def full_clean(self):
+        super().full_clean()
+        for name in self.errors:
+            if name in self.fields:
+                widget = self.fields[name].widget
+                widget.attrs["class"] = widget.attrs.get("class", "") + " is-invalid"
+                widget.attrs["aria-invalid"] = "true"
+                widget.attrs["aria-describedby"] = f"id_{name}_error"

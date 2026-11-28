@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">Settings</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="page-kicker">Configuration</p><h1>Settings</h1></div></div>
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <section class="card" aria-labelledby="grading-title">
+      <div class="card-body">
+        <h2 class="card-title-sm" id="grading-title">Grading scale</h2>
+        <p class="small text-body-secondary">The default scale used for every result. Contact the administrator to change it.</p>
+        <table class="table align-middle mb-0">
+            <caption class="visually-hidden">Grading scale</caption>
+            <thead><tr><th scope="col">Score</th><th scope="col">Grade</th><th scope="col">Remark</th></tr></thead>
+            <tbody>
+            {% load ui %}
+            {% for range, grade, remark in grading %}
+              <tr><td>{{ range }}</td><td><span class="grade {{ grade|grade_class }}">{{ grade }}</span></td><td>{{ remark }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+      </div>
+    </section>
+  </div>
+  <div class="col-12 col-lg-6">
+    <section class="card" aria-labelledby="accounts-title">
+      <div class="card-body">
+        <h2 class="card-title-sm" id="accounts-title">Staff accounts</h2>
+        <p class="small text-body-secondary mb-3">Staff accounts and passwords are managed in the administration area.</p>
+        {% if user.is_staff %}<a class="btn btn-outline-primary" href="{% url 'admin:auth_user_changelist' %}">Manage staff accounts</a>{% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
