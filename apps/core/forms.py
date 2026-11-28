@@ -61,5 +61,8 @@ class SchoolSettingsForm(BootstrapFormMixin, forms.ModelForm):
         from .models import SchoolSettings
 
         model = SchoolSettings
-        fields = ["pass_mark"]
-        widgets = {"pass_mark": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.5", "min": 0, "max": 100})}
+        fields = ["pass_mark", "school_address", "school_motto", "head_teacher_name", "next_term_begins"]
+        widgets = {
+            "next_term_begins": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "pass_mark": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.5", "min": 0, "max": 100}),
+        }
