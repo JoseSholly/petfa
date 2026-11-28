@@ -18,9 +18,9 @@
     </form>
   </header>
 
-  {% if in_progress %}
+  {% if closed_reason %}
   <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 small" role="status">
-    <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>The {{ session }} session is still running ({{ CURRENT_TERM_LABEL }}). Promote at the end of Third Term, once all results are in.
+    <i class="bi bi-lock me-1" aria-hidden="true"></i>{{ closed_reason }} You can open a class to preview its suggestions.
   </div>
   {% endif %}
 
@@ -37,7 +37,7 @@
         <span class="d-flex align-items-center gap-2"><span class="badge badge-soft-success">Done</span>
         <a class="btn btn-sm btn-outline-primary" href="{% url 'students:promotion_class' p.school_class.uuid %}?session={{ session }}">View</a></span>
       {% else %}
-        <a class="btn btn-sm btn-primary" href="{% url 'students:promotion_class' p.school_class.uuid %}?session={{ session }}">Review{% if p.decided %} remaining{% endif %}</a>
+        <a class="btn btn-sm {% if closed_reason %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'students:promotion_class' p.school_class.uuid %}?session={{ session }}">{% if closed_reason %}Preview{% else %}Review{% if p.decided %} remaining{% endif %}{% endif %}</a>
       {% endif %}
     </li>
     {% endfor %}

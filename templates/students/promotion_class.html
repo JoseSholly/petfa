@@ -21,7 +21,7 @@
         {% if review.early_years %}· Early years: everyone moves up unless you choose otherwise{% else %}· Pass mark <span class="figure">{{ review.pass_mark|floatformat:"-2" }}</span>{% endif %}
       </p>
     </div>
-    {% if review.pending %}
+    {% if review.pending and review.can_apply %}
     <div class="segmented" role="group" aria-label="Set every pupil">
       <button type="button" class="segmented-btn px-3" data-set-all="suggested">Use suggestions</button>
       <button type="button" class="segmented-btn px-3" data-set-all="PROMOTE">All {% if review.next_class %}promote{% else %}graduate{% endif %}</button>
@@ -29,8 +29,8 @@
     {% endif %}
   </header>
 
-  {% if in_progress and review.pending %}
-  <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 small" role="status"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>This session is still running ({{ CURRENT_TERM_LABEL }}). Averages only include results entered so far.</div>
+  {% if review.pending and not review.can_apply %}
+  <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 small" role="status"><i class="bi bi-lock me-1" aria-hidden="true"></i>{{ review.closed_reason }} Averages only include results entered so far.</div>
   {% endif %}
   {% if errors %}
   <div class="alert alert-danger rounded-0 border-0 border-bottom mb-0" role="alert" tabindex="-1" id="form-errors">
@@ -55,7 +55,7 @@
         {% endwith %}
       {% else %}
         {% with chosen_value=chosen|get_item:row.enrollment.id %}
-        <fieldset class="decision" data-suggested="{{ row.suggestion|default:'' }}">
+        <fieldset class="decision" data-suggested="{{ row.suggestion|default:'' }}"{% if not review.can_apply %} disabled{% endif %}>
           <legend class="visually-hidden">Decision for {{ row.student.full_name }}</legend>
           <input class="btn-check" type="radio" name="d_{{ row.enrollment.uuid }}" id="p_{{ row.enrollment.uuid }}" value="PROMOTE"
                  {% if chosen_value == 'PROMOTE' or not chosen_value and row.suggestion == 'PROMOTE' %}checked{% endif %}>
@@ -74,14 +74,25 @@
   {% endif %}
 
   <footer class="panel-footer">
-    {% if review.pending %}
+    {% if review.pending and review.can_apply %}
       <span class="small text-body-secondary" id="decision-summary" aria-live="polite"></span>
       <button type="submit" class="btn btn-primary">Confirm {{ review.pending|length }} pupil{{ review.pending|length|pluralize }}</button>
-    {% else %}
-      <span class="small text-body-secondary">Promotion for this class is complete.</span>
+    {% elif review.pending %}
+      <span class="small text-body-secondary">Preview only. Confirming opens in Third Term.</span>
       <a class="btn btn-outline-primary" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
+    {% else %}
+      <span class="small text-body-secondary">{% if review.can_undo %}Promotion confirmed. You can undo it until the {{ review.next_year }} session starts.{% elif review.undo_reason %}{{ review.undo_reason }}{% else %}Promotion for this class is complete.{% endif %}</span>
+      <span class="d-flex gap-2">
+        {% if review.can_undo %}<button type="submit" form="undo-form" class="btn btn-outline-danger">Undo promotion</button>{% endif %}
+        <a class="btn btn-outline-primary" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
+      </span>
     {% endif %}
   </footer>
 </form>
+{% if review.can_undo %}
+<form method="post" id="undo-form" data-confirm="Undo promotion for {{ review.school_class.name }}? Every pupil goes back to {{ review.school_class.name }} for {{ session }}, and graduates become active again.">
+  {% csrf_token %}<input type="hidden" name="session" value="{{ session }}"><input type="hidden" name="action" value="undo">
+</form>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/promotion.js' %}"></script>{% endblock %}

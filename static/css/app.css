@@ -329,3 +329,5 @@ a.topbar-icon:hover { background: var(--app-hover); }
 .class-history li { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding: 1rem 1.5rem; border-right: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); margin-bottom: -1px; }
 .class-history li.is-repeat { background: #fffbeb; }
 @media (max-width: 575.98px) { .class-history li { padding: .85rem 1rem; } }
+.decision:disabled .btn, fieldset.decision[disabled] .btn { opacity: .75; }
+.btn-outline-danger { --bs-btn-color: #b91c1c; --bs-btn-border-color: #e5a3a3; --bs-btn-hover-bg: #b91c1c; --bs-btn-hover-border-color: #b91c1c; --bs-btn-hover-color: #fff; }

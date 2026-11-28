@@ -1,3 +1,4 @@
+import datetime
 from decimal import Decimal
 
 import pytest
@@ -12,6 +13,23 @@ from apps.students.promotion import Decision, PromotionService, next_session
 from apps.students.services import StudentService, current_session
 
 pytestmark = pytest.mark.django_db
+
+
+def _date_in(term_month: int):
+    """A date in the current session: month 10 = First Term, 2 = Second, 6 = Third."""
+    start = int(current_session()[:4])
+    return datetime.date(start if term_month >= 9 else start + 1, term_month, 15)
+
+
+@pytest.fixture(autouse=True)
+def third_term(monkeypatch):
+    """Promotion of the current session is only open in Third Term; fix the date there."""
+    monkeypatch.setattr("apps.students.promotion.today", lambda: _date_in(6))
+
+
+@pytest.fixture
+def first_term(monkeypatch):
+    monkeypatch.setattr("apps.students.promotion.today", lambda: _date_in(10))
 
 
 def _scheme_for(school_class, subject_name="Mathematics", term=FIRST):
@@ -181,3 +199,96 @@ def test_backfill_builds_history_from_scores(primary2, primary3, make_students):
     migration.backfill(django_apps, None)
     rows = list(pupil.enrollments.order_by("academic_year").values_list("academic_year", "school_class__code", "outcome"))
     assert rows == [(last_year, "PRI2", "PROMOTED"), (current_session(), "PRI3", "")]
+
+
+# ---------------- Third-Term window ----------------
+
+def test_current_session_is_preview_only_before_third_term(first_term, p3_pupils, primary3, auth_client):
+    service = PromotionService()
+    review = service.review(primary3, current_session())
+    assert not review.can_apply and "opens in Third Term" in review.closed_reason
+    with pytest.raises(ValidationError, match="opens in Third Term"):
+        service.apply(review, _decisions(review))
+    assert not Enrollment.objects.exclude(outcome="").exists()
+
+    url = reverse("students:promotion_class", args=[primary3.uuid])
+    html = auth_client.get(url).content.decode()
+    assert "Preview only" in html and "Confirm 3 pupils" not in html and "disabled" in html
+    assert "Preview" in auth_client.get(reverse("students:promotion")).content.decode()
+
+
+def test_past_sessions_can_still_be_promoted_any_time(first_term, primary2, make_students):
+    pupil = make_students(primary2, 1)[0]
+    last_year = f"{int(current_session()[:4]) - 1}/{current_session()[:4]}"
+    Enrollment.objects.filter(student=pupil).update(academic_year=last_year)
+    review = PromotionService().review(primary2, last_year)
+    assert review.can_apply
+    assert PromotionService().apply(review, {review.rows[0].enrollment.id: Decision.PROMOTE}).promoted == 1
+
+
+# ---------------- Undo ----------------
+
+def test_undo_restores_every_pupil(p3_pupils, primary3, user):
+    service = PromotionService(user)
+    review = service.review(primary3, current_session())
+    service.apply(review, _decisions(review, {p3_pupils[2].id: Decision.PROMOTE}))
+
+    review = service.review(primary3, current_session())
+    assert review.can_undo and review.decided
+    assert service.undo(review) == 3
+    for pupil in p3_pupils:
+        pupil.refresh_from_db()
+        assert pupil.school_class == primary3
+        assert list(pupil.enrollments.values_list("academic_year", "outcome")) == [(current_session(), "")]
+    # And it can be confirmed again afterwards.
+    review = service.review(primary3, current_session())
+    assert not review.decided and len(review.pending) == 3
+
+
+def test_undo_brings_graduates_back(make_students):
+    primary6 = SchoolClass.objects.get(code="PRI6")
+    pupil = make_students(primary6, 1)[0]
+    service = PromotionService()
+    review = service.review(primary6, current_session())
+    service.apply(review, {review.rows[0].enrollment.id: Decision.PROMOTE})
+    service.undo(service.review(primary6, current_session()))
+    pupil.refresh_from_db()
+    assert (pupil.active, pupil.graduated_session, pupil.school_class) == (True, "", primary6)
+
+
+def test_undo_closes_when_next_session_starts(p3_pupils, primary3, monkeypatch):
+    service = PromotionService()
+    review = service.review(primary3, current_session())
+    service.apply(review, _decisions(review, {p3_pupils[2].id: Decision.PROMOTE}))
+    start = int(current_session()[:4]) + 1
+    monkeypatch.setattr("apps.students.promotion.today", lambda: datetime.date(start, 10, 1))
+    review = service.review(primary3, current_session())
+    assert not review.can_undo and "session started" in review.undo_reason
+    with pytest.raises(ValidationError):
+        service.undo(review)
+
+
+def test_undo_blocked_once_next_session_has_results(p3_pupils, primary3):
+    from apps.assessments.models import StudentScore
+
+    service = PromotionService()
+    review = service.review(primary3, current_session())
+    service.apply(review, _decisions(review, {p3_pupils[2].id: Decision.PROMOTE}))
+    primary4 = SchoolClass.objects.get(code="PRI4")
+    subject = Subject.objects.create(name="Early start")
+    cs = ClassSubject.objects.create(school_class=primary4, subject=subject)
+    scheme = AssessmentSchemeService().create(cs, next_session(current_session()), FIRST, [10])
+    StudentScore.objects.create(student=p3_pupils[0], component=scheme.components.first(), score=Decimal(5))
+    review = service.review(primary3, current_session())
+    assert not review.can_undo and "results have already been entered" in review.undo_reason
+
+
+def test_undo_from_the_page(auth_client, p3_pupils, primary3):
+    service = PromotionService()
+    review = service.review(primary3, current_session())
+    service.apply(review, _decisions(review, {p3_pupils[2].id: Decision.PROMOTE}))
+    url = reverse("students:promotion_class", args=[primary3.uuid]) + f"?session={current_session()}"
+    assert "Undo promotion" in auth_client.get(url).content.decode()
+    response = auth_client.post(url, {"action": "undo", "session": current_session()}, follow=True)
+    assert b"Promotion undone for Primary 3" in response.content
+    assert not Enrollment.objects.exclude(outcome="").exists()

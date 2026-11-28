@@ -5,7 +5,6 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.academics.models import SchoolClass
@@ -13,11 +12,10 @@ from apps.assessments.models import validate_academic_year
 from apps.assessments.services import StudentResultService
 from apps.core.forms import SessionTermFilterForm
 from apps.core.models import SchoolSettings
-from apps.core.terms import THIRD, term_for
 
 from .forms import StudentFilterForm, StudentForm
 from .models import Student
-from .promotion import PromotionService, next_session
+from .promotion import PromotionService, next_session, promotion_window
 from .services import StudentService, current_session
 
 
@@ -146,7 +144,7 @@ def promotion_index(request):
     return render(request, "students/promotion_index.html", {
         "session": session, "sessions": sessions, "progress": progress,
         "next_year": next_session(session), "settings_tab": "promotion",
-        "in_progress": session == current_session() and term_for(timezone.localdate()) != THIRD,
+        "closed_reason": promotion_window(session)[1],
         "pass_mark": SchoolSettings.load().pass_mark,
     })
 
@@ -159,6 +157,16 @@ def promotion_class(request, uuid):
     review = service.review(school_class, session)
     errors = []
     chosen = {}
+    if request.method == "POST" and request.POST.get("action") == "undo":
+        try:
+            count = service.undo(review)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(
+                request, f"Promotion undone for {school_class} {session}: {count} pupil{'s' if count != 1 else ''} back in {school_class}."
+            )
+        return redirect(f"{request.path}?session={session}")
     if request.method == "POST":
         by_uuid = {str(r.enrollment.uuid): r for r in review.pending}
         for key, row in by_uuid.items():
@@ -182,5 +190,4 @@ def promotion_class(request, uuid):
     return render(request, "students/promotion_class.html", {
         "review": review, "session": session, "errors": errors, "chosen": chosen,
         "settings_tab": "promotion",
-        "in_progress": session == current_session() and term_for(timezone.localdate()) != THIRD,
     })

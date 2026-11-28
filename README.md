@@ -80,7 +80,16 @@ At the end of a session (after Third Term), open Settings → Promotion, choose 
 - **Pupils with no results** get no suggestion, and staff must choose for them.
 - **Primary 6 pupils who are promoted graduate.** They're marked "Graduated 2026/2027", leave the active lists, and keep their records.
 
-Staff can change any suggestion, then **Confirm** the class. Nothing moves until then. Confirming moves each pupil into next session's class (or keeps them in the same class) and records the outcome. A class can only be confirmed once. Score sheets use the class history, so earlier sessions' sheets still list the pupils who sat in that class at the time.
+Staff can change any suggestion, then **Confirm** the class. Nothing moves until then. Confirming moves each pupil into next session's class (or keeps them in the same class) and records the outcome. A class can only be confirmed once.
+
+- **When promotion opens:**
+  - The current session can only be confirmed in **Third Term**. Before that, a class page is a read-only preview of the suggestions.
+  - Earlier sessions can be promoted at any time, to catch up.
+  - Future sessions are closed.
+- **Undo:**
+  - A confirmed class has an **Undo promotion** button. It puts every pupil back in the class for that session, clears the outcomes, removes next session's class records, and makes graduates active again.
+  - Undo stays available until the next session starts, and only while no results have been entered for those pupils in the next session.
+  - After undoing, the class can be reviewed and confirmed again. Score sheets use the class history, so earlier sessions' sheets still list the pupils who sat in that class at the time.
 
 The session average is the mean of the term averages, and each term average is the mean of that term's subject totals. The profile page uses the same calculation.
 

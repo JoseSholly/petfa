@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.academics.models import SchoolClass
 from apps.core.models import SchoolSettings
+from apps.core.terms import THIRD, TERM_CHOICES, academic_year_for, term_for
 
 from .models import Enrollment, Student
 
@@ -31,6 +32,32 @@ class Decision:
     PROMOTE = "PROMOTE"
     REPEAT = "REPEAT"
     CHOICES = (PROMOTE, REPEAT)
+
+
+def today():
+    """Today's date in the school's time zone (a function so tests can fix the date)."""
+    return timezone.localdate()
+
+
+def promotion_window(academic_year: str, on=None) -> tuple[bool, str]:
+    """Whether a session's promotion can be confirmed on a given day, and why not.
+
+    Past sessions can always be promoted (catching up). The current session opens in
+    Third Term, once all results are in. Future sessions are closed.
+    """
+    on = on or today()
+    current = academic_year_for(on)
+    if academic_year < current:
+        return True, ""
+    if academic_year > current:
+        return False, f"The {academic_year} session hasn't started yet."
+    if term_for(on) == THIRD:
+        return True, ""
+    term = dict(TERM_CHOICES)[term_for(on)]
+    return False, (
+        f"Promotion for {academic_year} opens in Third Term, once all results are in. "
+        f"It is currently {term}, so this is a preview."
+    )
 
 
 def next_session(academic_year: str) -> str:
@@ -70,6 +97,10 @@ class PromotionReview:
     pass_mark: Decimal
     early_years: bool
     rows: list[PromotionRow]
+    can_apply: bool = True
+    closed_reason: str = ""
+    can_undo: bool = False
+    undo_reason: str = ""
 
     @property
     def decided(self) -> bool:
@@ -78,6 +109,10 @@ class PromotionReview:
     @property
     def pending(self) -> list[PromotionRow]:
         return [r for r in self.rows if not r.decided]
+
+    @property
+    def confirmed(self) -> list[PromotionRow]:
+        return [r for r in self.rows if r.decided]
 
 
 @dataclass(frozen=True)
@@ -179,6 +214,8 @@ class PromotionService:
             average = e.session_average if e.outcome else averages.get(e.student_id)
             suggestion, reason = self.suggest(school_class, average)
             rows.append(PromotionRow(e, average, suggestion, reason))
+        can_apply, closed_reason = promotion_window(academic_year)
+        can_undo, undo_reason = self._undo_window(academic_year, [r.enrollment for r in rows if r.decided])
         return PromotionReview(
             school_class=school_class,
             academic_year=academic_year,
@@ -187,13 +224,36 @@ class PromotionService:
             pass_mark=self.settings.pass_mark,
             early_years=self.is_early_years(school_class),
             rows=rows,
+            can_apply=can_apply,
+            closed_reason=closed_reason,
+            can_undo=can_undo,
+            undo_reason=undo_reason,
         )
+
+    @staticmethod
+    def _undo_window(academic_year: str, decided: list[Enrollment]) -> tuple[bool, str]:
+        """A confirmed class can be undone until the next session starts, provided no
+        results have been recorded for those pupils in the next session."""
+        from apps.assessments.models import StudentScore
+
+        if not decided:
+            return False, ""
+        if academic_year_for(today()) > academic_year:
+            return False, f"Undo closed when the {next_session(academic_year)} session started."
+        if StudentScore.objects.filter(
+            student_id__in=[e.student_id for e in decided],
+            component__scheme__academic_year=next_session(academic_year),
+        ).exists():
+            return False, f"Undo is unavailable: results have already been entered for these pupils in {next_session(academic_year)}."
+        return True, ""
 
     # ----- Command -----
 
     @transaction.atomic
     def apply(self, review: PromotionReview, decisions: dict[int, str]) -> PromotionResult:
         """Apply staff decisions ({enrollment id: PROMOTE|REPEAT}) for every undecided pupil."""
+        if not review.can_apply:
+            raise ValidationError(review.closed_reason)
         pending = review.pending
         missing = [r.student.full_name for r in pending if decisions.get(r.enrollment.id) not in Decision.CHOICES]
         if missing:
@@ -257,3 +317,31 @@ class PromotionService:
         Enrollment.objects.bulk_create(new_enrollments)
         Student.objects.bulk_update(students, ["school_class", "active", "graduated_session", "updated_at"])
         return PromotionResult(promoted, repeated, graduated)
+
+    @transaction.atomic
+    def undo(self, review: PromotionReview) -> int:
+        """Reverse a confirmed class: clear the outcomes, remove the next-session class
+        records and put every pupil back in this class (graduates become active again)."""
+        if not review.can_undo:
+            raise ValidationError(review.undo_reason or "There is nothing to undo for this class.")
+        ids = [r.enrollment.id for r in review.confirmed]
+        enrollments = list(
+            Enrollment.objects.select_for_update().filter(id__in=ids).exclude(outcome="").select_related("student")
+        )
+        if len(enrollments) != len(ids):
+            raise ValidationError("This class has just been changed by someone else. Reload the page.")
+
+        student_ids = [e.student_id for e in enrollments]
+        Enrollment.objects.filter(student_id__in=student_ids, academic_year=review.next_year).delete()
+        students = []
+        for e in enrollments:
+            student = e.student
+            if e.outcome == Enrollment.Outcome.GRADUATED:
+                student.active = True
+                student.graduated_session = ""
+            student.school_class = review.school_class
+            students.append(student)
+            e.outcome, e.session_average, e.decided_by, e.decided_at = "", None, None, None
+        Enrollment.objects.bulk_update(enrollments, ["outcome", "session_average", "decided_by", "decided_at", "updated_at"])
+        Student.objects.bulk_update(students, ["school_class", "active", "graduated_session", "updated_at"])
+        return len(enrollments)
