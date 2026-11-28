@@ -14,7 +14,10 @@ pytestmark = pytest.mark.django_db
 
 # ---------- Authentication ----------
 
-@pytest.mark.parametrize("name", ["dashboard", "students:list", "academics:class_list", "assessments:list", "results_index", "settings"])
+
+@pytest.mark.parametrize(
+    "name", ["dashboard", "students:list", "academics:class_list", "assessments:list", "results_index", "settings"]
+)
 def test_pages_require_login(client, name):
     response = client.get(reverse(name))
     assert response.status_code == 302
@@ -26,7 +29,9 @@ def test_login_redirects_to_dashboard_and_honours_next(client, user):
     assert response.status_code == 302 and response.url == reverse("dashboard")
     client.logout()
     target = reverse("students:list")
-    response = client.post(f"{reverse('login')}?next={target}", {"username": "teacher", "password": "s3cret-pass!", "next": target})
+    response = client.post(
+        f"{reverse('login')}?next={target}", {"username": "teacher", "password": "s3cret-pass!", "next": target}
+    )
     assert response.url == target
 
 
@@ -46,6 +51,7 @@ def test_logout_requires_post(auth_client):
 
 # ---------- UUIDs in URLs, never integer ids ----------
 
+
 def test_detail_urls_use_uuid(auth_client, primary3, make_students):
     student = make_students(primary3, 1)[0]
     assert str(student.uuid) in student.get_absolute_url()
@@ -55,8 +61,12 @@ def test_detail_urls_use_uuid(auth_client, primary3, make_students):
 
 def test_no_integer_ids_in_rendered_links(auth_client, primary3, make_students, scheme):
     make_students(primary3, 3)
-    for url in [reverse("students:list"), reverse("academics:class_detail", args=[primary3.uuid]),
-                reverse("assessments:list"), reverse("assessments:scores", args=[scheme.uuid])]:
+    for url in [
+        reverse("students:list"),
+        reverse("academics:class_detail", args=[primary3.uuid]),
+        reverse("assessments:list"),
+        reverse("assessments:scores", args=[scheme.uuid]),
+    ]:
         html = auth_client.get(url).content.decode()
         assert not re.search(r'href="/(students|classes|assessments)/\d+/', html), url
         # Select options and hidden inputs that identify records carry uuids, not integer pks.
@@ -66,10 +76,18 @@ def test_no_integer_ids_in_rendered_links(auth_client, primary3, make_students, 
 
 # ---------- Students ----------
 
+
 def test_register_student_flow(auth_client, primary3):
-    response = auth_client.post(reverse("students:create"), {
-        "first_name": "Ada", "last_name": "Okafor", "school_class": primary3.uuid, "active": "on",
-    }, follow=True)
+    response = auth_client.post(
+        reverse("students:create"),
+        {
+            "first_name": "Ada",
+            "last_name": "Okafor",
+            "school_class": primary3.uuid,
+            "active": "on",
+        },
+        follow=True,
+    )
     student = Student.objects.get(first_name="Ada")
     assert student.student_id == f"PET/{student.admission_year}/0001" and student.school_class == primary3
     assert student.admission_number == ""
@@ -80,9 +98,15 @@ def test_duplicate_admission_number_rejected(auth_client, primary3, make_student
     existing = make_students(primary3, 1)[0]
     existing.admission_number = "ADM-77"
     existing.save()
-    response = auth_client.post(reverse("students:create"), {
-        "first_name": "B", "last_name": "C", "school_class": primary3.uuid, "admission_number": existing.admission_number,
-    })
+    response = auth_client.post(
+        reverse("students:create"),
+        {
+            "first_name": "B",
+            "last_name": "C",
+            "school_class": primary3.uuid,
+            "admission_number": existing.admission_number,
+        },
+    )
     assert response.status_code == 200 and b"already used by another student" in response.content
     hx = auth_client.get(reverse("students:check_admission"), {"admission_number": existing.admission_number})
     assert b"already in use" in hx.content
@@ -99,13 +123,16 @@ def test_student_search_and_filter(auth_client, primary3, primary2, make_student
 
 # ---------- Subjects ----------
 
+
 def test_create_and_assign_subjects(auth_client, primary3, primary2):
     auth_client.post(reverse("academics:subject_create"), {"name": "English", "classes": [primary3.uuid]})
     english = Subject.objects.get(name="English")
     art = Subject.objects.create(name="Art")
     auth_client.post(reverse("academics:assign"), {"school_class": primary2.uuid, "subjects": [english.uuid, art.uuid]})
     assert ClassSubject.objects.filter(subject=english).count() == 2
-    response = auth_client.post(reverse("academics:assign"), {"school_class": primary2.uuid, "subjects": [english.uuid]}, follow=True)
+    response = auth_client.post(
+        reverse("academics:assign"), {"school_class": primary2.uuid, "subjects": [english.uuid]}, follow=True
+    )
     assert b"already assigned and skipped" in response.content
 
 
@@ -118,6 +145,7 @@ def test_unassign_is_post_only(auth_client, maths):
 
 # ---------- Assessments ----------
 
+
 def test_hx_subject_options(auth_client, maths, primary3):
     html = auth_client.get(reverse("assessments:hx_subjects"), {"school_class": primary3.uuid}).content.decode()
     assert str(maths.uuid) in html and "Mathematics" in html
@@ -125,8 +153,15 @@ def test_hx_subject_options(auth_client, maths, primary3):
 
 
 def test_scheme_form_validates_on_server(auth_client, maths, primary3):
-    data = {"school_class": primary3.uuid, "class_subject": maths.uuid, "academic_year": "2026/2027",
-            "term": "FIRST", "test_count": 2, "test_1": 60, "test_2": 40}
+    data = {
+        "school_class": primary3.uuid,
+        "class_subject": maths.uuid,
+        "academic_year": "2026/2027",
+        "term": "FIRST",
+        "test_count": 2,
+        "test_1": 60,
+        "test_2": 40,
+    }
     response = auth_client.post(reverse("assessments:create"), data)
     assert response.status_code == 200 and AssessmentScheme.objects.count() == 0
     assert b"leave some marks for the examination" in response.content
@@ -144,9 +179,12 @@ def test_locked_scheme_is_read_only(auth_client, scheme, primary3, make_students
 def test_score_grid_rejects_invalid_cells(auth_client, scheme, primary3, make_students):
     student = make_students(primary3, 1)[0]
     t1 = scheme.components.first()
-    response = auth_client.post(reverse("assessments:scores", args=[scheme.uuid]), {
-        f"s_{student.uuid.hex}_{t1.uuid.hex}": "11",
-    })
+    response = auth_client.post(
+        reverse("assessments:scores", args=[scheme.uuid]),
+        {
+            f"s_{student.uuid.hex}_{t1.uuid.hex}": "11",
+        },
+    )
     assert response.status_code == 200 and b"Nothing was saved" in response.content
     assert StudentScore.objects.count() == 0
 
@@ -156,33 +194,57 @@ def test_end_to_end_demo_journey(auth_client):
     primary3 = SchoolClass.objects.get(code="PRI3")
     auth_client.post(reverse("academics:subject_create"), {"name": "Mathematics", "classes": [primary3.uuid]})
     maths = ClassSubject.objects.get(school_class=primary3, subject__name="Mathematics")
-    auth_client.post(reverse("students:create"), {"first_name": "Ada", "last_name": "Okafor", "school_class": primary3.uuid, "active": "on"})
+    auth_client.post(
+        reverse("students:create"),
+        {"first_name": "Ada", "last_name": "Okafor", "school_class": primary3.uuid, "active": "on"},
+    )
     ada = Student.objects.get(first_name="Ada")
 
-    response = auth_client.post(reverse("assessments:create"), {
-        "school_class": primary3.uuid, "class_subject": maths.uuid, "academic_year": "2026/2027",
-        "term": "FIRST", "test_count": 3, "test_1": 10, "test_2": 10, "test_3": 10,
-    })
+    response = auth_client.post(
+        reverse("assessments:create"),
+        {
+            "school_class": primary3.uuid,
+            "class_subject": maths.uuid,
+            "academic_year": "2026/2027",
+            "term": "FIRST",
+            "test_count": 3,
+            "test_1": 10,
+            "test_2": 10,
+            "test_3": 10,
+        },
+    )
     scheme = AssessmentScheme.objects.get()
     assert response.url == reverse("assessments:scores", args=[scheme.uuid])
 
     t1, t2, t3, exam = scheme.components.all()
     assert exam.max_mark == 70
-    cell = lambda c: f"s_{ada.uuid.hex}_{c.uuid.hex}"
-    response = auth_client.post(response.url, {cell(t1): "8", cell(t2): "7", cell(t3): "9", cell(exam): "56"}, follow=True)
+
+    def cell(c):
+        return f"s_{ada.uuid.hex}_{c.uuid.hex}"
+
+    response = auth_client.post(
+        response.url, {cell(t1): "8", cell(t2): "7", cell(t3): "9", cell(exam): "56"}, follow=True
+    )
     assert b"Scores saved for 1 student" in response.content
 
     html = auth_client.get(reverse("assessments:results", args=[scheme.uuid])).content.decode()
     assert ">80<" in html and "Excellent" in html
 
     # The dashboard picker jumps straight to the score sheet next time.
-    response = auth_client.get(reverse("assessments:enter_scores"), {
-        "school_class": primary3.uuid, "class_subject": maths.uuid, "academic_year": "2026/2027", "term": "FIRST",
-    })
+    response = auth_client.get(
+        reverse("assessments:enter_scores"),
+        {
+            "school_class": primary3.uuid,
+            "class_subject": maths.uuid,
+            "academic_year": "2026/2027",
+            "term": "FIRST",
+        },
+    )
     assert response.url == reverse("assessments:scores", args=[scheme.uuid])
 
 
 # ---------- No N+1: query counts stay flat as the class grows ----------
+
 
 def _seed_scores(scheme, students, user):
     data = {}
@@ -193,7 +255,9 @@ def _seed_scores(scheme, students, user):
 
 
 @pytest.mark.parametrize("size", [1, 30])
-def test_query_counts_do_not_grow(auth_client, scheme, primary3, make_students, user, django_assert_max_num_queries, size):
+def test_query_counts_do_not_grow(
+    auth_client, scheme, primary3, make_students, user, django_assert_max_num_queries, size
+):
     students = make_students(primary3, size)
     _seed_scores(scheme, students, user)
     pages = {

@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import AssignSubjectsForm, SubjectForm
-from .models import ClassSubject, SchoolClass, Subject
+from .models import ClassSubject, Subject
 from .services import ClassService, SubjectAllocationService
 
 
@@ -23,9 +23,14 @@ def class_detail(request, uuid):
 
 def subject_settings(request):
     """Settings → Subjects: every subject, the classes that offer it, and whether it is taught."""
-    return render(request, "settings/subjects.html", {
-        "subjects": ClassService.subjects_with_classes(), "settings_tab": "subjects",
-    })
+    return render(
+        request,
+        "settings/subjects.html",
+        {
+            "subjects": ClassService.subjects_with_classes(),
+            "settings_tab": "subjects",
+        },
+    )
 
 
 def _subject_form_errors(form, exc: ValidationError):
@@ -47,7 +52,9 @@ def subject_create(request):
             _subject_form_errors(form, exc)
         else:
             count = len(form.cleaned_data["classes"])
-            messages.success(request, f"{subject.name} created and offered in {count} class{'es' if count != 1 else ''}.")
+            messages.success(
+                request, f"{subject.name} created and offered in {count} class{'es' if count != 1 else ''}."
+            )
             if "add_another" in request.POST:
                 return redirect("academics:subject_create")
             return redirect("academics:subject_list")
@@ -59,20 +66,30 @@ def subject_edit(request, uuid):
     form = SubjectForm(request.POST or None, instance=subject)
     locked = [
         str(cs.school_class.uuid)
-        for cs in subject.class_subjects.select_related("school_class").annotate(n=Count("schemes")) if cs.n
+        for cs in subject.class_subjects.select_related("school_class").annotate(n=Count("schemes"))
+        if cs.n
     ]
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            SubjectAllocationService().update_subject(subject, data["name"], data["code"], data["active"], data["classes"])
+            SubjectAllocationService().update_subject(
+                subject, data["name"], data["code"], data["active"], data["classes"]
+            )
         except ValidationError as exc:
             _subject_form_errors(form, exc)
         else:
             messages.success(request, f"{subject.name} saved.")
             return redirect("academics:subject_list")
-    return render(request, "settings/subject_form.html", {
-        "form": form, "subject": subject, "locked_classes": locked, "settings_tab": "subjects",
-    })
+    return render(
+        request,
+        "settings/subject_form.html",
+        {
+            "form": form,
+            "subject": subject,
+            "locked_classes": locked,
+            "settings_tab": "subjects",
+        },
+    )
 
 
 def assign_subjects(request):

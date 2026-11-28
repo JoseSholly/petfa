@@ -50,6 +50,24 @@ The suite covers:
 - the full demo journey
 - query-count tests proving that no page gets slower as a class grows (no N+1 queries)
 
+## Lint and format
+
+[ruff](https://docs.astral.sh/ruff/) handles linting and formatting. Its settings are in `pyproject.toml`.
+
+```bash
+uv run ruff check
+```
+
+```bash
+uv run ruff format
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`. It runs:
+- the ruff lint and format checks
+- Django's system checks
+- a check that no migrations are missing
+- the full test suite
+
 ## Demo journey
 
 1. **Students → Register student.** Choose a class, here Primary 3, and the admission session. The student gets a PETFA student ID automatically (see below).

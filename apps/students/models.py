@@ -20,9 +20,7 @@ class StudentQuerySet(models.QuerySet):
             return self
         condition = Q(student_id__icontains=q) | Q(admission_number__icontains=q)
         for term in q.split():
-            condition |= (
-                Q(first_name__icontains=term) | Q(last_name__icontains=term) | Q(other_names__icontains=term)
-            )
+            condition |= Q(first_name__icontains=term) | Q(last_name__icontains=term) | Q(other_names__icontains=term)
         return self.filter(condition)
 
 
@@ -32,14 +30,18 @@ class Student(BaseModel):
         FEMALE = "F", "Female"
 
     student_id = models.CharField(
-        "student ID", max_length=16, unique=True, editable=False,
+        "student ID",
+        max_length=16,
+        unique=True,
+        editable=False,
         help_text="PETFA matric-style number, e.g. PET/2026/0001. Assigned automatically.",
     )
     admission_year = models.PositiveSmallIntegerField(
         help_text="Start year of the session the student was admitted in (2026 for 2026/2027).",
     )
     admission_number = models.CharField(
-        max_length=20, blank=True,
+        max_length=20,
+        blank=True,
         help_text="Optional number from the school's own records.",
     )
     first_name = models.CharField(max_length=60)
@@ -52,7 +54,9 @@ class Student(BaseModel):
     guardian_phone = models.CharField("parent/guardian phone", max_length=20, blank=True)
     active = models.BooleanField("currently enrolled", default=True)
     graduated_session = models.CharField(
-        max_length=9, blank=True, help_text="Session in which the pupil completed Primary 6, e.g. 2026/2027.",
+        max_length=9,
+        blank=True,
+        help_text="Session in which the pupil completed Primary 6, e.g. 2026/2027.",
     )
 
     objects = StudentQuerySet.as_manager()

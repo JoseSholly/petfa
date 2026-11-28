@@ -163,9 +163,7 @@ class ScoreEntryService:
             value = Decimal(value).quantize(TWO_PLACES)
             if current is not None and current.score == value:
                 continue
-            to_upsert.append(
-                StudentScore(student=student, component=component, score=value, entered_by=self.user)
-            )
+            to_upsert.append(StudentScore(student=student, component=component, score=value, entered_by=self.user))
             touched_students.add(student.id)
 
         if to_delete:

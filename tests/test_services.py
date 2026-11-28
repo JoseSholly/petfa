@@ -8,7 +8,6 @@ from apps.academics.services import SubjectAllocationService
 from apps.assessments.models import StudentScore
 from apps.assessments.services import AssessmentSchemeService, ResultService, ScoreEntryService
 from apps.core.terms import FIRST, SECOND
-from apps.students.services import StudentService
 
 pytestmark = pytest.mark.django_db
 
@@ -16,7 +15,10 @@ pytestmark = pytest.mark.django_db
 def test_scheme_builds_tests_and_exam(scheme):
     comps = list(scheme.components.all())
     assert [(c.name, c.max_mark) for c in comps] == [
-        ("Test 1", 10), ("Test 2", 10), ("Test 3", 10), ("Examination", 70)
+        ("Test 1", 10),
+        ("Test 2", 10),
+        ("Test 3", 10),
+        ("Examination", 70),
     ]
     assert sum(c.max_mark for c in comps) == 100
 
@@ -56,10 +58,18 @@ def test_save_scores_and_results(scheme, primary3, make_students, user):
     ada, david = make_students(primary3, 2)
     t1, t2, t3, exam = scheme.components.all()
     service = ScoreEntryService(scheme, user)
-    result = service.save({
-        (ada, t1): Decimal(8), (ada, t2): Decimal(7), (ada, t3): Decimal(9), (ada, exam): Decimal(56),
-        (david, t1): Decimal("6.5"), (david, t2): None, (david, t3): None, (david, exam): None,
-    })
+    result = service.save(
+        {
+            (ada, t1): Decimal(8),
+            (ada, t2): Decimal(7),
+            (ada, t3): Decimal(9),
+            (ada, exam): Decimal(56),
+            (david, t1): Decimal("6.5"),
+            (david, t2): None,
+            (david, t3): None,
+            (david, exam): None,
+        }
+    )
     assert result.saved == 5 and result.students == 2
 
     rows = {r.student.id: r for r in ResultService(scheme).rows()}

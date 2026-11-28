@@ -43,7 +43,6 @@ class AssignSubjectsForm(BootstrapFormMixin, forms.Form):
     )
     subjects = UUIDCheckboxMultipleField(Subject.objects.filter(active=True), label="Subjects")
 
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["subjects"].widget.attrs["class"] = "form-check-input"

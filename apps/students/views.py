@@ -27,15 +27,21 @@ def student_list(request):
         school_class = form.cleaned_data["school_class"]
         status = form.cleaned_data["status"] or "active"
         admission_year = form.cleaned_data["admission_year"]
-    page = Paginator(
-        StudentService.search(q, school_class, status, admission_year), 25
-    ).get_page(request.GET.get("page"))
+    page = Paginator(StudentService.search(q, school_class, status, admission_year), 25).get_page(
+        request.GET.get("page")
+    )
     query = request.GET.copy()
     query.pop("page", None)
-    return render(request, "students/list.html", {
-        "form": form, "page": page, "querystring": query.urlencode(),
-        "filtered": bool(q or school_class or admission_year or status != "active"),
-    })
+    return render(
+        request,
+        "students/list.html",
+        {
+            "form": form,
+            "page": page,
+            "querystring": query.urlencode(),
+            "filtered": bool(q or school_class or admission_year or status != "active"),
+        },
+    )
 
 
 def _save_student(request, form, student=None):
@@ -65,18 +71,23 @@ def student_create(request):
                 return redirect(f"{request.path}?class={student.school_class.uuid}")
             return redirect(student)
     year = form["admission_year"].value()
-    return render(request, "students/form.html", {
-        "form": form, "student": None, "next_student_id": StudentService.next_student_id(_year_or_none(year)),
-    })
+    return render(
+        request,
+        "students/form.html",
+        {
+            "form": form,
+            "student": None,
+            "next_student_id": StudentService.next_student_id(_year_or_none(year)),
+        },
+    )
 
 
 def student_edit(request, uuid):
     student = get_object_or_404(Student.objects.with_class(), uuid=uuid)
     form = StudentForm(request.POST or None, instance=student)
-    if request.method == "POST" and form.is_valid():
-        if _save_student(request, form, student):
-            messages.success(request, f"Changes to {student.full_name} saved.")
-            return redirect(student)
+    if request.method == "POST" and form.is_valid() and _save_student(request, form, student):
+        messages.success(request, f"Changes to {student.full_name} saved.")
+        return redirect(student)
     return render(request, "students/form.html", {"form": form, "student": student})
 
 
@@ -86,13 +97,17 @@ def student_detail(request, uuid):
     service = StudentResultService(student)
     filters = SessionTermFilterForm(request.GET or None, sessions=service.sessions())
     session, term = filters.selected()
-    return render(request, "students/detail.html", {
-        "student": student,
-        "history": StudentService.class_history(student),
-        "filters": filters,
-        "filtered": bool(session or term),
-        "sessions": service.by_session(session, term),
-    })
+    return render(
+        request,
+        "students/detail.html",
+        {
+            "student": student,
+            "history": StudentService.class_history(student),
+            "filters": filters,
+            "filtered": bool(session or term),
+            "sessions": service.by_session(session, term),
+        },
+    )
 
 
 def _year_or_none(value):
@@ -127,6 +142,7 @@ def check_admission_number(request):
 
 # ---------------- End-of-session promotion ----------------
 
+
 def _session_param(request) -> str:
     value = request.GET.get("session") or request.POST.get("session") or ""
     try:
@@ -141,12 +157,19 @@ def promotion_index(request):
     session = _session_param(request)
     sessions = sorted(set(PromotionService.sessions()) | {current_session(), session}, reverse=True)
     progress = PromotionService.progress(session)
-    return render(request, "students/promotion_index.html", {
-        "session": session, "sessions": sessions, "progress": progress,
-        "next_year": next_session(session), "settings_tab": "promotion",
-        "closed_reason": promotion_window(session)[1],
-        "pass_mark": SchoolSettings.load().pass_mark,
-    })
+    return render(
+        request,
+        "students/promotion_index.html",
+        {
+            "session": session,
+            "sessions": sessions,
+            "progress": progress,
+            "next_year": next_session(session),
+            "settings_tab": "promotion",
+            "closed_reason": promotion_window(session)[1],
+            "pass_mark": SchoolSettings.load().pass_mark,
+        },
+    )
 
 
 def promotion_class(request, uuid):
@@ -164,7 +187,9 @@ def promotion_class(request, uuid):
             messages.error(request, " ".join(exc.messages))
         else:
             messages.success(
-                request, f"Promotion undone for {school_class} {session}: {count} pupil{'s' if count != 1 else ''} back in {school_class}."
+                request,
+                f"Promotion undone for {school_class} {session}: "
+                f"{count} pupil{'s' if count != 1 else ''} back in {school_class}.",
             )
         return redirect(f"{request.path}?session={session}")
     if request.method == "POST":
@@ -187,7 +212,14 @@ def promotion_class(request, uuid):
                 parts.append(f"{result.repeated} repeating {school_class}")
             messages.success(request, f"{school_class} {session}: " + ", ".join(parts) + ".")
             return redirect(f"{request.path}?session={session}")
-    return render(request, "students/promotion_class.html", {
-        "review": review, "session": session, "errors": errors, "chosen": chosen,
-        "settings_tab": "promotion",
-    })
+    return render(
+        request,
+        "students/promotion_class.html",
+        {
+            "review": review,
+            "session": session,
+            "errors": errors,
+            "chosen": chosen,
+            "settings_tab": "promotion",
+        },
+    )

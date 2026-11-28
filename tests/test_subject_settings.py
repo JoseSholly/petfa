@@ -18,9 +18,15 @@ def test_subjects_live_under_settings_and_old_url_redirects(auth_client):
 
 def test_edit_subject_renames_and_changes_classes(auth_client, primary2, primary3):
     subject = SubjectAllocationService().create_subject("Maths", "", [primary2])
-    auth_client.post(reverse("academics:subject_edit", args=[subject.uuid]), {
-        "name": "Mathematics", "code": "mth", "active": "on", "classes": [primary3.uuid],
-    })
+    auth_client.post(
+        reverse("academics:subject_edit", args=[subject.uuid]),
+        {
+            "name": "Mathematics",
+            "code": "mth",
+            "active": "on",
+            "classes": [primary3.uuid],
+        },
+    )
     subject.refresh_from_db()
     assert (subject.name, subject.code, subject.active) == ("Mathematics", "MTH", True)
     assert list(subject.class_subjects.values_list("school_class__code", flat=True)) == ["PRI3"]

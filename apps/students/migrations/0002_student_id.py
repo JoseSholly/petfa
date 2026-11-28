@@ -32,30 +32,40 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.AddField(
-            model_name="student", name="admission_year",
+            model_name="student",
+            name="admission_year",
             field=models.PositiveSmallIntegerField(null=True),
         ),
         migrations.AddField(
-            model_name="student", name="student_id",
+            model_name="student",
+            name="student_id",
             field=models.CharField(max_length=16, null=True, editable=False),
         ),
         migrations.RunPython(backfill_student_ids, migrations.RunPython.noop),
         migrations.AlterField(
-            model_name="student", name="admission_year",
+            model_name="student",
+            name="admission_year",
             field=models.PositiveSmallIntegerField(
                 help_text="Start year of the session the student was admitted in (2026 for 2026/2027).",
             ),
         ),
         migrations.AlterField(
-            model_name="student", name="student_id",
+            model_name="student",
+            name="student_id",
             field=models.CharField(
-                "student ID", max_length=16, unique=True, editable=False,
+                "student ID",
+                max_length=16,
+                unique=True,
+                editable=False,
                 help_text="PETFA matric-style number, e.g. PET/2026/0001. Assigned automatically.",
             ),
         ),
         migrations.AlterField(
-            model_name="student", name="admission_number",
-            field=models.CharField(blank=True, max_length=20, help_text="Optional number from the school's own records."),
+            model_name="student",
+            name="admission_number",
+            field=models.CharField(
+                blank=True, max_length=20, help_text="Optional number from the school's own records."
+            ),
         ),
         migrations.AddConstraint(
             model_name="student",

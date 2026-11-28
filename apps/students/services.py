@@ -19,8 +19,16 @@ class StudentService:
     """Registration, updates and lookups for student records."""
 
     EDITABLE_FIELDS = (
-        "admission_number", "first_name", "last_name", "other_names", "date_of_birth",
-        "gender", "school_class", "guardian_name", "guardian_phone", "active",
+        "admission_number",
+        "first_name",
+        "last_name",
+        "other_names",
+        "date_of_birth",
+        "gender",
+        "school_class",
+        "guardian_name",
+        "guardian_phone",
+        "active",
     )
     ID_RETRIES = 3
 
@@ -96,7 +104,8 @@ class StudentService:
         if not student.active:
             return
         enrollment, created = Enrollment.objects.get_or_create(
-            student=student, academic_year=current_session(),
+            student=student,
+            academic_year=current_session(),
             defaults={"school_class": student.school_class},
         )
         if not created and not enrollment.outcome and enrollment.school_class_id != student.school_class_id:
@@ -107,7 +116,7 @@ class StudentService:
     def class_history(student: Student) -> list[Enrollment]:
         """Every session's class for a pupil, oldest first, with repeats flagged."""
         history = list(student.enrollments.select_related("school_class").order_by("academic_year"))
-        for previous, enrollment in zip([None] + history, history):
+        for previous, enrollment in zip([None, *history[:-1]], history, strict=True):
             enrollment._is_repeat = bool(previous and previous.school_class_id == enrollment.school_class_id)
         return history
 
@@ -130,9 +139,7 @@ class StudentService:
 
     @staticmethod
     def admission_years() -> list[int]:
-        return list(
-            Student.objects.order_by("-admission_year").values_list("admission_year", flat=True).distinct()
-        )
+        return list(Student.objects.order_by("-admission_year").values_list("admission_year", flat=True).distinct())
 
     @staticmethod
     def quick_search(q: str, limit: int = 10) -> list[Student]:

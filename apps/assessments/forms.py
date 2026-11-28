@@ -16,7 +16,10 @@ class SchemeStructureForm(BootstrapFormMixin, forms.Form):
     """Number of tests and each test's maximum mark. The exam takes the remainder."""
 
     test_count = forms.IntegerField(
-        label="Number of tests", min_value=1, max_value=MAX_TESTS, initial=3,
+        label="Number of tests",
+        min_value=1,
+        max_value=MAX_TESTS,
+        initial=3,
         widget=forms.NumberInput(attrs={"inputmode": "numeric", "data-role": "test-count"}),
     )
 
@@ -24,12 +27,21 @@ class SchemeStructureForm(BootstrapFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
         for i in range(1, MAX_TESTS + 1):
             self.fields[f"test_{i}"] = forms.IntegerField(
-                label=f"Test {i}", required=False, min_value=1, max_value=99,
+                label=f"Test {i}",
+                required=False,
+                min_value=1,
+                max_value=99,
                 initial=10 if i <= 3 else None,
-                widget=forms.NumberInput(attrs={
-                    "class": "form-control", "inputmode": "numeric", "data-role": "test-max",
-                    "data-index": i, "min": 1, "max": 99,
-                }),
+                widget=forms.NumberInput(
+                    attrs={
+                        "class": "form-control",
+                        "inputmode": "numeric",
+                        "data-role": "test-max",
+                        "data-index": i,
+                        "min": 1,
+                        "max": 99,
+                    }
+                ),
             )
 
     def test_fields(self):
@@ -66,9 +78,7 @@ class ClassSubjectPickerMixin(forms.Form):
     school_class = UUIDModelChoiceField(
         SchoolClass.objects.filter(active=True), label="Class", empty_label="Select a class"
     )
-    class_subject = UUIDModelChoiceField(
-        ClassSubject.objects.none(), label="Subject", empty_label="Select a subject"
-    )
+    class_subject = UUIDModelChoiceField(ClassSubject.objects.none(), label="Subject", empty_label="Select a subject")
     academic_year = forms.ChoiceField(label="Academic year")
     term = forms.ChoiceField(choices=TERM_CHOICES)
 
@@ -112,16 +122,24 @@ class ScoreGridForm(forms.Form):
                 name = f"s_{student.uuid.hex}_{component.uuid.hex}"
                 value = existing.get((student.id, component.id))
                 self.fields[name] = forms.DecimalField(
-                    required=False, min_value=Decimal("0"), max_value=Decimal(component.max_mark),
-                    max_digits=5, decimal_places=2,
+                    required=False,
+                    min_value=Decimal("0"),
+                    max_value=Decimal(component.max_mark),
+                    max_digits=5,
+                    decimal_places=2,
                     initial=value.normalize() if value is not None else None,
-                    widget=forms.NumberInput(attrs={
-                        "class": "form-control score-input text-center",
-                        "inputmode": "decimal", "step": "0.5", "min": 0, "max": component.max_mark,
-                        "data-max": component.max_mark,
-                        "aria-label": f"{student.full_name} – {component.name}, out of {component.max_mark}",
-                        "autocomplete": "off",
-                    }),
+                    widget=forms.NumberInput(
+                        attrs={
+                            "class": "form-control score-input text-center",
+                            "inputmode": "decimal",
+                            "step": "0.5",
+                            "min": 0,
+                            "max": component.max_mark,
+                            "data-max": component.max_mark,
+                            "aria-label": f"{student.full_name} – {component.name}, out of {component.max_mark}",
+                            "autocomplete": "off",
+                        }
+                    ),
                     error_messages={
                         "max_value": f"Max is {component.max_mark}.",
                         "min_value": "Cannot be negative.",
@@ -140,9 +158,7 @@ class ScoreGridForm(forms.Form):
 
     def rows(self):
         """[(student, [(component, bound field), ...]), ...] in roster order for the template."""
-        return [
-            (s, [(c, self[f"s_{s.uuid.hex}_{c.uuid.hex}"]) for c in self.components]) for s in self.students
-        ]
+        return [(s, [(c, self[f"s_{s.uuid.hex}_{c.uuid.hex}"]) for c in self.components]) for s in self.students]
 
     def service_data(self):
         return {cell: self.cleaned_data.get(name) for name, cell in self._cells.items()}

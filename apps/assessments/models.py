@@ -52,11 +52,14 @@ class AssessmentScheme(BaseModel):
     objects = AssessmentSchemeQuerySet.as_manager()
 
     class Meta:
-        ordering = ["-academic_year", "term", "class_subject__school_class__level_order", "class_subject__subject__name"]
+        ordering = [
+            "-academic_year",
+            "term",
+            "class_subject__school_class__level_order",
+            "class_subject__subject__name",
+        ]
         constraints = [
-            models.UniqueConstraint(
-                fields=["class_subject", "academic_year", "term"], name="unique_scheme_per_term"
-            ),
+            models.UniqueConstraint(fields=["class_subject", "academic_year", "term"], name="unique_scheme_per_term"),
         ]
 
     def __str__(self):
@@ -96,9 +99,7 @@ class AssessmentComponent(BaseModel):
         ordering = ["order"]
         constraints = [
             models.UniqueConstraint(fields=["scheme", "order"], name="unique_component_order"),
-            models.UniqueConstraint(
-                fields=["scheme"], condition=Q(kind="EXAM"), name="one_exam_per_scheme"
-            ),
+            models.UniqueConstraint(fields=["scheme"], condition=Q(kind="EXAM"), name="one_exam_per_scheme"),
             models.CheckConstraint(condition=Q(max_mark__gt=0), name="component_max_mark_positive"),
         ]
 

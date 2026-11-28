@@ -42,8 +42,12 @@ def _score(scheme, student, total, user=None):
     """Spread a total across the 3 tests + exam."""
     t1, t2, t3, exam = scheme.components.all()
     tests = min(total, 30)
-    data = {(student, t1): Decimal(tests // 3), (student, t2): Decimal(tests // 3),
-            (student, t3): Decimal(tests - 2 * (tests // 3)), (student, exam): Decimal(total - tests)}
+    data = {
+        (student, t1): Decimal(tests // 3),
+        (student, t2): Decimal(tests // 3),
+        (student, t3): Decimal(tests - 2 * (tests // 3)),
+        (student, exam): Decimal(total - tests),
+    }
     ScoreEntryService(scheme, user).save(data)
 
 
@@ -51,16 +55,14 @@ def _score(scheme, student, total, user=None):
 def p3_pupils(primary3, make_students):
     pupils = make_students(primary3, 3)
     scheme = _scheme_for(primary3)
-    _score(scheme, pupils[0], 75)   # pass
-    _score(scheme, pupils[1], 30)   # below 40
-    return pupils                   # pupils[2]: no results
+    _score(scheme, pupils[0], 75)  # pass
+    _score(scheme, pupils[1], 30)  # below 40
+    return pupils  # pupils[2]: no results
 
 
 def _decisions(review, overrides=None):
     overrides = overrides or {}
-    return {
-        r.enrollment.id: overrides.get(r.student.id, r.suggestion or Decision.PROMOTE) for r in review.pending
-    }
+    return {r.enrollment.id: overrides.get(r.student.id, r.suggestion or Decision.PROMOTE) for r in review.pending}
 
 
 def test_registration_opens_class_history(primary3, make_students):
@@ -85,6 +87,7 @@ def test_suggestions(p3_pupils, primary3):
 
 def test_pass_mark_comes_from_settings(p3_pupils, primary3):
     from apps.core.models import SchoolSettings
+
     settings = SchoolSettings.load()
     settings.pass_mark = 80
     settings.save()
@@ -197,11 +200,14 @@ def test_backfill_builds_history_from_scores(primary2, primary3, make_students):
     Enrollment.objects.all().delete()
 
     migration.backfill(django_apps, None)
-    rows = list(pupil.enrollments.order_by("academic_year").values_list("academic_year", "school_class__code", "outcome"))
+    rows = list(
+        pupil.enrollments.order_by("academic_year").values_list("academic_year", "school_class__code", "outcome")
+    )
     assert rows == [(last_year, "PRI2", "PROMOTED"), (current_session(), "PRI3", "")]
 
 
 # ---------------- Third-Term window ----------------
+
 
 def test_current_session_is_preview_only_before_third_term(first_term, p3_pupils, primary3, auth_client):
     service = PromotionService()
@@ -227,6 +233,7 @@ def test_past_sessions_can_still_be_promoted_any_time(first_term, primary2, make
 
 
 # ---------------- Undo ----------------
+
 
 def test_undo_restores_every_pupil(p3_pupils, primary3, user):
     service = PromotionService(user)

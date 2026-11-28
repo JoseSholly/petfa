@@ -1,8 +1,8 @@
 """Load demo subjects, class allocations and a few sample students (idempotent)."""
 
-from django.core.management.base import BaseCommand
 from decimal import Decimal
 
+from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.academics.models import ClassSubject, SchoolClass, Subject
@@ -25,8 +25,12 @@ SUBJECTS = [
 EARLY_YEARS_SUBJECTS = {"Mathematics", "English Language", "Basic Science", "Physical & Health Education"}
 
 STUDENTS = [
-    ("Ada", "Okafor", "F"), ("David", "Bello", "M"), ("Grace", "Adeyemi", "F"),
-    ("Tunde", "Bakare", "M"), ("Ngozi", "Eze", "F"), ("Ibrahim", "Musa", "M"),
+    ("Ada", "Okafor", "F"),
+    ("David", "Bello", "M"),
+    ("Grace", "Adeyemi", "F"),
+    ("Tunde", "Bakare", "M"),
+    ("Ngozi", "Eze", "F"),
+    ("Ibrahim", "Musa", "M"),
 ]
 
 
@@ -34,10 +38,16 @@ class Command(BaseCommand):
     help = "Seed demo subjects, class allocations and sample Primary 3 students."
 
     def add_arguments(self, parser):
-        parser.add_argument("--with-scheme", action="store_true",
-                            help="Also create a 10/10/10/70 Mathematics scheme for Primary 3, First Term 2026/2027.")
-        parser.add_argument("--with-results", action="store_true",
-                            help="Also create sample scores across two sessions and several terms (for the profile page).")
+        parser.add_argument(
+            "--with-scheme",
+            action="store_true",
+            help="Also create a 10/10/10/70 Mathematics scheme for Primary 3, First Term 2026/2027.",
+        )
+        parser.add_argument(
+            "--with-results",
+            action="store_true",
+            help="Also create sample scores across two sessions and several terms (for the profile page).",
+        )
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -53,10 +63,17 @@ class Command(BaseCommand):
         created = 0
         for first, last, gender in STUDENTS:
             if not Student.objects.filter(first_name=first, last_name=last).exists():
-                service.register({
-                    "first_name": first, "last_name": last, "gender": gender, "school_class": primary3,
-                    "guardian_name": f"Mr/Mrs {last}", "guardian_phone": "08030000000", "active": True,
-                })
+                service.register(
+                    {
+                        "first_name": first,
+                        "last_name": last,
+                        "gender": gender,
+                        "school_class": primary3,
+                        "guardian_name": f"Mr/Mrs {last}",
+                        "guardian_phone": "08030000000",
+                        "active": True,
+                    }
+                )
                 created += 1
 
         if options["with_scheme"]:
@@ -67,9 +84,9 @@ class Command(BaseCommand):
         if options["with_results"]:
             self._seed_results(primary3)
 
-        self.stdout.write(self.style.SUCCESS(
-            f"Seeded {len(SUBJECTS)} subjects and {created} new students in Primary 3."
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(f"Seeded {len(SUBJECTS)} subjects and {created} new students in Primary 3.")
+        )
 
     def _seed_results(self, primary3):
         """Sample scores: Primary 2 in 2025/2026 (three terms) and Primary 3 in 2026/2027 (first term).
@@ -81,16 +98,21 @@ class Command(BaseCommand):
         pupils = list(Student.objects.filter(school_class=primary3, first_name__in=[s[0] for s in STUDENTS]))
         for pupil in pupils:  # last session they were in Primary 2 and moved up
             Enrollment.objects.get_or_create(
-                student=pupil, academic_year="2025/2026",
+                student=pupil,
+                academic_year="2025/2026",
                 defaults={"school_class": primary2, "outcome": Enrollment.Outcome.PROMOTED},
             )
-        plan = [(primary2, "2025/2026", term) for term in ("FIRST", "SECOND", "THIRD")] + [(primary3, "2026/2027", FIRST)]
+        plan = [(primary2, "2025/2026", term) for term in ("FIRST", "SECOND", "THIRD")] + [
+            (primary3, "2026/2027", FIRST)
+        ]
         subjects = ["Mathematics", "English Language", "Basic Science"]
         for school_class, year, term in plan:
             for subject_name in subjects:
                 cs = ClassSubject.objects.get(school_class=school_class, subject__name=subject_name)
                 scheme, _ = AssessmentScheme.objects.get_or_create(
-                    class_subject=cs, academic_year=year, term=term,
+                    class_subject=cs,
+                    academic_year=year,
+                    term=term,
                 )
                 if not scheme.components.exists():
                     AssessmentSchemeService()._build_components(scheme, [10, 10, 10])
@@ -100,7 +122,10 @@ class Command(BaseCommand):
                     seed = (i * 7 + len(subject_name) * 3 + len(term) + int(year[:4])) % 10
                     for c in components:
                         fraction = Decimal(50 + seed * 5) / 100  # 50%..95% of each component
-                        rows.append(StudentScore(student=pupil, component=c,
-                                                 score=(fraction * c.max_mark).quantize(Decimal("1"))))
+                        rows.append(
+                            StudentScore(
+                                student=pupil, component=c, score=(fraction * c.max_mark).quantize(Decimal("1"))
+                            )
+                        )
                 # The pupils sit in Primary 3 now, so write directly rather than via the class check.
                 StudentScore.objects.bulk_create(rows, ignore_conflicts=True)

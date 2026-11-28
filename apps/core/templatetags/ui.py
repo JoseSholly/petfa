@@ -5,9 +5,12 @@ from django import template
 register = template.Library()
 
 GRADE_CLASSES = {
-    "A": "grade-good", "B": "grade-good",
-    "C": "grade-mid", "D": "grade-mid",
-    "E": "grade-low", "F": "grade-low",
+    "A": "grade-good",
+    "B": "grade-good",
+    "C": "grade-mid",
+    "D": "grade-mid",
+    "E": "grade-low",
+    "F": "grade-low",
 }
 
 NAV_SECTIONS = {

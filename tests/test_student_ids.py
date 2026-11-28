@@ -2,6 +2,7 @@ import importlib
 
 import pytest
 from django.apps import apps as django_apps
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.students.ids import StudentId, next_sequence
@@ -21,15 +22,15 @@ def test_next_sequence_ignores_other_years_and_bad_values():
     assert next_sequence([], 2026) == 1
 
 
-
-
 @pytest.mark.django_db
 def test_ids_are_sequential_per_admission_year_and_restart_each_year(primary3):
     service = StudentService()
     current = current_admission_year()
     a = service.register({"first_name": "A", "last_name": "One", "school_class": primary3})
     b = service.register({"first_name": "B", "last_name": "Two", "school_class": primary3})
-    old = service.register({"first_name": "C", "last_name": "Old", "school_class": primary3, "admission_year": current - 1})
+    old = service.register(
+        {"first_name": "C", "last_name": "Old", "school_class": primary3, "admission_year": current - 1}
+    )
     assert (a.student_id, b.student_id) == (f"PET/{current}/0001", f"PET/{current}/0002")
     assert old.student_id == f"PET/{current - 1}/0001" and old.admission_session == f"{current - 1}/{current}"
     assert service.next_student_id() == f"PET/{current}/0003"
@@ -54,7 +55,7 @@ def test_admission_number_optional_but_unique_when_set(primary3):
     assert Student.objects.filter(admission_number="ADM-1").exists()
     assert StudentService.admission_number_taken("adm-1")
     assert not StudentService.admission_number_taken("")
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         service.register({"first_name": "G", "last_name": "H", "school_class": primary3, "admission_number": "ADM-1"})
 
 
@@ -78,9 +79,16 @@ def test_registration_form_and_next_id_preview(auth_client, primary3):
     assert f"PET/{current}/0001" in page
     preview = auth_client.get(reverse("students:next_id"), {"admission_year": current - 2}).content.decode()
     assert preview == f"PET/{current - 2}/0001"
-    auth_client.post(reverse("students:create"), {
-        "first_name": "Old", "last_name": "Pupil", "school_class": primary3.uuid, "admission_year": current - 2, "active": "on",
-    })
+    auth_client.post(
+        reverse("students:create"),
+        {
+            "first_name": "Old",
+            "last_name": "Pupil",
+            "school_class": primary3.uuid,
+            "admission_year": current - 2,
+            "active": "on",
+        },
+    )
     assert Student.objects.get(first_name="Old").student_id == f"PET/{current - 2}/0001"
 
 
@@ -89,7 +97,9 @@ def test_search_and_filter_by_student_id_and_admission_session(auth_client, prim
     service = StudentService()
     current = current_admission_year()
     new = service.register({"first_name": "Newbie", "last_name": "A", "school_class": primary3})
-    service.register({"first_name": "Veteran", "last_name": "B", "school_class": primary3, "admission_year": current - 3})
+    service.register(
+        {"first_name": "Veteran", "last_name": "B", "school_class": primary3, "admission_year": current - 3}
+    )
     html = auth_client.get(reverse("students:list"), {"admission_year": current - 3}).content.decode()
     assert "Veteran" in html and "Newbie" not in html
     hx = auth_client.get(reverse("search"), {"q": new.student_id}, HTTP_HX_REQUEST="true").content.decode()

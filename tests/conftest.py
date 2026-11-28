@@ -42,6 +42,7 @@ def make_students():
             service.register({"first_name": f"{prefix}{i}", "last_name": "Test", "school_class": school_class})
             for i in range(n)
         ]
+
     return make
 
 

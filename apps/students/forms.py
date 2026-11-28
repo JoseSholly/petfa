@@ -20,25 +20,40 @@ class StudentForm(BootstrapFormMixin, forms.ModelForm):
         SchoolClass.objects.filter(active=True), label="Class", empty_label="Select a class"
     )
     admission_year = forms.TypedChoiceField(
-        label="Admission session", coerce=int, required=False, empty_value=None,
+        label="Admission session",
+        coerce=int,
+        required=False,
+        empty_value=None,
         help_text="The session the student joined PETFA. It sets the year in the student ID.",
     )
 
     class Meta:
         model = Student
         fields = [
-            "first_name", "last_name", "other_names", "school_class", "admission_number",
-            "gender", "date_of_birth", "guardian_name", "guardian_phone", "active",
+            "first_name",
+            "last_name",
+            "other_names",
+            "school_class",
+            "admission_number",
+            "gender",
+            "date_of_birth",
+            "guardian_name",
+            "guardian_phone",
+            "active",
         ]
         labels = {"admission_number": "Admission number (optional)"}
         widgets = {
             "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "guardian_phone": forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0803 000 0000"}),
+            "guardian_phone": forms.TextInput(
+                attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0803 000 0000"}
+            ),
             "first_name": forms.TextInput(attrs={"autocomplete": "off"}),
             "last_name": forms.TextInput(attrs={"autocomplete": "off"}),
         }
         help_texts = {
-            "admission_number": "Only if the school already has its own number for this student, e.g. from paper records.",
+            "admission_number": (
+                "Only if the school already has its own number for this student, e.g. from paper records."
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -50,9 +65,13 @@ class StudentForm(BootstrapFormMixin, forms.ModelForm):
         else:
             self.fields["admission_year"].choices = admission_session_choices()
             self.fields["admission_year"].initial = current_admission_year()
-            self.fields["admission_year"].widget.attrs.update({
-                "hx-get": reverse_lazy("students:next_id"), "hx-trigger": "change", "hx-target": "#next-id",
-            })
+            self.fields["admission_year"].widget.attrs.update(
+                {
+                    "hx-get": reverse_lazy("students:next_id"),
+                    "hx-trigger": "change",
+                    "hx-target": "#next-id",
+                }
+            )
 
     def clean_admission_number(self):
         value = StudentService.normalise_admission_number(self.cleaned_data.get("admission_number"))
@@ -65,13 +84,19 @@ class StudentForm(BootstrapFormMixin, forms.ModelForm):
         pass
 
 
-
 class StudentFilterForm(BootstrapFormMixin, forms.Form):
     STATUS_CHOICES = [("active", "Active"), ("graduated", "Graduated"), ("inactive", "Left"), ("all", "All")]
 
-    q = forms.CharField(required=False, label="Search", widget=forms.TextInput(attrs={
-        "placeholder": "Name, student ID or admission no.", "type": "search",
-    }))
+    q = forms.CharField(
+        required=False,
+        label="Search",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Name, student ID or admission no.",
+                "type": "search",
+            }
+        ),
+    )
     school_class = UUIDModelChoiceField(
         SchoolClass.objects.filter(active=True), required=False, label="Class", empty_label="All classes"
     )

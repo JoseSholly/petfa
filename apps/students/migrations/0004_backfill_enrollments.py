@@ -46,7 +46,8 @@ def backfill(apps, schema_editor):
                 this, nxt = levels[by_year[year]], levels[by_year[years[i + 1]]]
                 outcome = "PROMOTED" if nxt > this else "REPEATED" if nxt == this else ""
             Enrollment.objects.get_or_create(
-                student=student, academic_year=year,
+                student=student,
+                academic_year=year,
                 defaults={"school_class_id": by_year[year], "outcome": outcome, "uuid": uuid.uuid4()},
             )
 

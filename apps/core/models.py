@@ -25,7 +25,10 @@ class SchoolSettings(models.Model):
     """School-wide settings. A single row (pk=1); use ``SchoolSettings.load()``."""
 
     pass_mark = models.DecimalField(
-        "promotion pass mark", max_digits=5, decimal_places=2, default=Decimal("40"),
+        "promotion pass mark",
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("40"),
         validators=[MinValueValidator(0), MaxValueValidator(100)],
         help_text="Minimum session average for a Primary pupil to be suggested for promotion.",
     )

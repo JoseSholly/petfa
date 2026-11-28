@@ -27,8 +27,10 @@ class SubjectAllocationService:
         subject.full_clean()
         subject.save()
         wanted = {c.id: c for c in classes}
-        current = {cs.school_class_id: cs for cs in subject.class_subjects.select_related("school_class").annotate(
-            scheme_count=Count("schemes"))}
+        current = {
+            cs.school_class_id: cs
+            for cs in subject.class_subjects.select_related("school_class").annotate(scheme_count=Count("schemes"))
+        }
         blocked = [cs.school_class.name for cid, cs in current.items() if cid not in wanted and cs.scheme_count]
         if blocked:
             raise ValidationError(
@@ -94,16 +96,17 @@ class ClassService:
         from apps.students.models import Student
 
         return SchoolClass.objects.prefetch_related(
-            Prefetch("class_subjects", queryset=ClassSubject.objects.select_related("subject").annotate(
-                scheme_count=Count("schemes")
-            )),
+            Prefetch(
+                "class_subjects",
+                queryset=ClassSubject.objects.select_related("subject").annotate(scheme_count=Count("schemes")),
+            ),
             Prefetch("students", queryset=Student.objects.filter(active=True), to_attr="active_students"),
         )
 
     @staticmethod
     def subjects_for(school_class: SchoolClass):
-        return ClassSubject.objects.filter(school_class=school_class).select_related("subject").order_by(
-            "subject__name"
+        return (
+            ClassSubject.objects.filter(school_class=school_class).select_related("subject").order_by("subject__name")
         )
 
     @staticmethod

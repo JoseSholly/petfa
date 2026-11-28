@@ -29,10 +29,20 @@ def test_total_is_plain_sum_ignoring_blanks():
     assert calc.total_score([]) == 0
 
 
-@pytest.mark.parametrize("total, grade", [
-    (100, "A"), (80, "A"), ("79.99", "B"), (70, "B"), (60, "C"), (50, "D"),
-    (40, "E"), ("39.5", "F"), (0, "F"),
-])
+@pytest.mark.parametrize(
+    "total, grade",
+    [
+        (100, "A"),
+        (80, "A"),
+        ("79.99", "B"),
+        (70, "B"),
+        (60, "C"),
+        (50, "D"),
+        (40, "E"),
+        ("39.5", "F"),
+        (0, "F"),
+    ],
+)
 def test_grade_boundaries(total, grade):
     assert GradingScale.default().grade_for(Decimal(total)).grade == grade
 

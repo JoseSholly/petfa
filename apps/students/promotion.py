@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from apps.academics.models import SchoolClass
 from apps.core.models import SchoolSettings
-from apps.core.terms import THIRD, TERM_CHOICES, academic_year_for, term_for
+from apps.core.terms import TERM_CHOICES, THIRD, academic_year_for, term_for
 
 from .models import Enrollment, Student
 
@@ -193,12 +193,20 @@ class PromotionService:
     @staticmethod
     def progress(academic_year: str) -> list[ClassProgress]:
         """Pupils and decisions per class for one session (one query)."""
-        classes = SchoolClass.objects.filter(active=True).annotate(
-            pupils=Count("enrollments", filter=Q(enrollments__academic_year=academic_year)
-                         & (Q(enrollments__student__active=True) | ~Q(enrollments__outcome=""))),
-            decided=Count("enrollments", filter=Q(enrollments__academic_year=academic_year)
-                          & ~Q(enrollments__outcome="")),
-        ).order_by("level_order")
+        classes = (
+            SchoolClass.objects.filter(active=True)
+            .annotate(
+                pupils=Count(
+                    "enrollments",
+                    filter=Q(enrollments__academic_year=academic_year)
+                    & (Q(enrollments__student__active=True) | ~Q(enrollments__outcome="")),
+                ),
+                decided=Count(
+                    "enrollments", filter=Q(enrollments__academic_year=academic_year) & ~Q(enrollments__outcome="")
+                ),
+            )
+            .order_by("level_order")
+        )
         return [ClassProgress(c, c.pupils, c.decided) for c in classes]
 
     def review(self, school_class: SchoolClass, academic_year: str) -> PromotionReview:
@@ -244,7 +252,11 @@ class PromotionService:
             student_id__in=[e.student_id for e in decided],
             component__scheme__academic_year=next_session(academic_year),
         ).exists():
-            return False, f"Undo is unavailable: results have already been entered for these pupils in {next_session(academic_year)}."
+            return (
+                False,
+                "Undo is unavailable: results have already been entered for these pupils in "
+                f"{next_session(academic_year)}.",
+            )
         return True, ""
 
     # ----- Command -----
@@ -311,7 +323,9 @@ class PromotionService:
                 else:
                     new_enrollments.append(Enrollment(student=student, school_class=target, academic_year=next_year))
 
-        Enrollment.objects.bulk_update(to_update, ["outcome", "session_average", "decided_by", "decided_at", "updated_at"])
+        Enrollment.objects.bulk_update(
+            to_update, ["outcome", "session_average", "decided_by", "decided_at", "updated_at"]
+        )
         if moved_next:
             Enrollment.objects.bulk_update(moved_next, ["school_class", "updated_at"])
         Enrollment.objects.bulk_create(new_enrollments)
@@ -342,6 +356,8 @@ class PromotionService:
             student.school_class = review.school_class
             students.append(student)
             e.outcome, e.session_average, e.decided_by, e.decided_at = "", None, None, None
-        Enrollment.objects.bulk_update(enrollments, ["outcome", "session_average", "decided_by", "decided_at", "updated_at"])
+        Enrollment.objects.bulk_update(
+            enrollments, ["outcome", "session_average", "decided_by", "decided_at", "updated_at"]
+        )
         Student.objects.bulk_update(students, ["school_class", "active", "graduated_session", "updated_at"])
         return len(enrollments)

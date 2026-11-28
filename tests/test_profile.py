@@ -1,7 +1,6 @@
 from decimal import Decimal
 
 import pytest
-from django.urls import reverse
 
 from apps.academics.models import ClassSubject, Subject
 from apps.assessments.models import StudentScore
@@ -18,7 +17,7 @@ def _scheme(school_class, subject_name, year, term, tests=(10, 10, 10)):
 
 def _score(student, scheme, values):
     """values aligned with components; None = not entered. Written directly (history may be in another class)."""
-    for component, value in zip(scheme.components.all(), values):
+    for component, value in zip(scheme.components.all(), values, strict=True):
         if value is not None:
             StudentScore.objects.create(student=student, component=component, score=Decimal(value))
 
@@ -27,9 +26,9 @@ def _score(student, scheme, values):
 def history(primary2, primary3, make_students):
     """A pupil with last session in Primary 2 (two terms) and this session in Primary 3 (one term)."""
     pupil = make_students(primary3, 1)[0]
-    _score(pupil, _scheme(primary2, "Mathematics", "2025/2026", "FIRST"), [8, 7, 9, 56])     # 80 A
-    _score(pupil, _scheme(primary2, "English", "2025/2026", "FIRST"), [6, 6, 6, 42])         # 60 C
-    _score(pupil, _scheme(primary2, "Mathematics", "2025/2026", "SECOND"), [9, 9, 9, 63])    # 90 A
+    _score(pupil, _scheme(primary2, "Mathematics", "2025/2026", "FIRST"), [8, 7, 9, 56])  # 80 A
+    _score(pupil, _scheme(primary2, "English", "2025/2026", "FIRST"), [6, 6, 6, 42])  # 60 C
+    _score(pupil, _scheme(primary2, "Mathematics", "2025/2026", "SECOND"), [9, 9, 9, 63])  # 90 A
     _score(pupil, _scheme(primary3, "Mathematics", "2026/2027", "FIRST"), [5, 5, None, None])  # 10, in progress
     return pupil
 
@@ -43,7 +42,8 @@ def test_results_grouped_by_session_then_term(history):
     first_term = last.terms[0]
     assert first_term.school_class.name == "Primary 2"
     assert [(r.subject.name, r.total, r.grade.grade) for r in first_term.subjects] == [
-        ("English", 60, "C"), ("Mathematics", 80, "A"),
+        ("English", 60, "C"),
+        ("Mathematics", 80, "A"),
     ]
     maths = first_term.subjects[1]
     assert (maths.tests, maths.tests_max, maths.exam, maths.exam_max) == (24, 30, 56, 70)
