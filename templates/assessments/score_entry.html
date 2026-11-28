@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}Scores · {{ scheme.subject.name }} {{ scheme.school_class.name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'assessments:list' %}">Assessments</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Enter scores</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-kicker">{{ scheme.get_term_display }} · {{ scheme.academic_year }} · Enter assessment scores</p>
+    <h1>{{ scheme.school_class.name }} — {{ scheme.subject.name }}</h1>
+    <p class="small text-body-secondary mb-0">
+      {% for c in components %}{{ c.name }} /{{ c.max_mark }}{% if not forloop.last %} · {% endif %}{% endfor %} = 100
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 w-100 w-md-auto no-print">
+    <a class="btn btn-outline-primary flex-fill" href="{% url 'assessments:results' scheme.uuid %}"><i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i>View results</a>
+    <a class="btn btn-outline-secondary flex-fill" href="{% url 'assessments:edit' scheme.uuid %}"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Structure</a>
+  </div>
+</div>
+
+{% if not rows %}
+<div class="card"><div class="card-body text-center py-5">
+  <i class="bi bi-people fs-1 text-body-secondary" aria-hidden="true"></i>
+  <p class="mt-2 mb-3">There are no active students in {{ scheme.school_class.name }} yet.</p>
+  <a href="{% url 'students:create' %}?class={{ scheme.school_class.uuid }}" class="btn btn-primary">Register a student</a>
+</div></div>
+{% else %}
+
+{% if form.errors %}
+<div class="alert alert-danger" role="alert" tabindex="-1" id="form-errors">
+  <p class="fw-semibold mb-1"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>Nothing was saved. Please fix {{ cell_errors|length|default:"these" }} score{{ cell_errors|length|pluralize }}:</p>
+  <ul class="mb-0 small">
+    {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+    {% for id, msg in cell_errors %}<li><a class="alert-link" href="#{{ id }}">{{ msg }}</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="post" id="score-form" novalidate data-dirty-warning="You have unsaved scores. Leave this page?">
+  {% csrf_token %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 no-print">
+    <p class="small text-body-secondary mb-0"><i class="bi bi-keyboard me-1" aria-hidden="true"></i>Enter moves to the next box. Leave a box empty if the score isn't ready.</p>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Layout">
+      <button type="button" class="btn btn-outline-secondary" data-grid-mode="table" aria-pressed="true"><i class="bi bi-table me-1" aria-hidden="true"></i>Table</button>
+      <button type="button" class="btn btn-outline-secondary" data-grid-mode="cards" aria-pressed="false"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>One student</button>
+    </div>
+  </div>
+
+  <div id="score-grid-container">
+    <div class="score-grid-wrap" id="score-grid-wrap">
+      <table class="table score-grid align-middle" id="score-grid">
+        <caption class="visually-hidden">Scores for {{ scheme.subject.name }}, {{ scheme.school_class.name }}</caption>
+        <thead><tr>
+          <th scope="col" class="col-student">Student</th>
+          {% for c in components %}<th scope="col" class="text-center"><abbr title="{{ c.name }}, out of {{ c.max_mark }}" class="text-decoration-none">{{ c.short_name }}</abbr><br><span class="fw-normal">/{{ c.max_mark }}</span></th>{% endfor %}
+          <th scope="col" class="text-center">Total<br><span class="fw-normal">/100</span></th>
+          <th scope="col" class="text-center">Grade</th>
+        </tr></thead>
+        <tbody>
+        {% for student, fields in rows %}
+          <tr data-row>
+            <th scope="row" class="col-student fw-normal">
+              <span class="d-block fw-semibold text-truncate">{{ student.full_name }}</span>
+              <small class="text-body-secondary font-monospace">{{ student.student_id }}</small>
+              <small class="d-none card-counter text-body-secondary"> · {{ forloop.counter }} of {{ rows|length }}</small>
+            </th>
+            {% for component, field in fields %}
+            <td class="text-center" data-label="{{ component.name }} (/{{ component.max_mark }})">
+              {{ field }}
+              {% for err in field.errors %}<div class="invalid-feedback d-block small">{{ err }}</div>{% endfor %}
+            </td>
+            {% endfor %}
+            <td class="text-center row-total" aria-live="polite"><span data-total>—</span></td>
+            <td class="text-center"><span class="grade grade-none" data-grade>—</span></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-nav justify-content-between align-items-center mt-2 no-print" id="card-nav">
+      <button type="button" class="btn btn-outline-secondary" data-card-step="-1"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</button>
+      <span class="small text-body-secondary" id="card-position" aria-live="polite"></span>
+      <button type="button" class="btn btn-outline-secondary" data-card-step="1">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    </div>
+  </div>
+
+  <div class="save-bar no-print">
+    <span class="small text-body-secondary" id="dirty-status" aria-live="polite">{{ rows|length }} student{{ rows|length|pluralize }}</span>
+    <button type="submit" class="btn btn-primary btn-lg px-4"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Save scores</button>
+  </div>
+</form>
+{{ grading_json|json_script:"grading-scale" }}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/score_grid.js' %}"></script>{% endblock %}

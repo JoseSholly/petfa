@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'results' %}Results{% else %}Assessments{% endif %}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">{% if mode == 'results' %}Results{% else %}Assessments{% endif %}</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-kicker">{% if mode == 'results' %}Scores &amp; grades{% else %}Tests, exams &amp; results{% endif %}</p>
+    <h1>{% if mode == 'results' %}Results{% else %}Assessments{% endif %}</h1>
+  </div>
+  {% if mode != 'results' %}
+  <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
+    <a href="{% url 'assessments:create' %}" class="btn btn-primary flex-fill"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Set up assessment</a>
+    <a href="{% url 'assessments:enter_scores' %}" class="btn btn-outline-primary flex-fill"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Enter scores</a>
+  </div>
+  {% endif %}
+</div>
+
+<form method="get" class="card mb-3" aria-label="Filter assessments"><div class="card-body">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-4"><label class="form-label small" for="f-class">Class</label>
+      <select id="f-class" name="class" class="form-select"><option value="">All classes</option>
+        {% for c in classes %}<option value="{{ c.uuid }}"{% if selected.class == c.uuid|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select></div>
+    <div class="col-6 col-md-3"><label class="form-label small" for="f-year">Session</label>
+      <select id="f-year" name="year" class="form-select"><option value="">All sessions</option>
+        {% for v, l in years %}<option value="{{ v }}"{% if selected.year == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select></div>
+    <div class="col-6 col-md-3"><label class="form-label small" for="f-term">Term</label>
+      <select id="f-term" name="term" class="form-select"><option value="">All terms</option>
+        {% for v, l in terms %}<option value="{{ v }}"{% if selected.term == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select></div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit">Apply</button></div>
+  </div>
+</div></form>
+
+{% if schemes %}
+<div class="card d-none d-md-block"><div class="table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <caption class="visually-hidden">Assessment schemes</caption>
+    <thead><tr><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Term</th><th scope="col">Structure</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr></thead>
+    <tbody>
+    {% for s in schemes %}
+      <tr>
+        <td>{{ s.class_subject.school_class.name }}</td>
+        <td class="fw-semibold">{{ s.class_subject.subject.name }}</td>
+        <td class="small">{{ s.get_term_display }}<br><span class="text-body-secondary">{{ s.academic_year }}</span></td>
+        <td class="small">{{ s.component_count|add:"-1" }} test{{ s.component_count|add:"-1"|pluralize }} + exam</td>
+        <td>{% if s.score_count %}<span class="badge badge-soft-success">Scores entered</span>{% else %}<span class="badge badge-soft-secondary">No scores yet</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          {% if mode == 'results' %}
+            <a class="btn btn-sm btn-primary" href="{% url 'assessments:results' s.uuid %}">View results</a>
+          {% else %}
+            <a class="btn btn-sm btn-primary" href="{% url 'assessments:scores' s.uuid %}">Enter scores</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:results' s.uuid %}">Results</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:edit' s.uuid %}" aria-label="{% if s.score_count %}View{% else %}Edit{% endif %} structure"><i class="bi {% if s.score_count %}bi-lock{% else %}bi-pencil{% endif %}" aria-hidden="true"></i></a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+
+<ul class="list-unstyled d-md-none mb-0">
+  {% for s in schemes %}
+  <li class="record-card flex-column align-items-stretch">
+    <div class="d-flex justify-content-between gap-2">
+      <div><strong>{{ s.class_subject.subject.name }}</strong><br><small class="text-body-secondary">{{ s.class_subject.school_class.name }} · {{ s.get_term_display }} {{ s.academic_year }}</small></div>
+      {% if s.score_count %}<span class="badge badge-soft-success align-self-start">Scores entered</span>{% else %}<span class="badge badge-soft-secondary align-self-start">No scores</span>{% endif %}
+    </div>
+    <div class="d-flex gap-2 mt-2">
+      {% if mode == 'results' %}
+        <a class="btn btn-sm btn-primary flex-fill" href="{% url 'assessments:results' s.uuid %}">View results</a>
+      {% else %}
+        <a class="btn btn-sm btn-primary flex-fill" href="{% url 'assessments:scores' s.uuid %}">Enter scores</a>
+        <a class="btn btn-sm btn-outline-secondary flex-fill" href="{% url 'assessments:results' s.uuid %}">Results</a>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card"><div class="card-body text-center py-5">
+  <i class="bi bi-ui-checks-grid fs-1 text-body-secondary" aria-hidden="true"></i>
+  <p class="mt-2 mb-3">No assessments found.</p>
+  <a href="{% url 'assessments:create' %}" class="btn btn-primary">Set up an assessment</a>
+</div></div>
+{% endif %}
+{% endblock %}

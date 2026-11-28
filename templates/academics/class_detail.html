@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ school_class.name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'academics:class_list' %}">Classes</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ school_class.name }}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><p class="page-kicker">Class</p><h1>{{ school_class.name }}</h1></div>
+  <div class="d-flex flex-wrap gap-2 w-100 w-md-auto">
+    <a href="{% url 'students:create' %}?class={{ school_class.uuid }}" class="btn btn-primary flex-fill"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>
+    <a href="{% url 'assessments:create' %}?class={{ school_class.uuid }}" class="btn btn-outline-primary flex-fill"><i class="bi bi-ui-checks-grid me-1" aria-hidden="true"></i>Set up assessment</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <section class="card h-100" aria-labelledby="subjects-title"><div class="card-body">
+      <h2 class="card-title-sm" id="subjects-title">Subjects ({{ school_class.class_subjects.all|length }})</h2>
+      {% if school_class.class_subjects.all %}
+      <ul class="list-group list-group-flush mb-3">
+        {% for cs in school_class.class_subjects.all %}
+        <li class="list-group-item d-flex align-items-center gap-2 px-0">
+          <span class="flex-grow-1">{{ cs.subject.name }}</span>
+          {% if cs.scheme_count %}
+            <span class="badge badge-soft-success">{{ cs.scheme_count }} assessment{{ cs.scheme_count|pluralize }}</span>
+          {% else %}
+            <form method="post" action="{% url 'academics:unassign' cs.uuid %}" data-confirm="Remove {{ cs.subject.name }} from {{ school_class.name }}?">{% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Remove {{ cs.subject.name }}</span></button>
+            </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="small text-body-secondary">No subjects assigned yet.</p>
+      {% endif %}
+
+      {% with choices=assign_form.subjects.field.queryset %}
+      {% if choices %}
+      <form method="post" action="{% url 'academics:assign' %}" class="border-top pt-3">
+        {% csrf_token %}
+        <input type="hidden" name="school_class" value="{{ school_class.uuid }}">
+        <fieldset>
+          <legend class="small fw-semibold mb-2">Add subjects to {{ school_class.name }}</legend>
+          <div class="row row-cols-1 row-cols-sm-2 g-1 mb-3">
+            {% for subject in choices %}
+            <div class="col"><div class="form-check">
+              <input class="form-check-input" type="checkbox" name="subjects" value="{{ subject.uuid }}" id="add-{{ subject.uuid }}">
+              <label class="form-check-label" for="add-{{ subject.uuid }}">{{ subject.name }}</label>
+            </div></div>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button type="submit" class="btn btn-outline-primary btn-mobile-block">Add selected subjects</button>
+      </form>
+      {% endif %}
+      {% endwith %}
+    </div></section>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <section class="card h-100" aria-labelledby="students-title"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="card-title-sm mb-0" id="students-title">Students ({{ school_class.active_students|length }})</h2>
+        <a class="small" href="{% url 'students:list' %}?school_class={{ school_class.uuid }}">Open in list</a>
+      </div>
+      {% if school_class.active_students %}
+      <ul class="list-unstyled mb-0">
+        {% for s in school_class.active_students %}
+        <li class="py-2{% if not forloop.last %} border-bottom{% endif %}"><a class="d-flex align-items-center gap-2 text-decoration-none text-body" href="{{ s.get_absolute_url }}">
+          <span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span>
+          <span class="flex-grow-1">{{ s.full_name }}</span><small class="text-body-secondary font-monospace">{{ s.student_id }}</small>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="small text-body-secondary mb-0">No students in this class yet.</p>
+      {% endif %}
+    </div></section>
+  </div>
+</div>
+{% endblock %}

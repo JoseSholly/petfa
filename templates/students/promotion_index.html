@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Promotion · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+
+<section class="card panel" aria-labelledby="promo-title">
+  <header class="panel-header flex-wrap">
+    <div>
+      <h2 class="panel-title" id="promo-title">End-of-session promotion</h2>
+      <p class="small text-body-secondary mb-0">Move pupils from {{ session }} into {{ next_year }}. Pass mark <span class="figure">{{ pass_mark|floatformat:"-2" }}</span> · <a href="{% url 'settings' %}">change</a></p>
+    </div>
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="visually-hidden" for="promo-session">Session</label>
+      <select id="promo-session" name="session" class="form-select" onchange="this.form.requestSubmit()">
+        {% for s in sessions %}<option value="{{ s }}"{% if s == session %} selected{% endif %}>{{ s }} session</option>{% endfor %}
+      </select>
+      <noscript><button class="btn btn-primary" type="submit">Show</button></noscript>
+    </form>
+  </header>
+
+  {% if closed_reason %}
+  <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 small" role="status">
+    <i class="bi bi-lock me-1" aria-hidden="true"></i>{{ closed_reason }} You can open a class to preview its suggestions.
+  </div>
+  {% endif %}
+
+  <ul class="list-unstyled mb-0">
+    {% for p in progress %}
+    <li class="promo-row">
+      <div class="min-w-0">
+        <span class="fw-semibold">{{ p.school_class.name }}</span>
+        <span class="small text-body-secondary d-block">{{ p.pupils }} pupil{{ p.pupils|pluralize }}{% if p.pupils %} · {{ p.decided }} decided{% endif %}</span>
+      </div>
+      {% if not p.pupils %}
+        <span class="badge badge-soft-secondary">No pupils</span>
+      {% elif p.done %}
+        <span class="d-flex align-items-center gap-2"><span class="badge badge-soft-success">Done</span>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'students:promotion_class' p.school_class.uuid %}?session={{ session }}">View</a></span>
+      {% else %}
+        <a class="btn btn-sm {% if closed_reason %}btn-outline-primary{% else %}btn-primary{% endif %}" href="{% url 'students:promotion_class' p.school_class.uuid %}?session={{ session }}">{% if closed_reason %}Preview{% else %}Review{% if p.decided %} remaining{% endif %}{% endif %}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <footer class="panel-footer small text-body-secondary">
+    <span>Work from Primary 6 down to Creche so each class's places are clear before the class below moves up. Repeating pupils stay in their class for {{ next_year }}; Primary 6 pupils who pass are marked Graduated.</span>
+  </footer>
+</section>
+{% endblock %}

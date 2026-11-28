@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{% if student %}Edit {{ student.full_name }}{% else %}Register student{% endif %}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'students:list' %}">Students</a></li>
+  {% if student %}<li class="breadcrumb-item"><a href="{{ student.get_absolute_url }}">{{ student.full_name }}</a></li>{% endif %}
+  <li class="breadcrumb-item active" aria-current="page">{% if student %}Edit{% else %}Register{% endif %}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="page-kicker">Student records</p><h1>{% if student %}Edit {{ student.full_name }}{% else %}Register a student{% endif %}</h1></div></div>
+
+<form method="post" novalidate class="card" style="max-width: 56rem">
+  {% csrf_token %}
+  <div class="card-body">
+    {% include "partials/_form_errors.html" %}
+    <fieldset class="mb-2">
+      <legend class="card-title-sm mb-3">Student details</legend>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.first_name wrapper="" %}</div>
+        <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.last_name wrapper="" %}</div>
+        <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.other_names wrapper="" %}</div>
+        <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.school_class wrapper="" %}</div>
+        {% if student %}
+        <div class="col-12 col-md-6">
+          <span class="form-label d-block">Student ID</span>
+          <div class="form-control bg-body-tertiary font-monospace" aria-readonly="true">{{ student.student_id }}</div>
+          <div class="form-text">Admitted {{ student.admission_session }}. The student ID never changes.</div>
+        </div>
+        {% else %}
+        <div class="col-12 col-md-6">
+          {% include "partials/_field.html" with field=form.admission_year wrapper="" %}
+          <div class="form-text"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Next student ID: <strong class="font-monospace" id="next-id">{{ next_student_id }}</strong></div>
+        </div>
+        {% endif %}
+        <div class="col-12 col-md-6">
+          <label class="form-label" for="{{ form.admission_number.id_for_label }}">{{ form.admission_number.label }}</label>
+          <input type="text" name="{{ form.admission_number.html_name }}" id="{{ form.admission_number.id_for_label }}"
+                 value="{{ form.admission_number.value|default:'' }}"
+                 class="form-control{% if form.admission_number.errors %} is-invalid{% endif %}" autocomplete="off" maxlength="20"
+                 aria-describedby="admission-help admission-check"
+                 hx-get="{% url 'students:check_admission' %}{% if student %}?student={{ student.uuid }}{% endif %}" hx-trigger="blur changed" hx-target="#admission-check">
+          <div class="form-text" id="admission-help">{{ form.admission_number.help_text }}</div>
+          <div id="admission-check" aria-live="polite">{% for err in form.admission_number.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}</div>
+        </div>
+        <div class="col-6 col-md-3">{% include "partials/_field.html" with field=form.gender wrapper="" %}</div>
+        <div class="col-6 col-md-3">{% include "partials/_field.html" with field=form.date_of_birth wrapper="" %}</div>
+      </div>
+    </fieldset>
+    <hr>
+    <fieldset>
+      <legend class="card-title-sm mb-3">Parent / guardian</legend>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.guardian_name wrapper="" %}</div>
+        <div class="col-12 col-md-6">{% include "partials/_field.html" with field=form.guardian_phone wrapper="" %}</div>
+      </div>
+    </fieldset>
+    <hr>
+    {% include "partials/_field.html" with field=form.active %}
+  </div>
+  <div class="card-footer bg-white d-flex flex-wrap gap-2 justify-content-end">
+    <a href="{% if student %}{{ student.get_absolute_url }}{% else %}{% url 'students:list' %}{% endif %}" class="btn btn-outline-secondary btn-mobile-block order-3 order-md-1">Cancel</a>
+    {% if not student %}<button type="submit" name="add_another" value="1" class="btn btn-outline-primary btn-mobile-block order-2">Save &amp; add another</button>{% endif %}
+    <button type="submit" class="btn btn-primary btn-mobile-block order-1 order-md-3">{% if student %}Save changes{% else %}Register student{% endif %}</button>
+  </div>
+</form>
+{% endblock %}

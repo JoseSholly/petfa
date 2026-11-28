@@ -1,0 +1,121 @@
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Count, Prefetch, Q
+
+from .models import ClassSubject, SchoolClass, Subject
+
+
+class SubjectAllocationService:
+    """Creates subjects and controls which classes offer them."""
+
+    @transaction.atomic
+    def create_subject(self, name: str, code: str = "", classes=()) -> Subject:
+        subject = Subject(name=name.strip(), code=(code or "").strip().upper())
+        subject.full_clean()
+        subject.save()
+        self.assign_many(subject, classes)
+        return subject
+
+    @transaction.atomic
+    def update_subject(self, subject: Subject, name: str, code: str, active: bool, classes) -> Subject:
+        """Rename, (de)activate and set the classes that offer a subject in one step.
+
+        A class can only be removed while it has no assessments for this subject,
+        so recorded scores are never orphaned.
+        """
+        subject.name, subject.code, subject.active = name.strip(), (code or "").strip().upper(), active
+        subject.full_clean()
+        subject.save()
+        wanted = {c.id: c for c in classes}
+        current = {
+            cs.school_class_id: cs
+            for cs in subject.class_subjects.select_related("school_class").annotate(scheme_count=Count("schemes"))
+        }
+        blocked = [cs.school_class.name for cid, cs in current.items() if cid not in wanted and cs.scheme_count]
+        if blocked:
+            raise ValidationError(
+                f"{subject.name} has assessments in {', '.join(blocked)}, so it can't be removed from "
+                f"{'that class' if len(blocked) == 1 else 'those classes'}. Deactivate the subject instead."
+            )
+        ClassSubject.objects.filter(subject=subject).exclude(school_class_id__in=wanted).delete()
+        ClassSubject.objects.bulk_create(
+            [ClassSubject(school_class=c, subject=subject) for cid, c in wanted.items() if cid not in current]
+        )
+        return subject
+
+    def assign(self, school_class: SchoolClass, subject: Subject) -> ClassSubject:
+        if ClassSubject.objects.filter(school_class=school_class, subject=subject).exists():
+            raise ValidationError(f"{subject} is already assigned to {school_class}.")
+        return ClassSubject.objects.create(school_class=school_class, subject=subject)
+
+    @transaction.atomic
+    def assign_many(self, subject: Subject, classes) -> list[ClassSubject]:
+        """Assign one subject to several classes, skipping ones already assigned."""
+        classes = list(classes)
+        existing = set(
+            ClassSubject.objects.filter(subject=subject, school_class__in=classes).values_list(
+                "school_class_id", flat=True
+            )
+        )
+        new = [ClassSubject(school_class=c, subject=subject) for c in classes if c.id not in existing]
+        ClassSubject.objects.bulk_create(new)
+        return new
+
+    @transaction.atomic
+    def assign_to_class(self, school_class: SchoolClass, subjects) -> list[ClassSubject]:
+        """Assign several subjects to one class, skipping ones already assigned."""
+        subjects = list(subjects)
+        existing = set(
+            ClassSubject.objects.filter(school_class=school_class, subject__in=subjects).values_list(
+                "subject_id", flat=True
+            )
+        )
+        new = [ClassSubject(school_class=school_class, subject=s) for s in subjects if s.id not in existing]
+        ClassSubject.objects.bulk_create(new)
+        return new
+
+    def unassign(self, class_subject: ClassSubject) -> None:
+        if class_subject.schemes.exists():
+            raise ValidationError(
+                f"{class_subject.subject} cannot be removed from {class_subject.school_class} "
+                "because assessments have been set up for it."
+            )
+        class_subject.delete()
+
+
+class ClassService:
+    @staticmethod
+    def list_with_counts():
+        return SchoolClass.objects.annotate(
+            student_count=Count("students", filter=Q(students__active=True), distinct=True),
+            subject_count=Count("class_subjects", distinct=True),
+        ).order_by("level_order")
+
+    @staticmethod
+    def detail_queryset():
+        from apps.students.models import Student
+
+        return SchoolClass.objects.prefetch_related(
+            Prefetch(
+                "class_subjects",
+                queryset=ClassSubject.objects.select_related("subject").annotate(scheme_count=Count("schemes")),
+            ),
+            Prefetch("students", queryset=Student.objects.filter(active=True), to_attr="active_students"),
+        )
+
+    @staticmethod
+    def subjects_for(school_class: SchoolClass):
+        return (
+            ClassSubject.objects.filter(school_class=school_class).select_related("subject").order_by("subject__name")
+        )
+
+    @staticmethod
+    def subjects_with_classes():
+        return Subject.objects.prefetch_related(
+            Prefetch(
+                "class_subjects",
+                queryset=ClassSubject.objects.select_related("school_class")
+                .annotate(scheme_count=Count("schemes"))
+                .order_by("school_class__level_order"),
+            )
+        ).order_by("-active", "name")

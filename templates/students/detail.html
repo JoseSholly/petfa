@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="no-print"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'students:list' %}">Students</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ student.full_name }}</li>
+</ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="d-flex align-items-center gap-3 min-w-0">
+    <span class="avatar avatar-lg" aria-hidden="true">{{ student.initials }}</span>
+    <div class="min-w-0">
+      <p class="page-kicker">Student profile</p>
+      <h1 class="text-truncate">{{ student.full_name }}</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <span class="student-id-badge"><span class="visually-hidden">Student ID </span>{{ student.student_id }}</span>
+        <span class="text-body-secondary">{{ student.school_class.name }}</span>
+        {% include "partials/_status_badge.html" with s=student %}
+      </div>
+    </div>
+  </div>
+  <div class="d-flex gap-2 w-100 w-md-auto no-print">
+    <a href="{% url 'students:edit' student.uuid %}" class="btn btn-primary flex-fill"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
+    <button type="button" class="btn btn-outline-primary flex-fill" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i>Print</button>
+  </div>
+</div>
+
+{# ---------------- Details ---------------- #}
+<section class="card panel mb-4" aria-labelledby="details-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="details-title">Details</h2>
+    <span class="panel-meta small">Registered {{ student.created_at|date:"j M Y" }}</span>
+  </header>
+  <dl class="detail-grid">
+    <div><dt>Student ID</dt><dd class="mono">{{ student.student_id }}</dd></div>
+    <div><dt>Admitted</dt><dd>{{ student.admission_session }} session</dd></div>
+    <div><dt>Class</dt><dd><a href="{{ student.school_class.get_absolute_url }}">{{ student.school_class.name }}</a></dd></div>
+    <div><dt>Admission no.</dt><dd class="mono">{{ student.admission_number|default:"—" }}</dd></div>
+    <div><dt>Gender</dt><dd>{{ student.get_gender_display|default:"—" }}</dd></div>
+    <div><dt>Date of birth</dt><dd>{{ student.date_of_birth|date:"j M Y"|default:"—" }}</dd></div>
+    <div><dt>Parent / guardian</dt><dd>{{ student.guardian_name|default:"—" }}</dd></div>
+    <div><dt>Phone</dt><dd>{% if student.guardian_phone %}<a href="tel:{{ student.guardian_phone }}" class="mono">{{ student.guardian_phone }}</a>{% else %}—{% endif %}</dd></div>
+  </dl>
+</section>
+
+{# ---------------- Class history ---------------- #}
+<section class="card panel mb-4" aria-labelledby="history-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="history-title">Class history</h2>
+    <span class="panel-meta small">{{ history|length }} session{{ history|length|pluralize }}</span>
+  </header>
+  {% if history %}
+  <ol class="class-history">
+    {% for e in history %}
+    <li class="{% if e.is_repeat %}is-repeat{% endif %}">
+      <span class="eyebrow">{{ e.academic_year }}</span>
+      <span class="fw-semibold">{{ e.school_class.name }}</span>
+      {% if e.is_repeat %}<span class="badge badge-soft-warning">Repeating</span>{% endif %}
+      {% if e.outcome == "PROMOTED" %}<span class="small text-body-secondary">Promoted{% if e.session_average is not None %} · avg <span class="figure">{{ e.session_average|score }}</span>{% endif %}</span>
+      {% elif e.outcome == "REPEATED" %}<span class="small text-body-secondary">Kept back to repeat{% if e.session_average is not None %} · avg <span class="figure">{{ e.session_average|score }}</span>{% endif %}</span>
+      {% elif e.outcome == "GRADUATED" %}<span class="small text-body-secondary">Graduated</span>
+      {% else %}<span class="small text-body-secondary">Current session</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="panel-body small text-body-secondary">No class history yet.</div>
+  {% endif %}
+</section>
+
+{# ---------------- Results ---------------- #}
+<section class="card panel" aria-labelledby="results-title">
+  <header class="panel-header flex-wrap">
+    <h2 class="panel-title" id="results-title">Results</h2>
+    <form method="get" class="results-filter no-print" aria-label="Filter results by session and term">
+      <label class="visually-hidden" for="{{ filters.session.id_for_label }}">Session</label>{{ filters.session }}
+      <label class="visually-hidden" for="{{ filters.term.id_for_label }}">Term</label>{{ filters.term }}
+      <button type="submit" class="btn btn-primary">Show</button>
+      {% if filtered %}<a class="btn btn-outline-primary" href="{{ student.get_absolute_url }}">Clear</a>{% endif %}
+    </form>
+  </header>
+
+  {% for session in sessions %}
+  <div class="session-block" aria-labelledby="session-{{ forloop.counter }}">
+    <div class="session-head">
+      <h3 id="session-{{ forloop.counter }}" class="eyebrow mb-0">{{ session.academic_year }} session</h3>
+      {% if session.terms|length > 1 %}
+      <span class="small text-body-secondary">Session average <span class="figure text-body fw-semibold">{{ session.average|score }}</span> <span class="grade {{ session.grade|grade_class }} ms-1">{{ session.grade.grade }}</span></span>
+      {% endif %}
+    </div>
+
+    {% for term in session.terms %}
+    <div class="term-block" aria-labelledby="term-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">
+      <div class="term-head">
+        <div>
+          <h4 class="h6 mb-0" id="term-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ term.term_label }}</h4>
+          <small class="text-body-secondary">{{ term.school_class.name }} · {{ term.subjects|length }} subject{{ term.subjects|length|pluralize }}{% if term.incomplete_count %} · {{ term.incomplete_count }} in progress{% endif %}</small>
+        </div>
+        <div class="text-end">
+          <span class="d-block small text-body-secondary">Average</span>
+          <span class="figure fs-5">{{ term.average|score }}</span>
+          <span class="grade {{ term.grade|grade_class }} ms-1">{{ term.grade.grade }}</span>
+        </div>
+      </div>
+
+      <ul class="subject-list">
+        {% for r in term.subjects %}
+        <li class="subject-row">
+          <span class="subject-name">
+            <a href="{% url 'assessments:results' r.scheme.uuid %}">{{ r.subject.name }}</a>
+            {% if not r.complete %}<span class="badge badge-soft-warning ms-1">In progress</span>{% endif %}
+          </span>
+          <span class="subject-parts small text-body-secondary">
+            Tests <span class="figure">{{ r.tests|score }}/{{ r.tests_max }}</span>
+            <span aria-hidden="true">·</span>
+            Exam <span class="figure">{{ r.exam|score }}/{{ r.exam_max }}</span>
+          </span>
+          <span class="subject-total figure">{{ r.total|score }}</span>
+          <span class="subject-grade"><span class="grade {{ r.grade|grade_class }}">{{ r.grade.grade }}</span><span class="small d-none d-sm-inline ms-2">{{ r.grade.remark }}</span></span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+  {% empty %}
+  <div class="panel-body text-center py-5">
+    <i class="bi bi-clipboard-data fs-1 text-body-secondary" aria-hidden="true"></i>
+    <p class="mt-2 mb-0">{% if filtered %}No results for the selected session and term.{% else %}No scores have been recorded for this student yet.{% endif %}</p>
+    {% if filtered %}<a class="btn btn-outline-primary mt-3" href="{{ student.get_absolute_url }}">Show all results</a>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

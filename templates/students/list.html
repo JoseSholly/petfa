@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">Students</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><p class="page-kicker">Student records</p><h1>Students</h1></div>
+  <a href="{% url 'students:create' %}" class="btn btn-primary btn-mobile-block"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Register student</a>
+</div>
+
+<form method="get" class="card mb-3" role="search" aria-label="Filter students">
+  <div class="card-body">
+    <button class="btn btn-outline-secondary w-100 d-md-none mb-2" type="button" data-bs-toggle="collapse" data-bs-target="#filters" aria-expanded="{% if filtered %}true{% else %}false{% endif %}" aria-controls="filters">
+      <i class="bi bi-funnel me-1" aria-hidden="true"></i>Search &amp; filter
+    </button>
+    <div class="collapse d-md-block{% if filtered %} show{% endif %}" id="filters">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-4">
+          <label class="form-label small" for="{{ form.q.id_for_label }}">Search</label>{{ form.q }}
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <label class="form-label small" for="{{ form.school_class.id_for_label }}">Class</label>{{ form.school_class }}
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <label class="form-label small" for="{{ form.admission_year.id_for_label }}">Admitted</label>{{ form.admission_year }}
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <label class="form-label small" for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}
+        </div>
+        <div class="col-6 col-md-12 col-lg-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary flex-fill">Apply</button>
+          {% if filtered %}<a href="{% url 'students:list' %}" class="btn btn-outline-secondary" aria-label="Clear filters"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<p class="small text-body-secondary" aria-live="polite">{{ page.paginator.count }} student{{ page.paginator.count|pluralize }} found</p>
+
+{% if page.object_list %}
+<div class="card d-none d-md-block">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <caption class="visually-hidden">Students</caption>
+      <thead><tr>
+        <th scope="col">Student ID</th><th scope="col">Student</th><th scope="col">Class</th>
+        <th scope="col">Parent/guardian</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr></thead>
+      <tbody>
+      {% for s in page.object_list %}
+        <tr>
+          <td class="text-nowrap font-monospace small">{{ s.student_id }}{% if s.admission_number %}<br><span class="text-body-secondary">Adm. {{ s.admission_number }}</span>{% endif %}</td>
+          <td><a href="{{ s.get_absolute_url }}" class="d-flex align-items-center gap-2 text-decoration-none text-body"><span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span><strong>{{ s.full_name }}</strong></a></td>
+          <td>{{ s.school_class.name }}</td>
+          <td class="small">{{ s.guardian_name|default:"—" }}{% if s.guardian_phone %}<br><a href="tel:{{ s.guardian_phone }}" class="text-body-secondary">{{ s.guardian_phone }}</a>{% endif %}</td>
+          <td>{% include "partials/_status_badge.html" %}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'students:edit' s.uuid %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ s.full_name }}</span></a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<ul class="list-unstyled d-md-none mb-0">
+  {% for s in page.object_list %}
+  <li><a href="{{ s.get_absolute_url }}" class="record-card">
+    <span class="avatar" aria-hidden="true">{{ s.initials }}</span>
+    <span class="flex-grow-1 min-w-0">
+      <strong class="d-block text-truncate">{{ s.full_name }}</strong>
+      <small class="text-body-secondary"><span class="font-monospace">{{ s.student_id }}</span> · {{ s.school_class.name }}</small>
+    </span>
+    {% include "partials/_status_badge.html" %}
+  </a></li>
+  {% endfor %}
+</ul>
+
+{% if page.has_other_pages %}
+<nav aria-label="Student pages" class="mt-3">
+  <ul class="pagination justify-content-center flex-wrap">
+    {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ page.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page.number }} of {{ page.paginator.num_pages }}</span></li>
+    {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ page.next_page_number }}">Next</a></li>{% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="card"><div class="card-body text-center py-5">
+  <i class="bi bi-people fs-1 text-body-secondary" aria-hidden="true"></i>
+  <p class="mt-2 mb-3">{% if filtered %}No students match your search.{% else %}No students registered yet.{% endif %}</p>
+  <a href="{% url 'students:create' %}" class="btn btn-primary">Register student</a>
+</div></div>
+{% endif %}
+{% endblock %}

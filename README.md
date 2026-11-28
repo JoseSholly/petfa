@@ -1,1 +1,153 @@
-# petfa
+# petfa: Primary School Records & Assessment System
+
+A small, server-rendered Django app for a Nigerian primary school (Creche → Primary 6). It handles:
+
+- student records
+- subjects for each class
+- configurable assessment schemes: any number of tests, plus an examination worth the remaining marks out of 100
+- score entry for a whole class at once
+- automatic totals, grades and class results
+
+It works on phones and laptops.
+
+**Stack:** Python 3.13 · Django 5.2 · Django templates · Bootstrap 5.3 · HTMX 2 · SQLite. Everything is managed with [uv](https://docs.astral.sh/uv/). Bootstrap, Bootstrap Icons and HTMX are vendored in `static/vendor/`, so the app works offline.
+
+## Quick start
+
+```bash
+uv sync
+```
+
+```bash
+uv run python manage.py migrate
+```
+
+```bash
+uv run python manage.py createsuperuser
+```
+
+```bash
+uv run python manage.py seed_demo --with-scheme --with-results
+```
+
+```bash
+uv run python manage.py runserver
+```
+
+Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+The suite covers:
+- the assessment arithmetic and grade boundaries
+- the service rules: scheme validation, locking, score ranges, class membership
+- authentication: login redirects, `next`, logout is POST-only
+- UUID-only URLs
+- the full demo journey
+- query-count tests proving that no page gets slower as a class grows (no N+1 queries)
+
+## Lint and format
+
+[ruff](https://docs.astral.sh/ruff/) handles linting and formatting. Its settings are in `pyproject.toml`.
+
+```bash
+uv run ruff check
+```
+
+```bash
+uv run ruff format
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`. It runs:
+- the ruff lint and format checks
+- Django's system checks
+- a check that no migrations are missing
+- the full test suite
+
+## Demo journey
+
+1. **Students → Register student.** Choose a class, here Primary 3, and the admission session. The student gets a PETFA student ID automatically (see below).
+2. **Subjects → New subject.** Tick the classes that take it. You can also add subjects from a class page.
+3. **Assessments → Set up assessment.** Pick the class, subject, academic year and term. Set the number of tests and each test's maximum mark; the examination mark updates live (100 − tests). The server checks the scheme again when you save.
+4. **Enter scores.** Use the grid for the whole class: Enter moves to the next box, totals and grades update as you type, and everything saves with one button. On phones, switch to *One student* mode.
+5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
+6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
+
+## Subjects (Settings → Subjects)
+
+Admins manage subjects in one place:
+- add a subject
+- rename it or change its code
+- tick the classes that take it
+- switch off a subject that's no longer taught
+
+A switched-off subject disappears from new assessments and score-sheet pickers, but its past results stay. A class can't be removed from a subject once that class has assessments for it (it shows a lock). Old `/subjects/` links redirect to the new page.
+
+## Promotion and repeating (Settings → Promotion)
+
+Every pupil has a **class history**: one record per session saying which class they were in and how that session ended (Promoted, Repeated or Graduated). It shows on the student's profile. A pupil sitting the same class two sessions in a row is marked **Repeating**.
+
+At the end of a session (after Third Term), open Settings → Promotion, choose the session, then review each class:
+
+- **Primary pupils** are suggested for **Promote** when their session average reaches the pass mark (Settings → General, default 40), and **Repeat** when it's below.
+- **Creche and Nursery pupils** are always suggested to move up.
+- **Pupils with no results** get no suggestion, and staff must choose for them.
+- **Primary 6 pupils who are promoted graduate.** They're marked "Graduated 2026/2027", leave the active lists, and keep their records.
+
+Staff can change any suggestion, then **Confirm** the class. Nothing moves until then. Confirming moves each pupil into next session's class (or keeps them in the same class) and records the outcome. A class can only be confirmed once.
+
+- **When promotion opens:**
+  - The current session can only be confirmed in **Third Term**. Before that, a class page is a read-only preview of the suggestions.
+  - Earlier sessions can be promoted at any time, to catch up.
+  - Future sessions are closed.
+- **Undo:**
+  - A confirmed class has an **Undo promotion** button. It puts every pupil back in the class for that session, clears the outcomes, removes next session's class records, and makes graduates active again.
+  - Undo stays available until the next session starts, and only while no results have been entered for those pupils in the next session.
+  - After undoing, the class can be reviewed and confirmed again. Score sheets use the class history, so earlier sessions' sheets still list the pupils who sat in that class at the time.
+
+The session average is the mean of the term averages, and each term average is the mean of that term's subject totals. The profile page uses the same calculation.
+
+## Student IDs
+
+Every student gets a matric-style **student ID** in the form `PET/2026/0001`:
+
+- `PET` stands for PETFA.
+- `2026` is the admission year: the start year of the session the student joined (2026/2027 → 2026).
+- `0001` is a 4-digit number that restarts each year.
+
+The ID is assigned when the student is registered and never changes, even when they move class. When registering, staff can pick an earlier admission session for pupils who joined before the system existed, and the form previews the ID the student will get.
+
+The **admission number** is now optional. It holds the school's own number (e.g. from paper records) and must be unique when filled in. Students can be searched by name, student ID or admission number, and the student list can be filtered by admission session.
+
+## Design notes
+
+- **Look and feel:**
+  - Neutral canvas, white bordered panels, black pill buttons, monospace figures, and one warm accent (orange) for data.
+  - Sidebar sections: Overview, Records, Assessment and Manage. The top bar has a ⌘K / Ctrl K search and quick actions.
+  - The dashboard's activity chart is SVG drawn on the server (`apps/core/charts.py`), with a hover tooltip and a line/bar toggle. No chart library is needed.
+- **Landing page** (`templates/landing.html`, `static/css/landing.css`): a centred hero with a username field that opens the sign-in page pre-filled. Example product cards float around it, joined by dashed lines on wide screens and stacked on phones.
+
+- **Layout:** `config/` holds the settings. The domain apps are `apps/students`, `apps/academics` (classes, subjects, class–subject links), `apps/assessments` (schemes, components, scores, results) and `apps/core` (dashboard, base model, shared helpers).
+- **Service classes hold the business logic.** Views stay thin. The services are:
+  - `StudentService`
+  - `SubjectAllocationService` and `ClassService`
+  - `AssessmentSchemeService`, `ScoreEntryService`, `ResultService` and `StudentResultService`
+  - `DashboardService`
+
+  The pure arithmetic is in `apps/assessments/calculations.py` (`AssessmentCalculator`, `GradingScale`) and has no database access.
+- **Identifiers:** models keep an integer primary key for internal use. Every model also has a `uuid` (`apps/core/models.BaseModel`), and that is the only identifier used in URLs, form values, query strings and HTMX requests.
+- **Marks are the weights.** Component maximum marks always add up to 100, so a student's total is just the sum of their scores. Grading is a separate class, so it can be made configurable later.
+- **Safeguards:**
+  - The test marks must leave at least one mark for the exam.
+  - Scores must be between 0 and the component's maximum.
+  - Students must belong to the scheme's class.
+  - Score entry saves everything or nothing.
+  - A scheme's structure is locked once any score exists.
+  - A subject can't be removed from a class once it has an assessment.
+- **Authentication:** Django's built-in auth. `LoginRequiredMiddleware` protects every page by default, logout is a POST form, and sessions last 8 hours.
+
+Out of scope for this version: parents' portal, payments, attendance, SMS, PDF report cards, promotion, multiple roles, an API, and multi-school support.

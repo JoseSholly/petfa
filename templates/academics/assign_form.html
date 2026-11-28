@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Assign subjects{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item"><a href="{% url 'academics:subject_list' %}">Subjects</a></li><li class="breadcrumb-item active" aria-current="page">Assign</li></ol></nav>{% endblock %}
+{% block content %}
+<div class="page-header"><div><p class="page-kicker">Subject allocation</p><h1>Assign subjects to a class</h1></div></div>
+<form method="post" novalidate class="card" style="max-width: 48rem">{% csrf_token %}
+  <div class="card-body">
+    {% include "partials/_form_errors.html" %}
+    {% include "partials/_field.html" with field=form.school_class %}
+    {% include "academics/_class_checkboxes.html" with field=form.subjects %}
+    <p class="form-text">Subjects already assigned to the class are skipped automatically.</p>
+  </div>
+  <div class="card-footer bg-white d-flex flex-wrap gap-2 justify-content-end">
+    <a href="{% url 'academics:subject_list' %}" class="btn btn-outline-secondary btn-mobile-block order-2 order-md-1">Cancel</a>
+    <button type="submit" class="btn btn-primary btn-mobile-block order-1 order-md-2">Assign subjects</button>
+  </div>
+</form>
+{% endblock %}
