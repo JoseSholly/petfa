@@ -12,11 +12,47 @@ It works on phones and laptops.
 
 **Stack:** Python 3.13 · Django 5.2 · Django templates · Tailwind CSS 4 + daisyUI 5 · HTMX 2 · Alpine.js 3 · SQLite. Everything is managed with [uv](https://docs.astral.sh/uv/), with no Node.js needed. HTMX, Alpine.js, Bootstrap Icons and the fonts are vendored in `static/vendor/`, and the compiled stylesheet is committed, so the app works offline.
 
-## Quick start
+## Installation
+
+### Requirements
+- **uv**, the Python package manager: https://docs.astral.sh/uv/. It installs the right Python (3.13) and every dependency for you.
+- **Git**, to download the code.
+
+You don't need Node.js or npm. The compiled stylesheet is already in the repository.
+
+### 1. Install uv (once per computer)
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+macOS or Linux:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Close and reopen the terminal afterwards so the `uv` command is found.
+
+### 2. Get the code and install dependencies
+
+```bash
+git clone https://github.com/JoseSholly/petfa.git
+```
+
+```bash
+cd petfa
+```
 
 ```bash
 uv sync
 ```
+
+`uv sync` creates a virtual environment in `.venv`. It installs Python 3.13 if needed and the locked dependencies from `uv.lock`, including Django and `argon2-cffi` (used to hash passwords).
+
+### 3. Create the database and the first Admin
 
 ```bash
 uv run python manage.py migrate
@@ -26,15 +62,59 @@ uv run python manage.py migrate
 uv run python manage.py create_admin --email head@school.ng --name "Head Teacher"
 ```
 
+`create_admin` prints a temporary password **once**. Note it down. You'll be asked to choose your own password the first time you sign in.
+
+### 4. (Optional) Load demo data
+
 ```bash
 uv run python manage.py seed_demo --with-scheme --with-results --with-staff
 ```
+
+### 5. Run the app
 
 ```bash
 uv run python manage.py runserver
 ```
 
 Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and tops every class up to 50 pupils (550 across the eleven classes, with the same generated names each run). `--with-scheme` sets up a Basic 3 Mathematics scheme from the school default (2 tests × 30 + exam 40 unless changed). `--with-results` adds sample scores for the Basic 3 pupils: three terms of 2025/2026 (in Basic 2) and the first term of 2026/2027, so the student profile has history to show. The eleven classes (Creche, KG 1–2, Nursery 1–2, Basic 1–6) are always created by data migrations.
+
+### Updating an existing install
+
+After pulling new code, install any new dependencies and apply database changes:
+
+```bash
+git pull
+```
+
+```bash
+uv sync
+```
+
+```bash
+uv run python manage.py migrate
+```
+
+Existing passwords keep working after the switch to Argon2. Each one is re-hashed with Argon2 the next time that person signs in.
+
+### Running it for the school (production)
+
+Set these environment variables on the server before starting the app:
+
+| Variable | Value |
+|---|---|
+| `DJANGO_SECRET_KEY` | A long random secret. Never use the development default. |
+| `DJANGO_DEBUG` | `0` |
+| `DJANGO_ALLOWED_HOSTS` | The site's host name(s), comma-separated, e.g. `records.school.ng` |
+| `DJANGO_HTTPS` | `1` when served over HTTPS (turns on the HTTPS redirect and HSTS) |
+| `SCHOOL_NAME` | The school's name as shown in the app, e.g. `PETFA` |
+
+Then collect the static files once per deploy, and serve the app with a production server rather than `runserver`:
+
+```bash
+uv run python manage.py collectstatic --noinput
+```
+
+After upgrading, set the **current session and term** in **Settings → General** (or leave them on *From the date*), and check the **assessment default**.
 
 ## Report cards
 
@@ -93,6 +173,7 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
   - `tests/test_access_matrix.py` requests every URL as anonymous, Admin, class teacher, subject teacher, unassigned staff and deactivated user, and checks the result against each view's rule.
   - Other tests swap in UUIDs from other classes, and check that no out-of-scope pupil data appears in any page.
 - **HTTPS:** set `DJANGO_HTTPS=1` in production to turn on the HTTPS redirect and HSTS.
+- **Passwords** are hashed with **Argon2** (`argon2-cffi`). Older PBKDF2 hashes still work and are re-hashed with Argon2 the next time each person signs in. The test suite uses a fast hasher instead, for tests only.
 
 ## Tests
 
