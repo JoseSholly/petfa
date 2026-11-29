@@ -46,3 +46,52 @@ class AssignSubjectsForm(StyledFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["subjects"].widget.attrs["class"] = "checkbox checkbox-sm"
+
+
+class ClassStaffRoleForm(StyledFormMixin, forms.Form):
+    """A staff member's role in one class: class teacher, or some of the class's subjects."""
+
+    is_class_teacher = forms.BooleanField(required=False, label="Class teacher (all subjects)")
+    subjects = UUIDCheckboxMultipleField(Subject.objects.none(), required=False, label="Subjects they teach")
+
+    def __init__(self, *args, school_class, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["subjects"].queryset = Subject.objects.filter(
+            active=True, class_subjects__school_class=school_class
+        ).order_by("name")
+        self.fields["subjects"].widget.attrs["class"] = "checkbox checkbox-sm"
+
+    @classmethod
+    def for_assignment(cls, assignment, data=None):
+        """The edit form for one assignment, prefixed so several can sit on one page."""
+        return cls(
+            data,
+            prefix=f"edit-{assignment.uuid.hex[:8]}",
+            school_class=assignment.school_class,
+            initial={
+                "is_class_teacher": assignment.is_class_teacher,
+                "subjects": [s.uuid for s in assignment.subjects.all()],
+            },
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("is_class_teacher") and not cleaned.get("subjects"):
+            self.add_error("subjects", "Make them class teacher, or pick at least one subject.")
+        return cleaned
+
+
+class ClassStaffForm(ClassStaffRoleForm):
+    """Add a staff member to one class. Only offers staff not already assigned to it this session."""
+
+    staff = UUIDModelChoiceField(queryset=None, label="Staff member", empty_label="Choose a staff member")
+    field_order = ["staff", "is_class_teacher", "subjects"]
+
+    def __init__(self, *args, school_class, session, **kwargs):
+        from apps.accounts.services import StaffService
+
+        super().__init__(*args, school_class=school_class, **kwargs)
+        self.fields["staff"].queryset = StaffService.assignable_staff().exclude(
+            user__assignments__school_class=school_class, user__assignments__academic_year=session
+        )
+        self.fields["staff"].label_from_instance = lambda p: f"{p.full_name} ({p.user.email})"

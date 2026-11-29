@@ -5,7 +5,7 @@ from apps.core.models import BaseModel
 
 
 class SchoolClass(BaseModel):
-    """A level in the school, e.g. Creche, Nursery 1, Primary 3."""
+    """A level in the school, e.g. Creche, KG 1, Nursery 2, Basic 3."""
 
     name = models.CharField(max_length=50, unique=True)
     code = models.CharField(max_length=10, unique=True)

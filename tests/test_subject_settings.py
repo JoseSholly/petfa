@@ -33,7 +33,7 @@ def test_edit_subject_renames_and_changes_classes(auth_client, primary2, primary
 
 
 def test_cannot_remove_class_with_assessments(scheme, maths, primary2):
-    with pytest.raises(ValidationError, match="has assessments in Primary 3"):
+    with pytest.raises(ValidationError, match="has assessments in Basic 3"):
         SubjectAllocationService().update_subject(maths.subject, "Mathematics", "", True, [primary2])
     assert ClassSubject.objects.filter(pk=maths.pk).exists()
 

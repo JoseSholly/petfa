@@ -1,11 +1,11 @@
 """End-of-session promotion: suggest Promote/Repeat from results, staff confirm, then move pupils.
 
 Rules agreed with the school:
-- Primary pupils are suggested for promotion when their session average reaches the
+- Basic 1-6 pupils are suggested for promotion when their session average reaches the
   pass mark in School settings (default 40); below it they are suggested to repeat.
-- Creche and Nursery pupils are always suggested to move up.
+- Creche, KG and Nursery pupils are always suggested to move up.
 - Pupils with no results get no suggestion: staff must choose.
-- Promoting from the last class (Primary 6) graduates the pupil.
+- Promoting from the last class (Basic 6) graduates the pupil.
 Nothing moves until staff confirm the whole class.
 """
 
@@ -25,7 +25,7 @@ from apps.core.terms import TERM_CHOICES, THIRD, academic_year_for, term_for
 from .models import Enrollment, Student
 
 TWO_PLACES = Decimal("0.01")
-EARLY_YEARS_PREFIXES = ("CRE", "NUR")
+EARLY_YEARS_PREFIXES = ("CRE", "KG", "NUR")
 
 
 class Decision:

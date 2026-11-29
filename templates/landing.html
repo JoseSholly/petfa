@@ -30,7 +30,7 @@
   <section class="border-b border-hairline bg-base-200" aria-labelledby="hero-title">
     <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div class="max-w-xl">
-        <p class="eyebrow mb-4">Creche to Primary 6 · {{ CURRENT_SESSION }}</p>
+        <p class="eyebrow mb-4">Creche to Basic 6 · {{ CURRENT_SESSION }}</p>
         <h1 id="hero-title" class="font-serif text-[2.5rem] leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-[3.5rem]">Every score, every pupil, in one place.</h1>
         <p class="mt-5 max-w-prose text-lg leading-relaxed text-muted">The records and assessment system for {{ SCHOOL_NAME }}. Register pupils, set up tests and exams, enter a whole class's scores and see grades the moment you save — on a phone or a laptop.</p>
         <form class="mt-8 flex max-w-md flex-col gap-2 sm:flex-row" method="get" action="{% url 'login' %}">
@@ -42,9 +42,9 @@
       </div>
 
       {# Product preview: a static score sheet, drawn with the same components the app uses #}
-      <figure class="m-0 overflow-hidden rounded-box border border-hairline bg-base-100 shadow-[0_24px_48px_-24px_rgb(28_27_25/0.25)]" aria-label="Example score sheet for Primary 3 Mathematics">
+      <figure class="m-0 overflow-hidden rounded-box border border-hairline bg-base-100 shadow-[0_24px_48px_-24px_rgb(28_27_25/0.25)]" aria-label="Example score sheet for Basic 3 Mathematics">
         <figcaption class="flex items-center justify-between gap-4 border-b border-hairline px-5 py-3.5">
-          <span><span class="eyebrow block">First Term · Score sheet</span><span class="font-semibold">Primary 3 — Mathematics</span></span>
+          <span><span class="eyebrow block">First Term · Score sheet</span><span class="font-semibold">Basic 3 — Mathematics</span></span>
           <span class="text-right text-xs text-muted">Class average<span class="figure block text-lg text-base-content">71.0</span></span>
         </figcaption>
         <table class="table table-sm">
@@ -70,7 +70,7 @@
       <div>
         <p class="eyebrow mb-3">What it does</p>
         <h2 class="font-serif text-3xl leading-tight font-semibold tracking-tight sm:text-4xl" id="features-title">Everything a term needs, nothing it doesn't</h2>
-        <p class="mt-4 max-w-prose leading-relaxed text-muted">Built around how a Nigerian primary school actually runs a term: classes from Creche to Primary 6, continuous assessment plus an exam, and report cards at the end.</p>
+        <p class="mt-4 max-w-prose leading-relaxed text-muted">Built around how a Nigerian primary school actually runs a term: classes from Creche to Basic 6, continuous assessment plus an exam, and report cards at the end.</p>
       </div>
       <dl class="divide-y divide-hairline border-y border-hairline">
         <div class="grid gap-1 py-6 sm:grid-cols-[13rem_1fr] sm:gap-8">

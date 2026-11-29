@@ -1,6 +1,6 @@
 # petfa: Primary School Records & Assessment System
 
-A small, server-rendered Django app for a Nigerian primary school (Creche → Primary 6). It handles:
+A small, server-rendered Django app for a Nigerian primary school (Creche → Basic 6). It handles:
 
 - student records
 - subjects for each class
@@ -34,7 +34,7 @@ uv run python manage.py seed_demo --with-scheme --with-results --with-staff
 uv run python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and tops every class up to 50 pupils (450 in all, with the same generated names each run). `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for the Primary 3 pupils: three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
+Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and tops every class up to 50 pupils (550 across the eleven classes, with the same generated names each run). `--with-scheme` sets up a Basic 3 Mathematics scheme from the school default (2 tests × 30 + exam 40 unless changed). `--with-results` adds sample scores for the Basic 3 pupils: three terms of 2025/2026 (in Basic 2) and the first term of 2026/2027, so the student profile has history to show. The eleven classes (Creche, KG 1–2, Nursery 1–2, Basic 1–6) are always created by data migrations.
 
 ## Report cards
 
@@ -48,7 +48,7 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
   - a grading key
   - the class teacher's and head teacher's remarks, with signature lines
   - the next term's start date
-- **Third Term** cards are cumulative. They show each subject's First, Second and Third Term totals, a session average (the same figure used for promotion), and the promotion outcome once it's confirmed.
+- **Every term has its own card**, showing only that term's results. The **Third Term** card also shows the session average (the same figure used for promotion) and the promotion outcome once it's confirmed.
 - **Remarks** are pre-filled from the pupil's grade and can be edited for the whole class on one page. Class teachers write their own remark, and only Admins write the head teacher's remark.
 - **Who can see report cards:** only Admins and a class's **class teacher**. Subject teachers can't see them, because a card shows every subject. Staff also need the *Print report cards* permission, and editing remarks needs *Write teacher remarks*.
 - **Settings → General** holds the details printed on every card: school address, motto, head teacher's name and the date next term begins.
@@ -58,8 +58,8 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
 - **Sign-in is by email and password.** There's no "forgot password" page; an Admin resets passwords.
   - `create_admin` makes the first Admin and prints a random temporary password once.
   - `seed_demo --with-staff` adds two demo staff accounts:
-    - a Primary 3 class teacher
-    - a Primary 4 Maths teacher
+    - a Basic 3 class teacher
+    - a Basic 4 Maths teacher
 - **There are two roles:**
   - **Admin** runs the school and can do everything.
   - **Staff** are teachers, who see only what they're assigned.
@@ -142,9 +142,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 
 ## Demo journey
 
-1. **Students → Register student.** Choose a class, here Primary 3, and the admission session. The student gets a PETFA student ID automatically (see below).
+1. **Students → Register student.** Choose a class, here Basic 3, and the admission session. The student gets a PETFA student ID automatically (see below).
 2. **Subjects → New subject.** Tick the classes that take it. You can also add subjects from a class page.
-3. **Assessments → Set up assessment.** Pick the class, subject, academic year and term. Set the number of tests and each test's maximum mark; the examination mark updates live (100 − tests). The server checks the scheme again when you save.
+3. **Assessments (optional).** Every subject uses the school's **default assessment** (Settings → General; it starts as 2 tests × 30 + exam 40) unless it's set up differently. Opening a score sheet for a subject with no assessment yet sets it up from the default automatically. To use a different structure for one subject, use **Assessments → Set up assessment** (or **Structure** on its score sheet before scores exist): set the number of tests and each test's maximum mark, and the examination mark updates live (100 − tests). The server checks the scheme again when you save.
 4. **Enter scores.** Use the grid for the whole class. *Find a student* filters the rows by name or ID, and Enter jumps to the first match. Totals and grades update as you type. Each score saves as soon as you leave its box (or press Enter), and the server checks the whole sheet each time. A box with an impossible mark is highlighted, and nothing saves until it's fixed. The *Save* button saves anything still pending. On phones, switch to *One student* mode.
 5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
 6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
@@ -165,10 +165,10 @@ Every pupil has a **class history**: one record per session saying which class t
 
 At the end of a session (after Third Term), open Settings → Promotion, choose the session, then review each class:
 
-- **Primary pupils** are suggested for **Promote** when their session average reaches the pass mark (Settings → General, default 40), and **Repeat** when it's below.
-- **Creche and Nursery pupils** are always suggested to move up.
+- **Basic 1–6 pupils** are suggested for **Promote** when their session average reaches the pass mark (Settings → General, default 40), and **Repeat** when it's below.
+- **Creche, KG and Nursery pupils** are always suggested to move up.
 - **Pupils with no results** get no suggestion, and staff must choose for them.
-- **Primary 6 pupils who are promoted graduate.** They're marked "Graduated 2026/2027", leave the active lists, and keep their records.
+- **Basic 6 pupils who are promoted graduate.** They're marked "Graduated 2026/2027", leave the active lists, and keep their records.
 
 Staff can change any suggestion, then **Confirm** the class. Nothing moves until then. Confirming moves each pupil into next session's class (or keeps them in the same class) and records the outcome. A class can only be confirmed once.
 

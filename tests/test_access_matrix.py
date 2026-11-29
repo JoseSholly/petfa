@@ -22,6 +22,9 @@ OBJECT_ROUTES = {
     "students:edit": "pupil",
     "students:promotion_class": "class",
     "academics:class_detail": "class",
+    "academics:class_staff_add": "class",
+    "academics:class_staff_update": "assignment",
+    "academics:class_staff_remove": "assignment",
     "academics:subject_edit": "subject",
     "academics:unassign": "class_subject",
     "assessments:edit": "scheme",
@@ -63,7 +66,16 @@ def _objects(world):
 
     p2 = world["classes"]["PRI2"]
     victim = make_account("victim@petfa.test")
+    from apps.accounts.models import TeachingAssignment
+    from apps.students.services import current_session
+
+    # A separate account: the profile routes above (e.g. staff_assignments) may rewrite the victim's assignments.
+    assigned = make_account("assigned@petfa.test")
+    victim_assignment = TeachingAssignment.objects.create(
+        user=assigned, school_class=p2, academic_year=current_session(), is_class_teacher=True
+    )
     return {
+        "assignment": victim_assignment.uuid,
         "pupil": world["pupils"]["PRI2"][0].uuid,
         "class": p2.uuid,
         "subject": Subject.objects.get(name="English").uuid,
@@ -235,7 +247,7 @@ def test_staff_pages_have_flat_query_counts(client, world, make_students, django
         reverse("assessments:scores", args=[scheme.uuid]): 12,
         reverse("assessments:results", args=[scheme.uuid]): 12,
         reverse("students:detail", args=[extra[0].uuid]): 13,
-        reverse("academics:class_detail", args=[p3.uuid]): 12,
+        reverse("academics:class_detail", args=[p3.uuid]): 14,  # +2: staff panel (assignments, their subjects)
     }.items():
         with django_assert_max_num_queries(limit):
             assert client.get(url).status_code == 200, url

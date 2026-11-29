@@ -78,20 +78,21 @@
   </header>
   {% if my_sheets %}
   <ul class="divide-y divide-hairline">
-    {% for school_class, schemes in my_sheets %}
+    {% for school_class, sheets in my_sheets %}
     <li class="panel-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <span class="font-semibold">{{ school_class.name }}</span>
       <span class="flex flex-wrap gap-1.5">
-        {% for scheme in schemes %}
-          {% if can.enter_scores %}<a class="btn btn-sm rounded-full font-medium {% if scheme.score_count %}border-green-300 bg-green-50 text-green-900 hover:bg-green-100{% else %}btn-subtle{% endif %}" href="{% url 'assessments:scores' scheme.uuid %}">{{ scheme.class_subject.subject.name }}<span class="sr-only"> score sheet</span>{% if scheme.score_count %}<i class="bi bi-check2" aria-label="scores entered"></i>{% endif %}</a>
-          {% else %}<span class="chip">{{ scheme.class_subject.subject.name }}</span>{% endif %}
+        {% for sheet in sheets %}
+          {% if can.enter_scores %}<a class="btn btn-sm rounded-full font-medium {% if sheet.has_scores %}border-green-300 bg-green-50 text-green-900 hover:bg-green-100{% elif sheet.scheme %}btn-subtle{% else %}btn-dash border-base-300 text-muted hover:text-base-content{% endif %}" href="{{ sheet.url }}">{{ sheet.subject_name }}<span class="sr-only">{% if sheet.scheme %} score sheet{% else %}: not started, opens a new score sheet{% endif %}</span>{% if sheet.has_scores %}<i class="bi bi-check2" aria-label="scores entered"></i>{% elif not sheet.scheme %}<i class="bi bi-plus" aria-hidden="true"></i>{% endif %}</a>
+          {% else %}<span class="chip">{{ sheet.subject_name }}</span>{% endif %}
         {% endfor %}
       </span>
     </li>
     {% endfor %}
   </ul>
+  <p class="border-t border-hairline px-4 py-2.5 text-xs text-muted sm:px-6"><span class="mr-3 inline-flex items-center gap-1"><i class="bi bi-check2 text-green-700" aria-hidden="true"></i>Scores entered</span>{% if any_not_started %}<span class="inline-flex items-center gap-1"><i class="bi bi-plus" aria-hidden="true"></i>Not started: opens a new score sheet ({{ school_defaults_label }})</span>{% endif %}</p>
   {% elif assignments %}
-  <p class="panel-body text-sm text-muted">No assessments have been set up for your subjects this term yet.</p>
+  <p class="panel-body text-sm text-muted">None of your classes offer any subjects yet. Ask the school administrator.</p>
   {% else %}
   <p class="panel-body text-sm text-muted">You haven't been assigned to a class yet. Ask the school administrator.</p>
   {% endif %}

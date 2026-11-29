@@ -1,8 +1,11 @@
-/* Live preview of the examination mark while configuring tests. Django re-validates on submit. */
+/* Live preview of the examination mark while configuring tests. Django re-validates on submit.
+   Works on any [data-scheme-builder] container: the Set up assessment form and the school
+   default on Settings → General. One builder per page. */
 (function () {
   "use strict";
-  var form = document.getElementById("scheme-form");
+  var form = document.querySelector("[data-scheme-builder]");
   if (!form) return;
+  var submitForm = form.tagName === "FORM" ? form : form.closest("form");
   var total = parseInt(form.dataset.total || "100", 10);
   var countInput = form.querySelector('[data-role="test-count"]');
   var wrappers = form.querySelectorAll("[data-test-wrapper]");
@@ -59,7 +62,7 @@
     });
   });
   // Re-enable hidden inputs just before submit so the server sees a consistent form.
-  form.addEventListener("submit", function () {
+  if (submitForm) submitForm.addEventListener("submit", function () {
     wrappers.forEach(function (w) { w.querySelector("input").disabled = false; });
   });
   update();

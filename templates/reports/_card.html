@@ -18,27 +18,14 @@
     <div class="bg-white px-2 py-1.5"><dt class="rc-label">Pupil</dt><dd class="mt-0.5 font-semibold">{{ card.student.full_name }}</dd></div>
     <div class="bg-white px-2 py-1.5"><dt class="rc-label">Student ID</dt><dd class="mt-0.5 font-mono font-semibold">{{ card.student.student_id }}</dd></div>
     <div class="bg-white px-2 py-1.5"><dt class="rc-label">Class</dt><dd class="mt-0.5 font-semibold">{{ report.school_class.name }}</dd></div>
-    <div class="bg-white px-2 py-1.5"><dt class="rc-label">{% if report.cumulative %}Session average{% else %}Average{% endif %}</dt><dd class="mt-0.5 font-semibold">{% if card.has_results %}<span class="tabular-nums">{{ card.average|score }}</span> · {{ card.grade.grade }} ({{ card.grade.remark }}){% else %}—{% endif %}</dd></div>
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">Term average</dt><dd class="mt-0.5 font-semibold">{% if card.has_results %}<span class="tabular-nums">{{ card.average|score }}</span> · {{ card.grade.grade }} ({{ card.grade.remark }}){% else %}—{% endif %}</dd></div>
     <div class="bg-white px-2 py-1.5"><dt class="rc-label">Position</dt><dd class="mt-0.5 font-semibold">{% if card.position %}{{ card.position|ordinal }} of {{ card.out_of }}{% else %}—{% endif %}</dd></div>
-    {% if not report.cumulative %}<div class="bg-white px-2 py-1.5"><dt class="rc-label">Total</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ card.total|score }}</dd></div>{% else %}<div class="bg-white" aria-hidden="true"></div>{% endif %}
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">Total</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ card.total|score }}</dd></div>
   </dl>
 
   <div class="overflow-x-auto print:overflow-visible">
   <table class="rc-table" tabindex="0" aria-label="Subject results for {{ card.student.full_name }}">
     <caption class="sr-only">Subject results</caption>
-    {% if report.cumulative %}
-    <thead><tr><th scope="col">Subject</th><th scope="col">1st term</th><th scope="col">2nd term</th><th scope="col">3rd term</th><th scope="col">Average</th><th scope="col">Class avg</th><th scope="col">Pos.</th><th scope="col">Grade</th></tr></thead>
-    <tbody>
-    {% for line in card.lines %}
-      <tr>
-        <th scope="row">{{ line.subject.name }}</th>
-        <td>{{ line.term_totals.FIRST|score }}</td><td>{{ line.term_totals.SECOND|score }}</td><td>{{ line.term_totals.THIRD|score }}</td>
-        <td class="font-bold">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
-        <td>{{ line.position|ordinal|default:"—" }}</td><td>{% if line.grade %}{{ line.grade.grade }} <small>{{ line.grade.remark }}</small>{% else %}—{% endif %}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-    {% else %}
     <thead><tr><th scope="col">Subject</th><th scope="col">Tests</th><th scope="col">Exam</th><th scope="col">Total</th><th scope="col">Class avg</th><th scope="col">Pos.</th><th scope="col">Grade</th></tr></thead>
     <tbody>
     {% for line in card.lines %}
@@ -51,7 +38,6 @@
       </tr>
     {% endfor %}
     </tbody>
-    {% endif %}
   </table>
   </div>
 
@@ -63,7 +49,7 @@
   </div>
 
   <footer class="mt-2.5 flex flex-wrap justify-between gap-2 border-t border-stone-300 pt-2 text-xs">
-    {% if report.cumulative %}<span><strong>Promotion:</strong> {{ card.outcome|default:"To be confirmed" }}</span>{% endif %}
+    {% if report.end_of_session %}<span><strong>Session average:</strong> {% if card.session_average is not None %}<span class="tabular-nums">{{ card.session_average|score }}</span> · {{ card.session_grade.grade }} ({{ card.session_grade.remark }}){% else %}—{% endif %} · <strong>Promotion:</strong> {{ card.outcome|default:"To be confirmed" }}</span>{% endif %}
     {% if report.settings.next_term_begins %}<span><strong>Next term begins:</strong> {{ report.settings.next_term_begins|date:"l, j F Y" }}</span>{% endif %}
   </footer>
 </article>

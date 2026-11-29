@@ -34,6 +34,17 @@ class TermSnapshot:
 
 
 @dataclass(frozen=True)
+class ScoreSheetLink:
+    subject_name: str
+    scheme: AssessmentScheme | None  # None: not set up yet; the link sets it up from the school default
+    url: str
+
+    @property
+    def has_scores(self) -> bool:
+        return bool(self.scheme and self.scheme.score_count)
+
+
+@dataclass(frozen=True)
 class ScoreActivity:
     days: int
     total: int
@@ -122,16 +133,40 @@ class DashboardService:
         return [(c, c.n, round(100 * c.n / peak)) for c in classes]
 
     def my_score_sheets(self):
-        """Staff: this term's score sheets they can open, grouped by class (two queries)."""
+        """Staff: this term's subjects they teach, grouped by class (three queries).
+
+        Each entry is a ``ScoreSheetLink``: an existing score sheet, or a subject with no assessment
+        yet whose link opens the score-sheet picker, which sets it up from the school default."""
+        from urllib.parse import urlencode
+
+        from django.urls import reverse
+
+        from apps.academics.models import ClassSubject
+
         term = term_for(timezone.localdate())
-        schemes = list(
-            self._schemes()
-            .filter(academic_year=self.session, term=term)
-            .with_related()
-            .with_counts()
-            .order_by("class_subject__school_class__level_order", "class_subject__subject__name")
-        )
+        schemes = {
+            s.class_subject_id: s
+            for s in self._schemes().filter(academic_year=self.session, term=term).with_related().with_counts()
+        }
+        class_subjects = self.policy.class_subjects(
+            ClassSubject.objects.filter(school_class__active=True, subject__active=True), self.session
+        ).select_related("school_class", "subject")
+        class_subjects = sorted(class_subjects, key=lambda cs: (cs.school_class.level_order, cs.subject.name))
+        start = reverse("assessments:enter_scores")
         grouped: dict = {}
-        for scheme in schemes:
-            grouped.setdefault(scheme.school_class, []).append(scheme)
+        for cs in class_subjects:
+            scheme = schemes.get(cs.id)
+            if scheme is not None:
+                link = ScoreSheetLink(cs.subject.name, scheme, reverse("assessments:scores", args=[scheme.uuid]))
+            else:
+                query = urlencode(
+                    {
+                        "school_class": cs.school_class.uuid,
+                        "class_subject": cs.uuid,
+                        "academic_year": self.session,
+                        "term": term,
+                    }
+                )
+                link = ScoreSheetLink(cs.subject.name, None, f"{start}?{query}")
+            grouped.setdefault(cs.school_class, []).append(link)
         return list(grouped.items())

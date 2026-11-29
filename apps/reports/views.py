@@ -37,6 +37,22 @@ def _report_class(request, uuid, session) -> SchoolClass:
     return get_object_or_404(request.access.report_classes(SchoolClass.objects.all(), session), uuid=uuid)
 
 
+def _report_sessions(policy, school_class, current) -> list[str]:
+    """Sessions offered in the class report's session filter, newest first.
+
+    Admins get the recent sessions; staff only sessions where they are this class's class teacher
+    (worked out from their in-memory scope, so no extra queries)."""
+    recent = [y for y, _ in academic_year_choices(timezone.localdate(), back=3, forward=0)]
+    if policy.is_admin:
+        sessions = set(recent)
+    else:
+        sessions = {
+            year for (cid, year), subjects in policy.scope.items() if cid == school_class.id and subjects is None
+        }
+    sessions.add(current)
+    return sorted(sessions, reverse=True)
+
+
 def _qs(session, term) -> str:
     return f"?session={session}&term={term}"
 
@@ -80,6 +96,7 @@ def class_report(request, uuid):
         "reports/class.html",
         {
             "report": report,
+            "sessions": _report_sessions(request.access, school_class, session),
             "qs": _qs(session, term),
             "can_edit_remarks": request.access.can(Capability.WRITE_TEACHER_REMARKS),
         },

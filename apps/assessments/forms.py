@@ -10,30 +10,39 @@ from apps.core.forms import StyledFormMixin, UUIDModelChoiceField
 from apps.core.terms import TERM_CHOICES, academic_year_choices, academic_year_for
 
 from .calculations import AssessmentCalculator
+from .models import AssessmentScheme
 
 MAX_TESTS = AssessmentCalculator.MAX_TESTS
 
 
 class SchemeStructureForm(StyledFormMixin, forms.Form):
-    """Number of tests and each test's maximum mark. The exam takes the remainder."""
+    """Number of tests and each test's maximum mark. The exam takes the remainder.
+
+    New forms start from the school default (Settings → General); pass ``default_maxes`` to override.
+    """
 
     test_count = forms.IntegerField(
         label="Number of tests",
         min_value=1,
         max_value=MAX_TESTS,
-        initial=3,
         widget=forms.NumberInput(attrs={"inputmode": "numeric", "data-role": "test-count"}),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, default_maxes=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if default_maxes is None:
+            from apps.core.models import SchoolSettings
+
+            default_maxes = SchoolSettings.load().default_test_marks
+        self.default_maxes = list(default_maxes)
+        self.fields["test_count"].initial = len(self.default_maxes)
         for i in range(1, MAX_TESTS + 1):
             self.fields[f"test_{i}"] = forms.IntegerField(
                 label=f"Test {i}",
                 required=False,
                 min_value=1,
                 max_value=99,
-                initial=10 if i <= 3 else None,
+                initial=self.default_maxes[i - 1] if i <= len(self.default_maxes) else None,
                 widget=forms.NumberInput(
                     attrs={
                         "class": "input w-full",
@@ -75,7 +84,14 @@ class SchemeStructureForm(StyledFormMixin, forms.Form):
 
 
 class ClassSubjectPickerMixin(forms.Form):
-    """Class -> subject (filtered to that class) -> academic year -> term."""
+    """Class -> subject (filtered to that class) -> academic year -> term.
+
+    With ``unassessed_only`` (the Set up assessment form) the subject list only offers subjects
+    with no assessment yet for the chosen session and term. Validation still knows every subject,
+    so picking one that is already set up gets a clear error instead of "not a valid choice".
+    """
+
+    unassessed_only = False
 
     school_class = UUIDModelChoiceField(
         SchoolClass.objects.filter(active=True), label="Class", empty_label="Select a class"
@@ -95,6 +111,7 @@ class ClassSubjectPickerMixin(forms.Form):
             or self.initial.get("academic_year")
             or academic_year_for(timezone.localdate())
         )
+        term = (self.data.get(self.add_prefix("term")) if self.is_bound else None) or self.initial.get("term")
         qs = ClassSubject.objects.filter(subject__active=True).select_related("subject").order_by("subject__name")
         if policy is not None:  # staff only see the classes and subjects they're assigned
             qs = policy.class_subjects(qs, session)
@@ -103,17 +120,44 @@ class ClassSubjectPickerMixin(forms.Form):
             self.fields["class_subject"].queryset = qs.filter(school_class__uuid=class_key) if class_key else qs.none()
         except ValidationError:  # a malformed class value
             self.fields["class_subject"].queryset = qs.none()
-        subject_target = f"#{self['class_subject'].id_for_label}"
-        self.fields["academic_year"].widget.attrs.update(
-            {
-                "hx-get": reverse_lazy("assessments:hx_subjects"),
-                "hx-trigger": "change",
-                "hx-target": subject_target,
-                "hx-include": f"#{self['school_class'].id_for_label}, this",
-            }
-        )
+        # Changing the session or term refreshes the subject list (it depends on both).
+        refresh = {
+            "hx-get": reverse_lazy("assessments:hx_subjects"),
+            "hx-trigger": "change",
+            "hx-target": f"#{self['class_subject'].id_for_label}",
+            "hx-include": self.picker_include(),
+        }
+        self.fields["academic_year"].widget.attrs.update(refresh)
+        self.fields["term"].widget.attrs.update(refresh)
         self.fields["class_subject"].label_from_instance = lambda cs: cs.subject.name
+        self.subject_options = self._subject_options(session, term)
         self.fields["school_class"].widget.attrs["data-role"] = "class-select"
+
+    def picker_include(self) -> str:
+        """Fields sent with every subject-list refresh."""
+        names = ["school_class", "academic_year", "term"]
+        selectors = [f"#{self[n].id_for_label}" for n in names]
+        if self.unassessed_only:
+            selectors.append("[name='unassessed']")
+        return ", ".join(selectors)
+
+    def _subject_options(self, session, term) -> list:
+        """The (value, label) options to show; without already-assessed subjects when ``unassessed_only``."""
+        choices = list(self.fields["class_subject"].choices)
+        if not (self.unassessed_only and session and term):
+            return choices
+        assessed = set(
+            AssessmentScheme.objects.filter(
+                class_subject__in=self.fields["class_subject"].queryset, academic_year=session, term=term
+            ).values_list("class_subject__uuid", flat=True)
+        )
+        selected = str(self.data.get(self.add_prefix("class_subject"), "")) if self.is_bound else ""
+        # Keep the submitted subject even if it's taken, so its "already has an assessment" error makes sense.
+        return [
+            (v, label)
+            for v, label in choices
+            if not v or getattr(v, "value", v) not in assessed or str(getattr(v, "value", v)) == selected
+        ]
 
     def clean(self):
         cleaned = super().clean()
@@ -130,6 +174,24 @@ class ClassSubjectPickerMixin(forms.Form):
 
 class SchemeForm(ClassSubjectPickerMixin, SchemeStructureForm):
     field_order = ["school_class", "class_subject", "academic_year", "term", "test_count"]
+    unassessed_only = True
+
+    def clean(self):
+        cleaned = super().clean()
+        class_subject, session, term = cleaned.get("class_subject"), cleaned.get("academic_year"), cleaned.get("term")
+        exists = (
+            class_subject
+            and session
+            and term
+            and AssessmentScheme.objects.filter(class_subject=class_subject, academic_year=session, term=term).exists()
+        )
+        if exists:
+            self.add_error(
+                "class_subject",
+                f"{class_subject.subject.name} in {class_subject.school_class.name} already has an assessment "
+                f"for {dict(TERM_CHOICES)[term]} {session}. Open it from Assessments to change it.",
+            )
+        return cleaned
 
 
 class ScorePickerForm(StyledFormMixin, ClassSubjectPickerMixin):

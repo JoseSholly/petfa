@@ -81,19 +81,23 @@ def test_term_report_figures(primary3, klass):
     assert ada.teacher_remark == RemarkSuggester.TEACHER["B"]
 
 
-def test_cumulative_third_term(primary3, klass, user, monkeypatch):
+def test_third_term_card_shows_that_term_only_plus_session_summary(primary3, klass, user, monkeypatch):
     ada = klass["ada"]
     for term, total in ((SECOND, 90), (THIRD, 50)):
         s = _scheme(primary3, "Mathematics", term)
         _score(s, ada, 10, 10, 10, total - 30)
     report = ReportCardService(primary3, current_session(), THIRD).build()
+    assert report.end_of_session
     card = report.card_for(ada)
-    maths = next(line for line in card.lines if line.subject.name == "Mathematics")
-    assert maths.term_totals == {FIRST: 80, SECOND: 90, THIRD: 50}
-    assert maths.total == Decimal("73.33")  # subject session average
-    # Same rule as promotion: mean of the term averages.
+    # Only Third Term schemes are on the card: Maths, 30 in tests + 20 in the exam.
+    assert [line.subject.name for line in card.lines] == ["Mathematics"]
+    maths = card.lines[0]
+    assert (maths.tests, maths.exam, maths.total, maths.position) == (30, 20, 50, 1)
+    assert card.average == 50 and card.total == 50
+    # The session summary uses the same rule as promotion: mean of the term averages.
     expected = PromotionService.session_averages([ada.id], primary3, current_session())[ada.id]
-    assert card.average == expected
+    assert card.session_average == expected
+    assert card.session_grade == report.grading.grade_for(expected)
     assert card.outcome == ""  # not yet confirmed
     start = int(current_session()[:4])
     monkeypatch.setattr("apps.students.promotion.today", lambda: datetime.date(start + 1, 6, 15))
@@ -101,7 +105,15 @@ def test_cumulative_third_term(primary3, klass, user, monkeypatch):
     review = service.review(primary3, current_session())
     service.apply(review, {r.enrollment.id: "PROMOTE" for r in review.rows})
     card = ReportCardService(primary3, current_session(), THIRD).build().card_for(ada)
-    assert card.outcome == "Promoted to Primary 4"
+    assert card.outcome == "Promoted to Basic 4"
+    assert card.session_average == expected
+
+
+def test_first_and_second_term_cards_have_no_session_summary(primary3, klass):
+    for term in (FIRST, SECOND):
+        report = ReportCardService(primary3, current_session(), term).build()
+        assert not report.end_of_session
+        assert all(c.session_average is None and c.outcome == "" for c in report.cards)
 
 
 def test_remarks_save_and_staff_cannot_write_head_remarks(primary3, klass, user):

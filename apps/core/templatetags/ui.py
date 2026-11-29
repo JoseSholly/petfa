@@ -87,6 +87,8 @@ def _detail_value(value) -> str:
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, dict):
+        if "class" in value and set(value) == {"class"}:  # e.g. a removal: just the class
+            return str(value["class"])
         if "class" in value:  # a teaching assignment row
             subjects = ", ".join(value.get("subjects") or [])
             role = "class teacher" if value.get("class_teacher") else subjects or "no subjects"
@@ -102,7 +104,7 @@ def _detail_value(value) -> str:
 
 @register.filter
 def audit_detail(detail) -> str:
-    """An audit event's detail dict as one readable line: "Session: 2026/2027 · Classes: Primary 4 (Maths)"."""
+    """An audit event's detail dict as one readable line: "Session: 2026/2027 · Classes: Basic 4 (Maths)"."""
     if not isinstance(detail, dict):
         return ""
     return " · ".join(f"{key.replace('_', ' ').capitalize()}: {_detail_value(value)}" for key, value in detail.items())

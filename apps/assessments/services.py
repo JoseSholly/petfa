@@ -75,6 +75,30 @@ class AssessmentSchemeService:
         self._build_components(scheme, test_maxes)
         return scheme
 
+    def create_default(self, class_subject: ClassSubject, academic_year: str, term: str) -> AssessmentScheme:
+        """Set up a scheme from the school default (Settings → General), or return the existing one.
+
+        Used when a score sheet is opened for a subject that has no assessment yet. Staff only reach
+        this inside their own assignments (``policy`` is re-checked in ``create``)."""
+        from apps.core.models import SchoolSettings
+
+        existing = AssessmentScheme.objects.filter(
+            class_subject=class_subject, academic_year=academic_year, term=term
+        ).first()
+        if existing:
+            return existing
+        try:
+            with transaction.atomic():
+                return self.create(class_subject, academic_year, term, SchoolSettings.load().default_test_marks)
+        except (IntegrityError, ValidationError):
+            # Someone else created it a moment ago: use theirs. Anything else is a real error.
+            existing = AssessmentScheme.objects.filter(
+                class_subject=class_subject, academic_year=academic_year, term=term
+            ).first()
+            if existing is None:
+                raise
+            return existing
+
     @transaction.atomic
     def update(self, scheme: AssessmentScheme, test_maxes: list[int]):
         if self.policy is not None and not self.policy.schemes(AssessmentScheme.objects.filter(pk=scheme.pk)).exists():

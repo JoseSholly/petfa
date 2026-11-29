@@ -1,0 +1,22 @@
+{% load widget_tweaks %}{# Test count, quick presets and each test's maximum mark. Expects `form` (a SchemeStructureForm); optional `show_default_preset`. #}
+  <div class="mb-5 flex flex-wrap items-end gap-4">
+    {% include "components/field.html" with field=form.test_count class="w-32" %}
+    <div class="flex flex-wrap gap-2 pb-1" role="group" aria-label="Quick presets">
+      {% if show_default_preset %}<button type="button" class="btn btn-subtle btn-sm" data-preset="{{ form.default_maxes|join:',' }}" title="Settings → General">School default ({% for m in form.default_maxes %}{{ m }}{% if not forloop.last %} + {% endif %}{% endfor %})</button>{% endif %}
+      <button type="button" class="btn btn-subtle btn-sm" data-preset="10,10,10">3 × 10</button>
+      <button type="button" class="btn btn-subtle btn-sm" data-preset="20,20">2 × 20</button>
+      <button type="button" class="btn btn-subtle btn-sm hidden sm:inline-flex" data-preset="10,10,10,10">4 × 10</button>
+    </div>
+  </div>
+  <div class="grid grid-cols-2 gap-4 md:grid-cols-3" id="test-fields">
+    {% for field in form.test_fields %}
+    <div data-test-wrapper="{{ forloop.counter }}">
+      <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      <div class="input w-full{% if field.errors %} input-error{% endif %}">
+        {% render_field field class="min-w-0 grow" %}
+        <span class="text-sm text-muted" aria-hidden="true">marks</span>
+      </div>
+      {% if field.errors %}<p class="field-error">{{ field.errors|join:" " }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>

@@ -149,12 +149,12 @@ def test_score_sheets_follow_class_history_after_promotion(p3_pupils, primary3, 
     review = service.review(primary3, current_session())
     service.apply(review, _decisions(review))
     roster = {s.id for s in ScoreEntryService(old_scheme).roster()}
-    assert roster == {p.id for p in p3_pupils}  # still on the sheet for the session they sat in Primary 3
+    assert roster == {p.id for p in p3_pupils}  # still on the sheet for the session they sat in Basic 3
 
 
 def test_promotion_pages(auth_client, p3_pupils, primary3, django_assert_max_num_queries):
     index = auth_client.get(reverse("students:promotion")).content.decode()
-    assert "Primary 3" in index and "Review" in index
+    assert "Basic 3" in index and "Review" in index
     url = reverse("students:promotion_class", args=[primary3.uuid]) + f"?session={current_session()}"
     with django_assert_max_num_queries(11):
         page = auth_client.get(url).content.decode()
@@ -163,7 +163,7 @@ def test_promotion_pages(auth_client, p3_pupils, primary3, django_assert_max_num
     data = {f"d_{r.enrollment.uuid}": (r.suggestion or Decision.REPEAT) for r in review.rows}
     data["session"] = current_session()
     response = auth_client.post(url, data, follow=True)
-    assert b"1 promoted to Primary 4" in response.content and b"2 repeating Primary 3" in response.content
+    assert b"1 promoted to Basic 4" in response.content and b"2 repeating Basic 3" in response.content
 
 
 def test_promotion_review_query_count_is_flat(auth_client, primary3, make_students, django_assert_max_num_queries):
@@ -297,5 +297,5 @@ def test_undo_from_the_page(auth_client, p3_pupils, primary3):
     url = reverse("students:promotion_class", args=[primary3.uuid]) + f"?session={current_session()}"
     assert "Undo promotion" in auth_client.get(url).content.decode()
     response = auth_client.post(url, {"action": "undo", "session": current_session()}, follow=True)
-    assert b"Promotion undone for Primary 3" in response.content
+    assert b"Promotion undone for Basic 3" in response.content
     assert not Enrollment.objects.exclude(outcome="").exists()

@@ -24,7 +24,7 @@ def _score(student, scheme, values):
 
 @pytest.fixture
 def history(primary2, primary3, make_students):
-    """A pupil with last session in Primary 2 (two terms) and this session in Primary 3 (one term)."""
+    """A pupil with last session in Basic 2 (two terms) and this session in Basic 3 (one term)."""
     pupil = make_students(primary3, 1)[0]
     _score(pupil, _scheme(primary2, "Mathematics", "2025/2026", "FIRST"), [8, 7, 9, 56])  # 80 A
     _score(pupil, _scheme(primary2, "English", "2025/2026", "FIRST"), [6, 6, 6, 42])  # 60 C
@@ -40,7 +40,7 @@ def test_results_grouped_by_session_then_term(history):
     last = sessions[1]
     assert [t.term for t in last.terms] == ["FIRST", "SECOND"]
     first_term = last.terms[0]
-    assert first_term.school_class.name == "Primary 2"
+    assert first_term.school_class.name == "Basic 2"
     assert [(r.subject.name, r.total, r.grade.grade) for r in first_term.subjects] == [
         ("English", 60, "C"),
         ("Mathematics", 80, "A"),

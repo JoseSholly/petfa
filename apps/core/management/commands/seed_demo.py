@@ -11,6 +11,7 @@ from apps.academics.models import ClassSubject, SchoolClass, Subject
 from apps.academics.services import SubjectAllocationService
 from apps.assessments.models import AssessmentScheme, StudentScore
 from apps.assessments.services import AssessmentSchemeService
+from apps.core.models import SchoolSettings
 from apps.core.terms import FIRST
 from apps.students.models import Enrollment, Student
 from apps.students.services import StudentService
@@ -110,12 +111,12 @@ class Command(BaseCommand):
         parser.add_argument(
             "--with-scheme",
             action="store_true",
-            help="Also create a 10/10/10/70 Mathematics scheme for Primary 3, First Term 2026/2027.",
+            help="Also create a Basic 3 Mathematics scheme for First Term 2026/2027 from the school default.",
         )
         parser.add_argument(
             "--with-staff",
             action="store_true",
-            help="Also create two demo staff (a Primary 3 class teacher and a Primary 4 Maths teacher).",
+            help="Also create two demo staff (a Basic 3 class teacher and a Basic 4 Maths teacher).",
         )
         parser.add_argument(
             "--with-results",
@@ -145,7 +146,7 @@ class Command(BaseCommand):
         if options["with_scheme"]:
             maths = ClassSubject.objects.get(school_class=primary3, subject__name="Mathematics")
             if not AssessmentScheme.objects.filter(class_subject=maths, academic_year="2026/2027", term=FIRST).exists():
-                AssessmentSchemeService().create(maths, "2026/2027", FIRST, [10, 10, 10])
+                AssessmentSchemeService().create(maths, "2026/2027", FIRST, SchoolSettings.load().default_test_marks)
 
         if options["with_results"]:
             self._seed_results(primary3)
@@ -195,14 +196,14 @@ class Command(BaseCommand):
         return created
 
     def _seed_results(self, primary3):
-        """Sample scores: Primary 2 in 2025/2026 (three terms) and Primary 3 in 2026/2027 (first term).
+        """Sample scores: Basic 2 in 2025/2026 (three terms) and Basic 3 in 2026/2027 (first term).
 
-        The demo pupils are treated as having been in Primary 2 last session, so last
-        session's schemes belong to Primary 2 and they are scored there.
+        The demo pupils are treated as having been in Basic 2 last session, so last
+        session's schemes belong to Basic 2 and they are scored there.
         """
         primary2 = SchoolClass.objects.get(code="PRI2")
         pupils = list(Student.objects.filter(school_class=primary3, active=True).order_by("student_id"))
-        for pupil in pupils:  # last session they were in Primary 2 and moved up
+        for pupil in pupils:  # last session they were in Basic 2 and moved up
             Enrollment.objects.get_or_create(
                 student=pupil,
                 academic_year="2025/2026",
@@ -221,7 +222,7 @@ class Command(BaseCommand):
                     term=term,
                 )
                 if not scheme.components.exists():
-                    AssessmentSchemeService()._build_components(scheme, [10, 10, 10])
+                    AssessmentSchemeService()._build_components(scheme, SchoolSettings.load().default_test_marks)
                 components = list(scheme.components.all())
                 rows = []
                 for i, pupil in enumerate(pupils):
@@ -233,7 +234,7 @@ class Command(BaseCommand):
                                 student=pupil, component=c, score=(fraction * c.max_mark).quantize(Decimal("1"))
                             )
                         )
-                # The pupils sit in Primary 3 now, so write directly rather than via the class check.
+                # The pupils sit in Basic 3 now, so write directly rather than via the class check.
                 StudentScore.objects.bulk_create(rows, ignore_conflicts=True)
 
     def _seed_staff(self, primary3):
