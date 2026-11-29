@@ -10,6 +10,7 @@ from apps.assessments.calculations import GradingScale
 from apps.assessments.forms import SchemeStructureForm, ScorePickerForm
 from apps.students.services import StudentService
 
+from .calendar import current_session, current_term_label
 from .forms import SchoolSettingsForm
 from .models import SchoolSettings
 from .preferences import get_prefs
@@ -72,6 +73,7 @@ def global_search(request):
 def settings_view(request):
     """School settings: promotion pass mark and the grading scale."""
     school = SchoolSettings.load()
+    calendar_before = (school.current_session, school.current_term)  # before the form copies new values in
     form = SchoolSettingsForm(request.POST or None, instance=school)
     # The school's default assessment structure, edited with the same builder as "Set up assessment".
     # A post without the default's fields leaves the default as it is.
@@ -92,6 +94,15 @@ def settings_view(request):
                 settings_obj.default_structure_label,
                 previous=before,
                 new=settings_obj.default_test_marks,
+            )
+        calendar_after = (settings_obj.current_session, settings_obj.current_term)
+        if calendar_after != calendar_before:
+            AuditService.record(
+                request.user,
+                "settings.calendar_changed",
+                f"{current_term_label()} · {current_session()}",
+                session=calendar_after[0] or "from the date",
+                term=calendar_after[1] or "from the date",
             )
         messages.success(request, "Settings saved.")
         return redirect("settings")

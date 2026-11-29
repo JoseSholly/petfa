@@ -249,5 +249,6 @@ def test_staff_pages_have_flat_query_counts(client, world, make_students, django
         reverse("students:detail", args=[extra[0].uuid]): 13,
         reverse("academics:class_detail", args=[p3.uuid]): 14,  # +2: staff panel (assignments, their subjects)
     }.items():
-        with django_assert_max_num_queries(limit):
+        # +1 on every page: the school settings row (current session and term), read once per request.
+        with django_assert_max_num_queries(limit + 1):
             assert client.get(url).status_code == 200, url

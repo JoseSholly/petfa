@@ -9,8 +9,9 @@ from apps.academics.models import SchoolClass
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import capability_required
 from apps.assessments.models import validate_academic_year
+from apps.core.calendar import current_term
 from apps.core.preferences import get_prefs, remember
-from apps.core.terms import TERM_CHOICES, academic_year_choices, term_for
+from apps.core.terms import TERM_CHOICES, academic_year_choices
 from apps.students.models import Enrollment, Student
 from apps.students.services import current_session
 
@@ -28,7 +29,7 @@ def _session_and_term(request) -> tuple[str, str]:
         session = current_session()
     term = source.get("term", "")
     if term not in TERMS:
-        term = term_for(timezone.localdate())
+        term = current_term()
     return session, term
 
 

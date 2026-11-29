@@ -6,8 +6,9 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from apps.academics.models import ClassSubject, SchoolClass
+from apps.core.calendar import current_session
 from apps.core.forms import StyledFormMixin, UUIDModelChoiceField
-from apps.core.terms import TERM_CHOICES, academic_year_choices, academic_year_for
+from apps.core.terms import TERM_CHOICES, academic_year_choices
 
 from .calculations import AssessmentCalculator
 from .models import AssessmentScheme
@@ -109,7 +110,7 @@ class ClassSubjectPickerMixin(forms.Form):
         session = (
             (self.data.get(self.add_prefix("academic_year")) if self.is_bound else None)
             or self.initial.get("academic_year")
-            or academic_year_for(timezone.localdate())
+            or current_session()
         )
         term = (self.data.get(self.add_prefix("term")) if self.is_bound else None) or self.initial.get("term")
         qs = ClassSubject.objects.filter(subject__active=True).select_related("subject").order_by("subject__name")

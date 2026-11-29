@@ -1,8 +1,11 @@
 import uuid
+from contextvars import ContextVar
 from decimal import Decimal
 
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+
+from .terms import TERM_CHOICES
 
 
 class BaseModel(models.Model):
@@ -20,6 +23,9 @@ class BaseModel(models.Model):
     class Meta:
         abstract = True
 
+
+# SchoolSettings read once per request (reset by SchoolSettingsMiddleware and on save).
+_loaded_settings: ContextVar = ContextVar("school_settings", default=None)
 
 DEFAULT_TEST_MARKS = [30, 30]  # 2 tests x 30; the exam takes the remaining 40
 
@@ -45,6 +51,21 @@ class SchoolSettings(models.Model):
         default=default_test_marks,
         help_text="Maximum mark of each test in a new assessment. The examination takes the rest of 100.",
     )
+    # The school calendar. Blank means "work it out from today's date".
+    current_session = models.CharField(
+        "current session",
+        max_length=9,
+        blank=True,
+        validators=[RegexValidator(r"^\d{4}/\d{4}$", "Use the form 2026/2027.")],
+        help_text="The session the school is in now. Leave blank to work it out from the date.",
+    )
+    current_term = models.CharField(
+        "current term",
+        max_length=6,
+        blank=True,
+        choices=TERM_CHOICES,
+        help_text="The term the school is in now. Leave blank to work it out from the date.",
+    )
     # Shown on report cards
     school_address = models.CharField(max_length=200, blank=True)
     school_motto = models.CharField(max_length=120, blank=True)
@@ -57,6 +78,10 @@ class SchoolSettings(models.Model):
 
     def __str__(self):
         return "School settings"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self.forget()  # the next load() in this request sees the change
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -84,5 +109,14 @@ class SchoolSettings(models.Model):
 
     @classmethod
     def load(cls) -> "SchoolSettings":
-        obj, _ = cls.objects.get_or_create(pk=1)
+        """The settings row, read at most once per request."""
+        obj = _loaded_settings.get()
+        if obj is None:
+            obj, _ = cls.objects.get_or_create(pk=1)
+            _loaded_settings.set(obj)
         return obj
+
+    @staticmethod
+    def forget() -> None:
+        """Drop the per-request copy so the next ``load()`` reads the database again."""
+        _loaded_settings.set(None)

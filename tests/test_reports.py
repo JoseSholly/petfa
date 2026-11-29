@@ -76,9 +76,9 @@ def test_term_report_figures(primary3, klass):
     assert mat.position == 1 and eng.position == 2 and mat.class_average == Decimal("75.00")
     # Overall: Ada 70, Bola 70 -> both 1st of 2; Chi unranked.
     assert (ada.average, ada.position, bola.position, ada.out_of) == (70, 1, 1, 2)
-    assert ada.total == 140 and ada.grade.grade == "B"
+    assert ada.total == 140 and ada.grade.grade == "A"  # 70 is an A on the 70–100 scale
     assert not chi.has_results and chi.position is None and chi.teacher_remark == ""
-    assert ada.teacher_remark == RemarkSuggester.TEACHER["B"]
+    assert ada.teacher_remark == RemarkSuggester.TEACHER["A"]
 
 
 def test_third_term_card_shows_that_term_only_plus_session_summary(primary3, klass, user, monkeypatch):

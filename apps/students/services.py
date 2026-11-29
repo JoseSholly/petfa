@@ -1,15 +1,15 @@
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.utils import timezone
-
-from apps.core.terms import academic_year_for
 
 from .ids import StudentId, next_sequence
 from .models import Enrollment, Student
 
 
 def current_session() -> str:
-    return academic_year_for(timezone.localdate())
+    """The school's current session (Settings → General, or worked out from the date)."""
+    from apps.core.calendar import current_session as school_session
+
+    return school_session()
 
 
 def current_admission_year() -> int:

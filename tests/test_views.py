@@ -273,7 +273,8 @@ def test_query_counts_do_not_grow(
         students[0].get_absolute_url(): 8,
     }
     for url, limit in pages.items():
-        with django_assert_max_num_queries(limit):
+        # +1 on every page: the school settings row (current session and term), read once per request.
+        with django_assert_max_num_queries(limit + 1):
             assert auth_client.get(url).status_code == 200, url
 
 

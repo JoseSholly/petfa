@@ -52,6 +52,13 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
 - **Remarks** are pre-filled from the pupil's grade and can be edited for the whole class on one page. Class teachers write their own remark, and only Admins write the head teacher's remark.
 - **Who can see report cards:** only Admins and a class's **class teacher**. Subject teachers can't see them, because a card shows every subject. Staff also need the *Print report cards* permission, and editing remarks needs *Write teacher remarks*.
 - **Settings → General** holds the details printed on every card: school address, motto, head teacher's name and the date next term begins.
+- **School calendar (Settings → General):** the current session and term.
+  - An Admin sets them when a term starts. They drive the dashboard, the sidebar, score-sheet and report-card defaults, and when promotion opens (Third Term).
+  - Left on *From the date*, they follow the calendar: September–December First Term, January–April Second, May–August Third.
+  - Changes are recorded in the audit log.
+- **Grading scale:** A 70–100 (Excellent) · B 60–69 (Very Good) · C 50–59 (Credit) · D 45–49 (Pass) · E 40–44 (Fair) · F 0–39 (Fail).
+  - It is defined once, in `GradingScale.DEFAULT_BANDS` in `apps/assessments/calculations.py`.
+  - Grades are never stored. Every page, report card and score sheet works them out from this scale when shown, so a change applies everywhere at once, including past results.
 
 ## Accounts, roles and access
 

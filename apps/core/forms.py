@@ -73,12 +73,45 @@ class SessionTermFilterForm(StyledFormMixin, forms.Form):
 
 
 class SchoolSettingsForm(StyledFormMixin, forms.ModelForm):
+    current_session = forms.ChoiceField(required=False, label="Current session")
+    current_term = forms.ChoiceField(required=False, label="Current term")
+
     class Meta:
         from .models import SchoolSettings
 
         model = SchoolSettings
-        fields = ["pass_mark", "school_address", "school_motto", "head_teacher_name", "next_term_begins"]
+        fields = [
+            "current_session",
+            "current_term",
+            "pass_mark",
+            "school_address",
+            "school_motto",
+            "head_teacher_name",
+            "next_term_begins",
+        ]
         widgets = {
             "next_term_begins": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "pass_mark": forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.5", "min": 0, "max": 100}),
         }
+
+    def __init__(self, *args, **kwargs):
+        from django.utils import timezone
+
+        from .terms import TERM_CHOICES, academic_year_choices, academic_year_for, term_for
+
+        super().__init__(*args, **kwargs)
+        today = timezone.localdate()
+        sessions = [y for y, _ in academic_year_choices(today, back=2, forward=1)]
+        saved = self.instance.current_session if self.instance else ""
+        if saved and saved not in sessions:  # keep an older saved value selectable
+            sessions.append(saved)
+        self.fields["current_session"].choices = [
+            ("", f"From the date (now {academic_year_for(today)})"),
+            *[(y, y) for y in sorted(sessions, reverse=True)],
+        ]
+        self.fields["current_term"].choices = [
+            ("", f"From the date (now {dict(TERM_CHOICES)[term_for(today)]})"),
+            *TERM_CHOICES,
+        ]
+        for name in ("current_session", "current_term"):
+            self.fields[name].help_text = ""

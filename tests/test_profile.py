@@ -42,12 +42,12 @@ def test_results_grouped_by_session_then_term(history):
     first_term = last.terms[0]
     assert first_term.school_class.name == "Basic 2"
     assert [(r.subject.name, r.total, r.grade.grade) for r in first_term.subjects] == [
-        ("English", 60, "C"),
+        ("English", 60, "B"),
         ("Mathematics", 80, "A"),
     ]
     maths = first_term.subjects[1]
     assert (maths.tests, maths.tests_max, maths.exam, maths.exam_max) == (24, 30, 56, 70)
-    assert first_term.average == Decimal("70.00") and first_term.grade.grade == "B"
+    assert first_term.average == Decimal("70.00") and first_term.grade.grade == "A"
     assert last.average == Decimal("80.00")  # mean of term averages 70 and 90
 
     current = sessions[0].terms[0]
@@ -92,5 +92,5 @@ def test_profile_query_count_is_flat(auth_client, history, primary2, django_asse
     for i in range(extra_subjects):
         for term in ("FIRST", "SECOND", "THIRD"):
             _score(history, _scheme(primary2, f"Subject {i}", "2025/2026", term), [5, 5, 5, 35])
-    with django_assert_max_num_queries(8):
+    with django_assert_max_num_queries(9):  # +1: school settings (current term)
         assert auth_client.get(history.get_absolute_url()).status_code == 200

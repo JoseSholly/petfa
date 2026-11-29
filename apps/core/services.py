@@ -9,8 +9,8 @@ from apps.academics.models import SchoolClass, Subject
 from apps.assessments.models import AssessmentScheme, StudentScore
 from apps.students.models import Student
 
+from .calendar import current_session, current_term
 from .charts import ChartGeometry, build_chart
-from .terms import academic_year_for, term_for
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ class DashboardService:
 
     def __init__(self, policy):
         self.policy = policy
-        self.session = academic_year_for(timezone.localdate())
+        self.session = current_session()
 
     def _students(self):
         return self.policy.students(Student.objects.filter(active=True), session=self.session)
@@ -86,8 +86,7 @@ class DashboardService:
         )
 
     def term_snapshot(self, today: datetime.date | None = None) -> TermSnapshot:
-        today = today or timezone.localdate()
-        year, term = academic_year_for(today), term_for(today)
+        year, term = current_session(today), current_term(today)
         counts = (
             self._schemes()
             .filter(academic_year=year, term=term)
@@ -143,7 +142,7 @@ class DashboardService:
 
         from apps.academics.models import ClassSubject
 
-        term = term_for(timezone.localdate())
+        term = current_term()
         schemes = {
             s.class_subject_id: s
             for s in self._schemes().filter(academic_year=self.session, term=term).with_related().with_counts()

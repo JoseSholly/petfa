@@ -30,12 +30,12 @@ class GradingScale:
     """
 
     DEFAULT_BANDS = (
-        (80, "A", "Excellent"),
-        (70, "B", "Very Good"),
-        (60, "C", "Good"),
-        (50, "D", "Pass"),
+        (70, "A", "Excellent"),
+        (60, "B", "Very Good"),
+        (50, "C", "Credit"),
+        (45, "D", "Pass"),
         (40, "E", "Fair"),
-        (0, "F", "Needs Improvement"),
+        (0, "F", "Fail"),
     )
 
     def __init__(self, bands: Iterable[GradeBand]):
@@ -55,7 +55,7 @@ class GradingScale:
         return GradeResult(self.bands[-1].grade, self.bands[-1].remark)
 
     def ranges(self) -> list[tuple[str, str, str]]:
-        """(range label, grade, remark) for display, e.g. ('80–100', 'A', 'Excellent')."""
+        """(range label, grade, remark) for display, e.g. ('70–100', 'A', 'Excellent')."""
         rows, upper = [], None
         for band in self.bands:
             low = int(band.min_score)

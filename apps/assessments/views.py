@@ -2,16 +2,16 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.academics.models import ClassSubject, SchoolClass
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import capability_required
 from apps.accounts.services import AuditService
+from apps.core.calendar import current_session
 from apps.core.models import SchoolSettings
 from apps.core.preferences import get_prefs, remember
-from apps.core.terms import TERM_CHOICES, academic_year_for
+from apps.core.terms import TERM_CHOICES
 
 from .calculations import GradingScale
 from .forms import SchemeForm, SchemeStructureForm, ScoreGridForm, ScorePickerForm
@@ -49,10 +49,7 @@ def scheme_list(request, mode="schemes"):
             "schemes": schemes,
             "classes": classes,
             "years": [
-                (y, y)
-                for y in policy.schemes(AssessmentScheme.objects.all()).sessions(
-                    include=academic_year_for(timezone.localdate())
-                )
+                (y, y) for y in policy.schemes(AssessmentScheme.objects.all()).sessions(include=current_session())
             ],
             "terms": TERM_CHOICES,
             "selected": selected,
@@ -226,7 +223,7 @@ def enter_scores(request):
 @require_GET
 def hx_class_subjects(request):
     class_key = request.GET.get("school_class", "")
-    session = request.GET.get("academic_year") or academic_year_for(timezone.localdate())
+    session = request.GET.get("academic_year") or current_session()
     term = request.GET.get("term", "")
     unassessed = request.GET.get("unassessed") == "1"  # Set up assessment: hide subjects already set up
     options, hidden = [], 0
