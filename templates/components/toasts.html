@@ -1,0 +1,20 @@
+{# Django messages as dismissible toasts. Success/info fade after 6s; warnings and errors stay until dismissed. #}
+{% if messages %}
+<div class="toast toast-top toast-end z-50 w-full max-w-sm p-4 sm:w-auto" aria-live="polite" aria-atomic="true">
+  {% for message in messages %}
+  {% with tag=message.tags|default:"info" %}
+  <div x-data="{ open: true }" x-show="open" x-cloak
+       x-init="{% if tag == 'success' or tag == 'info' %}setTimeout(() => open = false, 6000){% endif %}"
+       x-transition:leave="transition duration-150 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 translate-x-2"
+       class="alert {% if tag == 'error' %}alert-error{% elif tag == 'warning' %}alert-warning{% elif tag == 'success' %}alert-success{% else %}alert-info{% endif %} items-start border-0 text-sm whitespace-normal shadow-lg"
+       role="{% if tag == 'error' %}alert{% else %}status{% endif %}">
+    <i class="bi {% if tag == 'success' %}bi-check-circle-fill{% elif tag == 'error' %}bi-exclamation-octagon-fill{% elif tag == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} mt-0.5" aria-hidden="true"></i>
+    <span class="min-w-0 flex-1 text-left">{{ message }}</span>
+    <button type="button" class="btn btn-ghost btn-xs btn-square -my-1 -mr-1 text-current hover:bg-black/10" @click="open = false" aria-label="Dismiss">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+  {% endwith %}
+  {% endfor %}
+</div>
+{% endif %}

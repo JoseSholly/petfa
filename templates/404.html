@@ -1,22 +1,24 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="petfa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Page not found · {{ SCHOOL_NAME|default:"PETFA" }}</title>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="login-page">
-<main class="login-wrap" id="main">
-  <div class="card login-card shadow-sm"><div class="card-body p-4 p-sm-5 text-center">
-    <i class="bi bi-signpost-split fs-1" aria-hidden="true"></i>
-    <p class="eyebrow mt-3 mb-1">Error 404</p>
-    <h1 class="h4">Page not found</h1>
-    <p class="text-body-secondary">This page doesn't exist, or it isn't available to your account.</p>
-    <a class="btn btn-primary" href="/dashboard/">Back to dashboard</a>
-  </div></div>
+<body>
+<main class="flex min-h-screen items-center justify-center px-4 py-10" id="main">
+  <div class="w-full max-w-md">
+    <span class="mb-6 inline-flex size-12 items-center justify-center rounded-full bg-base-300/60 text-xl" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
+    <p class="eyebrow mb-1.5">Error 404</p>
+    <h1 class="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight">Page not found</h1>
+    <p class="mt-3 leading-relaxed text-muted">This page doesn't exist, or it isn't available to your account. Check the address, or head back to the dashboard.</p>
+    <div class="mt-8 flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="/dashboard/">Back to dashboard</a>
+      <button class="btn btn-ghost" type="button" onclick="history.back()">Go back</button>
+    </div>
+  </div>
 </main>
 </body>
 </html>

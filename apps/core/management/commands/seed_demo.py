@@ -1,6 +1,8 @@
-"""Load demo subjects, class allocations and a few sample students (idempotent)."""
+"""Load demo subjects, class allocations and 50 sample students per class (idempotent)."""
 
+import random
 from decimal import Decimal
+from itertools import product
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -32,10 +34,77 @@ STUDENTS = [
     ("Ngozi", "Eze", "F"),
     ("Ibrahim", "Musa", "M"),
 ]
+STUDENTS_PER_CLASS = 50
+
+# Name pools for the generated pupils (first name, gender) and surnames.
+FIRST_NAMES = [
+    ("Adaeze", "F"),
+    ("Amaka", "F"),
+    ("Bisola", "F"),
+    ("Chiamaka", "F"),
+    ("Damilola", "F"),
+    ("Efe", "F"),
+    ("Fatima", "F"),
+    ("Funmilayo", "F"),
+    ("Halima", "F"),
+    ("Ifeoma", "F"),
+    ("Kemi", "F"),
+    ("Ngozi", "F"),
+    ("Nneka", "F"),
+    ("Ruth", "F"),
+    ("Temitope", "F"),
+    ("Yetunde", "F"),
+    ("Zainab", "F"),
+    ("Blessing", "F"),
+    ("Abubakar", "M"),
+    ("Chidi", "M"),
+    ("Daniel", "M"),
+    ("Emeka", "M"),
+    ("Femi", "M"),
+    ("Ikenna", "M"),
+    ("Kayode", "M"),
+    ("Musa", "M"),
+    ("Obinna", "M"),
+    ("Segun", "M"),
+    ("Tobi", "M"),
+    ("Uche", "M"),
+    ("Yusuf", "M"),
+    ("Samuel", "M"),
+    ("Chinedu", "M"),
+    ("Bayo", "M"),
+]
+SURNAMES = [
+    "Abiola",
+    "Adebayo",
+    "Afolabi",
+    "Akande",
+    "Aliyu",
+    "Balogun",
+    "Chukwu",
+    "Danjuma",
+    "Ekwueme",
+    "Eze",
+    "Fashola",
+    "Garba",
+    "Ibekwe",
+    "Idowu",
+    "Lawal",
+    "Mohammed",
+    "Nwankwo",
+    "Obi",
+    "Odukoya",
+    "Ogunleye",
+    "Okeke",
+    "Olawale",
+    "Onyeka",
+    "Sanni",
+    "Uzor",
+    "Yakubu",
+]
 
 
 class Command(BaseCommand):
-    help = "Seed demo subjects, class allocations and sample Primary 3 students."
+    help = f"Seed demo subjects, class allocations and {STUDENTS_PER_CLASS} sample students in every class."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -66,20 +135,12 @@ class Command(BaseCommand):
         primary3 = SchoolClass.objects.get(code="PRI3")
         service = StudentService()
         created = 0
-        for first, last, gender in STUDENTS:
+        for first, last, gender in STUDENTS:  # named pupils used by the results demo
             if not Student.objects.filter(first_name=first, last_name=last).exists():
-                service.register(
-                    {
-                        "first_name": first,
-                        "last_name": last,
-                        "gender": gender,
-                        "school_class": primary3,
-                        "guardian_name": f"Mr/Mrs {last}",
-                        "guardian_phone": "08030000000",
-                        "active": True,
-                    }
-                )
+                self._register(service, primary3, first, last, gender)
                 created += 1
+        for school_class in classes:
+            created += self._fill_class(service, school_class)
 
         if options["with_scheme"]:
             maths = ClassSubject.objects.get(school_class=primary3, subject__name="Mathematics")
@@ -93,8 +154,45 @@ class Command(BaseCommand):
             self._seed_staff(primary3)
 
         self.stdout.write(
-            self.style.SUCCESS(f"Seeded {len(SUBJECTS)} subjects and {created} new students in Primary 3.")
+            self.style.SUCCESS(
+                f"Seeded {len(SUBJECTS)} subjects and {created} new students "
+                f"({STUDENTS_PER_CLASS} per class across {len(classes)} classes)."
+            )
         )
+
+    @staticmethod
+    def _register(service, school_class, first, last, gender):
+        return service.register(
+            {
+                "first_name": first,
+                "last_name": last,
+                "gender": gender,
+                "school_class": school_class,
+                "guardian_name": f"Mr/Mrs {last}",
+                "guardian_phone": "08030000000",
+                "active": True,
+            }
+        )
+
+    def _fill_class(self, service, school_class):
+        """Top the class up to STUDENTS_PER_CLASS active pupils with generated, repeatable names."""
+        existing = Student.objects.filter(school_class=school_class, active=True)
+        missing = STUDENTS_PER_CLASS - existing.count()
+        if missing <= 0:
+            return 0
+        taken = set(existing.values_list("first_name", "last_name"))
+        names = list(product(FIRST_NAMES, SURNAMES))
+        random.Random(school_class.code).shuffle(names)  # same names every run for a given class
+        created = 0
+        for (first, gender), last in names:
+            if created == missing:
+                break
+            if (first, last) in taken:
+                continue
+            self._register(service, school_class, first, last, gender)
+            taken.add((first, last))
+            created += 1
+        return created
 
     def _seed_results(self, primary3):
         """Sample scores: Primary 2 in 2025/2026 (three terms) and Primary 3 in 2026/2027 (first term).
@@ -103,7 +201,7 @@ class Command(BaseCommand):
         session's schemes belong to Primary 2 and they are scored there.
         """
         primary2 = SchoolClass.objects.get(code="PRI2")
-        pupils = list(Student.objects.filter(school_class=primary3, first_name__in=[s[0] for s in STUDENTS]))
+        pupils = list(Student.objects.filter(school_class=primary3, active=True).order_by("student_id"))
         for pupil in pupils:  # last session they were in Primary 2 and moved up
             Enrollment.objects.get_or_create(
                 student=pupil,

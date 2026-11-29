@@ -1,13 +1,15 @@
 {% if q|length >= 2 %}
-<div class="list-group shadow" role="listbox" aria-label="Student search results">
-  {% for s in results %}
-  <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" role="option" href="{{ s.get_absolute_url }}">
-    <span class="avatar avatar-sm" aria-hidden="true">{{ s.initials }}</span>
-    <span class="flex-grow-1 text-truncate"><strong>{{ s.full_name }}</strong><br><small class="text-body-secondary">{{ s.student_id }} · {{ s.school_class.name }}</small></span>
-  </a>
-  {% empty %}
-  <div class="list-group-item text-body-secondary small">No students match “{{ q }}”.</div>
-  {% endfor %}
-  {% if results %}<a class="list-group-item list-group-item-action small text-center" href="{% url 'students:list' %}?q={{ q|urlencode }}">See all results</a>{% endif %}
+<div class="overflow-hidden rounded-box border border-hairline bg-base-100 shadow-lg">
+  <ul class="divide-y divide-hairline" role="listbox" aria-label="Student search results">
+    {% for s in results %}
+    <li role="option"><a class="flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-base-200 focus-visible:bg-base-200" href="{{ s.get_absolute_url }}">
+      <span class="initials initials-sm" aria-hidden="true">{{ s.initials }}</span>
+      <span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold">{{ s.full_name }}</span><span class="block text-xs text-muted"><span class="font-mono">{{ s.student_id }}</span> · {{ s.school_class.name }}</span></span>
+    </a></li>
+    {% empty %}
+    <li class="px-3 py-3 text-sm text-muted">No students match “{{ q }}”.</li>
+    {% endfor %}
+  </ul>
+  {% if results %}<a class="block border-t border-hairline bg-base-200/60 px-3 py-2 text-center text-sm font-medium transition-colors duration-150 hover:bg-base-200" href="{% url 'students:list' %}?q={{ q|urlencode }}">See all results</a>{% endif %}
 </div>
 {% endif %}

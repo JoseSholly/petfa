@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Enter scores{% endblock %}
-{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item"><a href="{% url 'assessments:list' %}">Assessments</a></li><li class="breadcrumb-item active" aria-current="page">Enter scores</li></ol></nav>{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'dashboard' %}">Dashboard</a></li><li><a href="{% url 'assessments:list' %}">Assessments</a></li><li><span aria-current="page">Enter scores</span></li></ul></nav>{% endblock %}
 {% block content %}
-<div class="page-header"><div><p class="page-kicker">Scores</p><h1>Open a score sheet</h1></div></div>
-<form method="get" class="card" style="max-width: 40rem" novalidate>
-  <div class="card-body">
-    {% if form.is_bound %}{% include "partials/_form_errors.html" %}{% endif %}
+<header class="page-header"><div><p class="eyebrow mb-1">Scores</p><h1 class="page-title">Open a score sheet</h1></div></header>
+<form method="get" class="panel max-w-2xl" novalidate>
+  <div class="panel-body">
+    {% if form.is_bound %}{% include "components/form_errors.html" %}{% endif %}
     {% include "assessments/partials/_picker_fields.html" %}
   </div>
-  <div class="card-footer bg-white text-end"><button class="btn btn-primary btn-mobile-block" type="submit">Open score sheet</button></div>
+  <footer class="panel-footer justify-end"><button class="btn btn-primary w-full sm:w-auto" type="submit">Open score sheet</button></footer>
 </form>
 {% endblock %}

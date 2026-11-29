@@ -4,65 +4,65 @@
 {% block content %}
 {% include "settings/_tabs.html" %}
 
-<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
-  <li class="breadcrumb-item"><a href="{% url 'students:promotion' %}?session={{ session }}">Promotion {{ session }}</a></li>
-  <li class="breadcrumb-item active" aria-current="page">{{ review.school_class.name }}</li>
-</ol></nav>
+<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul>
+  <li><a href="{% url 'students:promotion' %}?session={{ session }}">Promotion {{ session }}</a></li>
+  <li><span aria-current="page">{{ review.school_class.name }}</span></li>
+</ul></nav>
 
-<form method="post" class="card panel" id="promotion-form" data-confirm="Confirm promotion for {{ review.school_class.name }}? Pupils will move into {{ review.next_year }}.">
+<form method="post" class="panel" id="promotion-form" data-confirm="Confirm promotion for {{ review.school_class.name }}? Pupils will move into {{ review.next_year }}.">
   {% csrf_token %}
   <input type="hidden" name="session" value="{{ session }}">
-  <header class="panel-header flex-wrap">
-    <div>
+  <header class="panel-header">
+    <div class="min-w-0 flex-[1_1_20rem]">
       <h2 class="panel-title">{{ review.school_class.name }} · {{ session }}</h2>
-      <p class="small text-body-secondary mb-0">
-        {% if review.next_class %}Promote → <strong class="text-body">{{ review.next_class.name }}</strong>{% else %}Promote → <strong class="text-body">Graduate</strong>{% endif %}
+      <p class="mt-0.5 text-sm leading-relaxed text-muted">
+        Promote → <strong class="text-base-content">{% if review.next_class %}{{ review.next_class.name }}{% else %}Graduate{% endif %}</strong>
         · Repeat → stay in {{ review.school_class.name }} for {{ review.next_year }}
-        {% if review.early_years %}· Early years: everyone moves up unless you choose otherwise{% else %}· Pass mark <span class="figure">{{ review.pass_mark|floatformat:"-2" }}</span>{% endif %}
+        {% if review.early_years %}· Early years: everyone moves up unless you choose otherwise{% else %}· Pass mark <span class="figure text-base-content">{{ review.pass_mark|floatformat:"-2" }}</span>{% endif %}
       </p>
     </div>
     {% if review.pending and review.can_apply %}
-    <div class="segmented" role="group" aria-label="Set every pupil">
-      <button type="button" class="segmented-btn px-3" data-set-all="suggested">Use suggestions</button>
-      <button type="button" class="segmented-btn px-3" data-set-all="PROMOTE">All {% if review.next_class %}promote{% else %}graduate{% endif %}</button>
+    <div class="join" role="group" aria-label="Set every pupil">
+      <button type="button" class="join-item btn btn-subtle btn-sm" data-set-all="suggested">Use suggestions</button>
+      <button type="button" class="join-item btn btn-subtle btn-sm" data-set-all="PROMOTE">All {% if review.next_class %}promote{% else %}graduate{% endif %}</button>
     </div>
     {% endif %}
   </header>
 
   {% if review.pending and not review.can_apply %}
-  <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 small" role="status"><i class="bi bi-lock me-1" aria-hidden="true"></i>{{ review.closed_reason }} Averages only include results entered so far.</div>
+  <div class="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:px-6" role="status"><i class="bi bi-lock mt-0.5" aria-hidden="true"></i><span>{{ review.closed_reason }} Averages only include results entered so far.</span></div>
   {% endif %}
   {% if errors %}
-  <div class="alert alert-danger rounded-0 border-0 border-bottom mb-0" role="alert" tabindex="-1" id="form-errors">
-    <ul class="mb-0 small">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  <div class="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 sm:px-6" role="alert" tabindex="-1" id="form-errors">
+    <ul class="list-disc space-y-0.5 pl-5">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
 
   {% if review.rows %}
-  <ul class="list-unstyled mb-0">
+  <ul class="divide-y divide-hairline">
     {% for row in review.rows %}
-    <li class="promo-row">
-      <div class="min-w-0 flex-grow-1">
-        <a class="fw-semibold text-decoration-none" href="{{ row.student.get_absolute_url }}">{{ row.student.full_name }}</a>
-        <span class="mono small text-body-secondary ms-1">{{ row.student.student_id }}</span>
-        <span class="small text-body-secondary d-block">
-          {% if row.average is not None %}Session average <span class="figure text-body">{{ row.average|score }}</span> · {% endif %}{{ row.reason }}
+    <li class="panel-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
+      <div class="min-w-0 flex-1">
+        <a class="font-semibold hover:underline" href="{{ row.student.get_absolute_url }}">{{ row.student.full_name }}</a>
+        <span class="ml-1 font-mono text-xs text-muted">{{ row.student.student_id }}</span>
+        <span class="block text-sm text-muted">
+          {% if row.average is not None %}Session average <span class="figure text-base-content">{{ row.average|score }}</span> · {% endif %}{{ row.reason }}
         </span>
       </div>
       {% if row.decided %}
         {% with o=row.enrollment.outcome %}
-        <span class="badge {% if o == 'REPEATED' %}badge-soft-warning{% else %}badge-soft-success{% endif %}">{{ row.enrollment.get_outcome_display }}</span>
+        <span class="badge badge-soft badge-sm font-medium {% if o == 'REPEATED' %}badge-warning{% else %}badge-success{% endif %}">{{ row.enrollment.get_outcome_display }}</span>
         {% endwith %}
       {% else %}
         {% with chosen_value=chosen|get_item:row.enrollment.id %}
-        <fieldset class="decision" data-suggested="{{ row.suggestion|default:'' }}"{% if not review.can_apply %} disabled{% endif %}>
-          <legend class="visually-hidden">Decision for {{ row.student.full_name }}</legend>
-          <input class="btn-check" type="radio" name="d_{{ row.enrollment.uuid }}" id="p_{{ row.enrollment.uuid }}" value="PROMOTE"
+        <fieldset class="decision flex w-full shrink-0 gap-1.5 disabled:opacity-75 sm:w-auto" data-suggested="{{ row.suggestion|default:'' }}"{% if not review.can_apply %} disabled{% endif %}>
+          <legend class="sr-only">Decision for {{ row.student.full_name }}</legend>
+          <input class="peer/p sr-only" type="radio" name="d_{{ row.enrollment.uuid }}" id="p_{{ row.enrollment.uuid }}" value="PROMOTE"
                  {% if chosen_value == 'PROMOTE' or not chosen_value and row.suggestion == 'PROMOTE' %}checked{% endif %}>
-          <label class="btn btn-sm decision-promote" for="p_{{ row.enrollment.uuid }}">{% if review.next_class %}Promote{% else %}Graduate{% endif %}</label>
-          <input class="btn-check" type="radio" name="d_{{ row.enrollment.uuid }}" id="r_{{ row.enrollment.uuid }}" value="REPEAT"
+          <label class="btn btn-subtle btn-sm min-w-24 flex-1 peer-checked/p:border-success peer-checked/p:bg-success peer-checked/p:text-success-content peer-focus-visible/p:outline-3 peer-focus-visible/p:outline-offset-2 peer-focus-visible/p:outline-amber-500 sm:flex-none" for="p_{{ row.enrollment.uuid }}">{% if review.next_class %}Promote{% else %}Graduate{% endif %}</label>
+          <input class="peer/r sr-only" type="radio" name="d_{{ row.enrollment.uuid }}" id="r_{{ row.enrollment.uuid }}" value="REPEAT"
                  {% if chosen_value == 'REPEAT' or not chosen_value and row.suggestion == 'REPEAT' %}checked{% endif %}>
-          <label class="btn btn-sm decision-repeat" for="r_{{ row.enrollment.uuid }}">Repeat</label>
+          <label class="btn btn-subtle btn-sm min-w-24 flex-1 peer-checked/r:border-warning peer-checked/r:bg-warning peer-checked/r:text-warning-content peer-focus-visible/r:outline-3 peer-focus-visible/r:outline-offset-2 peer-focus-visible/r:outline-amber-500 sm:flex-none" for="r_{{ row.enrollment.uuid }}">Repeat</label>
         </fieldset>
         {% endwith %}
       {% endif %}
@@ -70,21 +70,21 @@
     {% endfor %}
   </ul>
   {% else %}
-  <div class="panel-body text-center py-5"><p class="mb-0">No pupils were in {{ review.school_class.name }} in {{ session }}.</p></div>
+  {% include "components/empty_state.html" with icon="bi-people" message="No pupils were in this class in the selected session." only %}
   {% endif %}
 
-  <footer class="panel-footer">
+  <footer class="panel-footer sticky bottom-0 z-10">
     {% if review.pending and review.can_apply %}
-      <span class="small text-body-secondary" id="decision-summary" aria-live="polite"></span>
+      <span class="text-sm text-muted" id="decision-summary" aria-live="polite"></span>
       <button type="submit" class="btn btn-primary">Confirm {{ review.pending|length }} pupil{{ review.pending|length|pluralize }}</button>
     {% elif review.pending %}
-      <span class="small text-body-secondary">Preview only. Confirming opens in Third Term.</span>
-      <a class="btn btn-outline-primary" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
+      <span class="text-sm text-muted">Preview only. Confirming opens in Third Term.</span>
+      <a class="btn btn-subtle" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
     {% else %}
-      <span class="small text-body-secondary">{% if review.can_undo %}Promotion confirmed. You can undo it until the {{ review.next_year }} session starts.{% elif review.undo_reason %}{{ review.undo_reason }}{% else %}Promotion for this class is complete.{% endif %}</span>
-      <span class="d-flex gap-2">
-        {% if review.can_undo %}<button type="submit" form="undo-form" class="btn btn-outline-danger">Undo promotion</button>{% endif %}
-        <a class="btn btn-outline-primary" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
+      <span class="text-sm text-muted">{% if review.can_undo %}Promotion confirmed. You can undo it until the {{ review.next_year }} session starts.{% elif review.undo_reason %}{{ review.undo_reason }}{% else %}Promotion for this class is complete.{% endif %}</span>
+      <span class="flex gap-2">
+        {% if review.can_undo %}<button type="submit" form="undo-form" class="btn btn-outline btn-error">Undo promotion</button>{% endif %}
+        <a class="btn btn-subtle" href="{% url 'students:promotion' %}?session={{ session }}">Back to all classes</a>
       </span>
     {% endif %}
   </footer>

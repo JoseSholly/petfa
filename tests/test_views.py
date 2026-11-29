@@ -281,7 +281,9 @@ def test_query_counts_do_not_grow(
 def test_score_save_query_count(auth_client, scheme, primary3, make_students, django_assert_max_num_queries, size):
     students = make_students(primary3, size)
     data = {f"s_{s.uuid.hex}_{c.uuid.hex}": "5" for s in students for c in scheme.components.all()}
-    with django_assert_max_num_queries(14):
+    # 14 for the save itself + 2 for the merged audit event (find the latest one, then insert/update it).
+    # The bound is the same for 1 and 30 pupils: no per-pupil queries.
+    with django_assert_max_num_queries(16):
         response = auth_client.post(reverse("assessments:scores", args=[scheme.uuid]), data)
     assert response.status_code == 302
     assert StudentScore.objects.count() == size * 4

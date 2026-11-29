@@ -1,39 +1,38 @@
 {% extends "base.html" %}
 {% block title %}Report cards{% endblock %}
 {% block content %}
-<div class="page-header"><div><p class="page-kicker">Results</p><h1>Report cards</h1></div></div>
+<header class="page-header"><div><p class="eyebrow mb-1">Results</p><h1 class="page-title">Report cards</h1></div></header>
 {% if classes %}
-<form method="get" class="card panel" style="max-width: 40rem">
+<form method="get" class="panel max-w-2xl">
   <header class="panel-header"><h2 class="panel-title">Choose a class and term</h2></header>
   <div class="panel-body">
-    <div class="row g-3">
-      <div class="col-12">
-        <label class="form-label" for="rc-class">Class</label>
-        <select id="rc-class" name="school_class" class="form-select" required>
+    <div class="grid grid-cols-2 gap-4">
+      <div class="col-span-2">
+        <label class="field-label" for="rc-class">Class</label>
+        <select id="rc-class" name="school_class" class="select w-full" required>
           {% for c in classes %}<option value="{{ c.uuid }}"{% if c.uuid|stringformat:'s' == selected_class %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-6">
-        <label class="form-label" for="rc-session">Session</label>
-        <select id="rc-session" name="session" class="form-select">
+      <div>
+        <label class="field-label" for="rc-session">Session</label>
+        <select id="rc-session" name="session" class="select w-full">
           {% for s in sessions %}<option value="{{ s }}"{% if s == session %} selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-6">
-        <label class="form-label" for="rc-term">Term</label>
-        <select id="rc-term" name="term" class="form-select">
+      <div>
+        <label class="field-label" for="rc-term">Term</label>
+        <select id="rc-term" name="term" class="select w-full">
           {% for v, l in terms %}<option value="{{ v }}"{% if v == term %} selected{% endif %}>{{ l }}</option>{% endfor %}
         </select>
       </div>
     </div>
-    <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>The Third Term report is cumulative: it shows every term of the session and the promotion outcome.</p>
+    <p class="mt-4 flex items-start gap-2 text-sm text-muted"><i class="bi bi-info-circle mt-0.5" aria-hidden="true"></i>The Third Term report is cumulative: it shows every term of the session and the promotion outcome.</p>
   </div>
-  <footer class="panel-footer justify-content-end"><button class="btn btn-primary" type="submit">Open report cards</button></footer>
+  <footer class="panel-footer justify-end"><button class="btn btn-primary w-full sm:w-auto" type="submit">Open report cards</button></footer>
 </form>
 {% else %}
-<div class="card panel" style="max-width: 40rem"><div class="panel-body text-center py-5">
-  <i class="bi bi-journal-x fs-1 text-body-secondary" aria-hidden="true"></i>
-  <p class="mt-2 mb-0">Report cards are available to class teachers. You're not class teacher of any class yet.</p>
-</div></div>
+<section class="panel max-w-2xl">
+  {% include "components/empty_state.html" with icon="bi-journal-x" message="Report cards are available to class teachers." detail="You're not class teacher of any class yet. Ask the school administrator to assign you." only %}
+</section>
 {% endif %}
 {% endblock %}

@@ -10,7 +10,7 @@ A small, server-rendered Django app for a Nigerian primary school (Creche → Pr
 
 It works on phones and laptops.
 
-**Stack:** Python 3.13 · Django 5.2 · Django templates · Bootstrap 5.3 · HTMX 2 · SQLite. Everything is managed with [uv](https://docs.astral.sh/uv/). Bootstrap, Bootstrap Icons and HTMX are vendored in `static/vendor/`, so the app works offline.
+**Stack:** Python 3.13 · Django 5.2 · Django templates · Tailwind CSS 4 + daisyUI 5 · HTMX 2 · Alpine.js 3 · SQLite. Everything is managed with [uv](https://docs.astral.sh/uv/), with no Node.js needed. HTMX, Alpine.js, Bootstrap Icons and the fonts are vendored in `static/vendor/`, and the compiled stylesheet is committed, so the app works offline.
 
 ## Quick start
 
@@ -34,7 +34,7 @@ uv run python manage.py seed_demo --with-scheme --with-results --with-staff
 uv run python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and creates 6 sample Primary 3 pupils. `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
+Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and tops every class up to 50 pupils (450 in all, with the same generated names each run). `--with-scheme` sets up a 10/10/10/70 Mathematics scheme. `--with-results` adds sample scores for the Primary 3 pupils: three terms of 2025/2026 (in Primary 2) and the first term of 2026/2027, so the student profile has history to show. The nine classes are always created by a data migration.
 
 ## Report cards
 
@@ -73,7 +73,7 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
   - **off by default:** register students, edit students, set up assessments
 
   Staff abilities only ever apply inside their own assignments.
-- **Settings → Audit log** records sensitive actions: staff, passwords, assignments, permissions, promotion and subjects.
+- **Settings → Audit log** (Admins only, 50 events per page) records sign-ins and failed sign-in attempts, student registrations and edits (with the fields changed), score entry, staff, passwords, assignments, permissions, promotion and subjects. Score saves by one person on one score sheet within 30 minutes are merged into a single event with running counts.
 - **The Django admin** (`/admin/`, styled with Jazzmin) is **Admins only**. Staff accounts are created in the app, not the admin.
 
 **Security model**, enforced on the server, not by hiding buttons:
@@ -113,8 +113,29 @@ uv run ruff check
 uv run ruff format
 ```
 
+## Styles (Tailwind CSS + daisyUI)
+
+The stylesheet source is `static/src/app.css`. It holds the daisyUI theme (`petfa`), the fonts and a few shared components such as panels, grades and the score grid. The compiled, minified `static/css/app.css` is committed, so running or deploying the app needs no build step.
+
+After you change a template, a script or the source CSS, rebuild:
+
+```bash
+uv run python manage.py tailwind
+```
+
+While you work, rebuild on every save:
+
+```bash
+uv run python manage.py tailwind --watch
+```
+
+The command uses the standalone Tailwind CLI, which `pytailwindcss` (a dev dependency) downloads once into the virtualenv. daisyUI is vendored as `static/src/vendor/daisyui*.mjs`, so there's no Node.js or npm. Shared template pieces live in `templates/components/` (field, form errors, toasts, empty state, pagination, sidebar, status badge). Forms are styled in `apps/core/forms.StyledFormMixin` and `django-widget-tweaks`.
+
+## Continuous integration
+
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`. It runs:
 - the ruff lint and format checks
+- a check that `static/css/app.css` matches its sources
 - Django's system checks
 - a check that no migrations are missing
 - the full test suite
@@ -124,7 +145,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 1. **Students → Register student.** Choose a class, here Primary 3, and the admission session. The student gets a PETFA student ID automatically (see below).
 2. **Subjects → New subject.** Tick the classes that take it. You can also add subjects from a class page.
 3. **Assessments → Set up assessment.** Pick the class, subject, academic year and term. Set the number of tests and each test's maximum mark; the examination mark updates live (100 − tests). The server checks the scheme again when you save.
-4. **Enter scores.** Use the grid for the whole class: Enter moves to the next box, totals and grades update as you type, and everything saves with one button. On phones, switch to *One student* mode.
+4. **Enter scores.** Use the grid for the whole class. *Find a student* filters the rows by name or ID, and Enter jumps to the first match. Totals and grades update as you type. Each score saves as soon as you leave its box (or press Enter), and the server checks the whole sheet each time. A box with an impossible mark is highlighted, and nothing saves until it's fixed. The *Save* button saves anything still pending. On phones, switch to *One student* mode.
 5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
 6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
 
@@ -177,10 +198,12 @@ The **admission number** is now optional. It holds the school's own number (e.g.
 ## Design notes
 
 - **Look and feel:**
-  - Neutral canvas, white bordered panels, black pill buttons, monospace figures, and one warm accent (orange) for data.
+  - Warm off-white canvas, white panels split by hairline dividers rather than nested cards, ink-black primary buttons, tabular figures, and one burnt-orange accent for data.
+  - Type: Source Serif 4 for page titles, Inter for everything else.
+  - The theme and shared components are in `static/src/app.css`. Each page header has at most one primary button.
   - Sidebar sections: Overview, Records, Assessment and Manage. The top bar has a ⌘K / Ctrl K search and quick actions.
   - The dashboard's activity chart is SVG drawn on the server (`apps/core/charts.py`), with a hover tooltip and a line/bar toggle. No chart library is needed.
-- **Landing page** (`templates/landing.html`, `static/css/landing.css`): a centred hero with a username field that opens the sign-in page pre-filled. Example product cards float around it, joined by dashed lines on wide screens and stacked on phones.
+- **Landing page** (`templates/landing.html`): copy on the left with an email field that opens the sign-in page pre-filled, and a static score-sheet preview on the right, built from the same components as the app.
 
 - **Layout:** `config/` holds the settings. The domain apps are `apps/students`, `apps/academics` (classes, subjects, class–subject links), `apps/assessments` (schemes, components, scores, results) and `apps/core` (dashboard, base model, shared helpers).
 - **Service classes hold the business logic.** Views stay thin. The services are:

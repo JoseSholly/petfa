@@ -1,0 +1,262 @@
+/* PETFA design system: Tailwind CSS 4 + daisyUI 5.
+   Source file. Build with `uv run python manage.py tailwind` → static/css/app.css (committed).
+   Visual language: warm off-white canvas, white panels with hairline borders, ink-black primary actions,
+   one burnt-orange accent for data. Tabular figures everywhere. */
+
+@import "tailwindcss" source(none);
+@source "../../templates";
+@source "../js";
+/* Python files that emit CSS classes: form widgets, template tags and HTMX snippets */
+@source "../../apps/**/forms.py";
+@source "../../apps/core/templatetags/ui.py";
+@source "../../apps/students/views.py";
+
+@plugin "./vendor/daisyui.mjs" {
+  themes: false;
+  exclude: properties, radialprogress, aura;
+  logs: false;
+}
+
+@plugin "./vendor/daisyui-theme.mjs" {
+  name: "petfa";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #fefefc;
+  --color-base-200: #f6f5f1;
+  --color-base-300: #e6e3dc;
+  --color-base-content: #1c1b19;
+  --color-primary: #1c1b19;
+  --color-primary-content: #fafaf8;
+  --color-secondary: #57534e;
+  --color-secondary-content: #fafaf9;
+  --color-accent: #c2410c;
+  --color-accent-content: #fffbf7;
+  --color-neutral: #2b2926;
+  --color-neutral-content: #f5f5f4;
+  --color-info: #1d4ed8;
+  --color-info-content: #eff6ff;
+  --color-success: #15803d;
+  --color-success-content: #f0fdf4;
+  --color-warning: #b45309;
+  --color-warning-content: #fffbeb;
+  --color-error: #b91c1c;
+  --color-error-content: #fef2f2;
+
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+
+  --border: 1px;
+
+  --depth: 0;
+  --noise: 0;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../vendor/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Source Serif 4 Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url("../vendor/fonts/source-serif-4-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --color-muted: #5f5c57; /* 6.3:1 on base-100, 5.8:1 on base-200 */
+  --color-hairline: #e6e3dc;
+  --color-accent-soft: #fff1e8;
+  --color-accent-ink: #9a3412;
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply min-h-screen bg-base-200 font-sans text-base-content antialiased;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  a { text-underline-offset: 0.18em; }
+  [x-cloak] { display: none !important; }
+  /* Prevent iOS zoom on focus */
+  @media (max-width: 767.98px) {
+    .input, .select, .textarea { font-size: 1rem; }
+  }
+  input[type="date"]:not([disabled]):not([readonly]) { cursor: pointer; }
+  input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
+  abbr[title] { text-decoration: none; }
+}
+
+/* ---------- Primitives shared by every page ---------- */
+@layer components {
+  /* Small uppercase label above titles and in data lists */
+  .eyebrow { @apply text-[0.6875rem] font-semibold tracking-[0.12em] text-muted uppercase; }
+
+  /* Page title: editorial serif, tight tracking */
+  .page-title { @apply font-serif text-[1.75rem] leading-tight font-semibold tracking-tight md:text-[2rem]; }
+
+  /* Panel: the one bordered container. Sections inside are split by hairlines, not nested cards. */
+  .panel { @apply overflow-hidden rounded-box border border-hairline bg-base-100; }
+  .panel-header { @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-hairline px-4 py-4 sm:px-6; }
+  .panel-title { @apply text-base font-semibold tracking-tight; }
+  .panel-meta { @apply text-sm text-muted; }
+  .panel-body { @apply px-4 py-5 sm:px-6; }
+  .panel-footer { @apply flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-base-200/60 px-4 py-3 sm:px-6; }
+  .panel-row { @apply px-4 py-3.5 sm:px-6; }
+
+  /* Field label used by components/field.html and hand-written fields */
+  .field-label { @apply mb-1.5 block text-sm font-medium; }
+  .field-help { @apply mt-1.5 text-[0.8125rem] leading-snug text-muted; }
+  .field-error { @apply mt-1.5 text-[0.8125rem] font-medium text-error; }
+
+  /* Figures: tabular, medium weight */
+  .figure { @apply font-medium tabular-nums; }
+
+  /* Grades: colour + always the letter, never colour alone */
+  .grade { @apply inline-flex min-w-8 items-center justify-center rounded-md px-2 py-0.5 text-sm font-bold; }
+  .grade-good { @apply bg-green-100 text-green-900; }
+  .grade-mid { @apply bg-amber-100 text-amber-900; }
+  .grade-low { @apply bg-red-100 text-red-900; }
+  .grade-none { @apply bg-stone-200 text-stone-700; }
+
+  /* Chips: small tags for classes and subjects */
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-base-200 px-2.5 py-0.5 text-xs font-medium text-base-content/85 ring-1 ring-hairline ring-inset; }
+  .chip-strong { @apply bg-neutral text-neutral-content ring-neutral; }
+  .chip-warn { @apply bg-amber-100 text-amber-900 ring-amber-200; }
+
+  /* Initials avatar (letters, no image) */
+  .initials { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-base-300/70 text-sm font-semibold text-base-content; }
+  .initials-sm { @apply size-8 text-xs; }
+  .initials-lg { @apply size-16 text-xl; }
+
+  .brand-mark { @apply inline-flex size-9 shrink-0 items-center justify-center rounded-[0.6rem] bg-primary text-[0.75rem] font-extrabold tracking-wide text-primary-content; }
+
+  /* Horizontal bar rows (class sizes, grade distribution) */
+  .bar-row { @apply grid grid-cols-[minmax(0,7.5rem)_minmax(3rem,1fr)_2rem] items-center gap-2 text-sm; }
+  .bar-track { @apply h-2 overflow-hidden rounded-full bg-base-300/60; }
+  .bar-fill { @apply h-full rounded-full bg-accent; }
+  .bar-fill.grade-good { @apply bg-green-600; }
+  .bar-fill.grade-mid { @apply bg-amber-600; }
+  .bar-fill.grade-low { @apply bg-red-600; }
+
+  /* Definition grid with hairline cells (student/staff details) */
+  .detail-grid { @apply m-0 grid grid-cols-2 gap-px bg-hairline md:grid-cols-4; }
+  .detail-grid > div { @apply min-w-0 bg-base-100 px-4 py-3.5 sm:px-6; }
+  .detail-grid dt { @apply mb-1 text-[0.6875rem] font-semibold tracking-[0.12em] text-muted uppercase; }
+  .detail-grid dd { @apply m-0 break-words; }
+
+  /* HTMX request indicator: thin bar that only shows while a request runs */
+  .htmx-indicator { @apply opacity-0 transition-opacity duration-150; }
+  .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { @apply opacity-100; }
+}
+
+/* ---------- Utilities that refine daisyUI components ---------- */
+
+/* Secondary action: white with a hairline border. Primary stays ink-black (one per header). */
+@utility btn-subtle {
+  --btn-bg: var(--color-base-100);
+  --btn-fg: var(--color-base-content);
+  --btn-border: var(--color-base-300);
+  --btn-shadow: 0 1px 0 0 rgb(28 27 25 / 0.04);
+  &:hover { --btn-bg: var(--color-base-200); --btn-border: #d3cfc6; }
+}
+
+/* Page header: kicker + serif title on the left, actions on the right (full-width on phones) */
+@utility page-header { @apply mb-6 flex flex-wrap items-end justify-between gap-4; }
+@utility page-actions { @apply flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none; }
+
+/* Sidebar link: active state comes from aria-current="page" set by the nav_active tag */
+@utility nav-link {
+  @apply flex min-h-10 w-full items-center gap-3 rounded-field px-2.5 text-[0.9375rem] font-medium text-base-content/80 transition-colors duration-150 hover:bg-base-200 hover:text-base-content active:bg-base-300/60;
+  & i { @apply text-[1.05rem] text-muted; }
+  &[aria-current="page"] { @apply bg-base-200 font-semibold text-base-content shadow-[inset_2px_0_0_var(--color-accent)]; }
+  &[aria-current="page"] i { @apply text-base-content; }
+}
+
+/* Settings tabs: underline style, active via aria-current */
+@utility tab-link {
+  @apply -mb-px border-b-2 border-transparent py-2.5 text-sm font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:text-base-content;
+  &[aria-current="page"] { @apply border-base-content text-base-content; }
+}
+
+/* ---------- Dashboard activity chart ---------- */
+@layer components {
+  .panel-chart { @apply relative min-h-64 border-t border-hairline pt-10 pr-3 lg:border-t-0 lg:border-l; }
+  .panel-chart svg { @apply block h-52 w-full overflow-visible; }
+  .panel-chart[data-mode="line"] .chart-bar-mode, .panel-chart[data-mode="bar"] .chart-line-mode { display: none; }
+  .chart-dot { @apply pointer-events-none absolute -mt-[0.35rem] -ml-[0.35rem] size-[0.7rem] rounded-full bg-accent ring-3 ring-base-100; }
+  .chart-tooltip { @apply pointer-events-none absolute flex flex-col gap-0.5 rounded-lg border border-hairline bg-base-100 px-3 py-2 text-[0.8125rem] whitespace-nowrap shadow-sm; }
+}
+
+/* ---------- Score grid: table on wide screens, one student at a time on phones ---------- */
+@layer components {
+  .score-grid-wrap { @apply max-h-[70vh] overflow-auto rounded-box border border-hairline bg-base-100; }
+  .score-grid { @apply m-0 border-separate border-spacing-0; }
+  .score-grid thead th { @apply sticky top-0 z-[3] bg-base-200; }
+  .score-grid .col-student { @apply sticky left-0 z-[2] max-w-56 min-w-40 bg-base-100 shadow-[1px_0_0_var(--color-hairline)]; }
+  .score-grid thead .col-student { @apply z-[4] bg-base-200; }
+  .score-input { @apply mx-auto max-w-[5.5rem] min-w-[4.25rem] px-1 text-center; appearance: textfield; -moz-appearance: textfield; }
+  .score-input::-webkit-outer-spin-button, .score-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  .card-nav { display: none; }
+  .grid-mode-cards .card-nav { display: flex; }
+  .grid-mode-cards .score-grid-wrap { max-height: none; overflow: visible; }
+  .grid-mode-cards .score-grid, .grid-mode-cards .score-grid tbody, .grid-mode-cards .score-grid tr,
+  .grid-mode-cards .score-grid th, .grid-mode-cards .score-grid td { display: block; width: 100%; }
+  .grid-mode-cards .score-grid thead { display: none; }
+  .grid-mode-cards .score-grid tr[data-row] { display: none; padding: 1rem; }
+  .grid-mode-cards .score-grid tr[data-row].is-current { display: block; }
+  .grid-mode-cards .score-grid .col-student { @apply static mb-2 max-w-none border-b border-hairline px-0 pt-0 pb-3 shadow-none; }
+  .grid-mode-cards .score-grid .card-counter { display: inline !important; }
+  .grid-mode-cards .score-grid td { @apply flex flex-wrap items-center justify-between gap-4 border-0 px-0 py-2 text-left!; }
+  .grid-mode-cards .score-grid td::before { content: attr(data-label); font-weight: 600; }
+  .grid-mode-cards .score-grid td.row-total::before { content: "Total (/100)"; }
+  .grid-mode-cards .score-grid td:last-child::before { content: "Grade"; }
+  .grid-mode-cards .score-input { @apply m-0 max-w-28 text-lg; }
+  .grid-mode-cards .score-grid td .field-error { flex-basis: 100%; }
+}
+
+/* ---------- Printable report card: one A4 page per pupil, black on white ---------- */
+@page report { size: A4; margin: 12mm; }
+@layer components {
+  .report-card {
+    @apply mx-auto mb-4 w-full max-w-[186mm] bg-white p-3.5 text-black shadow sm:p-[10mm];
+    page: report;
+    break-after: page;
+    font-variant-numeric: tabular-nums;
+  }
+  .report-card:last-child { break-after: auto; }
+  .rc-label { @apply text-[9px] font-semibold tracking-[0.1em] text-stone-600 uppercase; }
+  .rc-table { @apply mt-1.5 w-full border-collapse; }
+  .rc-table:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  .rc-table th, .rc-table td { @apply border border-stone-300 px-1.5 py-[5px] text-center text-xs; }
+  .rc-table thead th { @apply bg-stone-100 text-[10.5px] font-semibold tracking-[0.04em] uppercase; }
+  .rc-table tbody th { @apply text-left font-semibold; }
+  .rc-table small { @apply text-[10px] text-stone-600; }
+  @media print {
+    .report-card { @apply m-0 max-w-none p-0 shadow-none; }
+  }
+}
+
+/* ---------- Print ---------- */
+@media print {
+  .no-print, .drawer-side, .app-topbar, .toast { display: none !important; }
+  body { background: #fff; }
+  .app-content { padding: 0 !important; }
+  .panel { border-color: #999; break-inside: avoid; }
+}

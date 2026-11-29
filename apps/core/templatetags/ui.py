@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import template
+from django.utils.safestring import mark_safe
 
 register = template.Library()
 
@@ -47,6 +48,10 @@ def score(value) -> str:
     return text or "0"
 
 
+# A fixed attribute string; marked safe so autoescaping doesn't turn the quotes into &quot;.
+CURRENT = mark_safe('aria-current="page"')
+
+
 @register.simple_tag(takes_context=True)
 def nav_active(context, section: str) -> str:
     request = context.get("request")
@@ -55,11 +60,11 @@ def nav_active(context, section: str) -> str:
         return ""
     name = match.url_name
     if name == "results_index":
-        return 'aria-current="page"' if section == "results" else ""
+        return CURRENT if section == "results" else ""
     app, names = NAV_SECTIONS[section]
     namespace = match.namespace or "core"
     if namespace == app and (names is None or name in names):
-        return 'aria-current="page"'
+        return CURRENT
     return ""
 
 
@@ -76,3 +81,28 @@ def ordinal(value) -> str:
     n = int(value)
     suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
     return f"{n}{suffix}"
+
+
+def _detail_value(value) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, dict):
+        if "class" in value:  # a teaching assignment row
+            subjects = ", ".join(value.get("subjects") or [])
+            role = "class teacher" if value.get("class_teacher") else subjects or "no subjects"
+            return f"{value['class']} ({role})"
+        return ", ".join(f"{k.replace('_', ' ')} {_detail_value(v)}" for k, v in value.items())
+    if isinstance(value, list | tuple):
+        sep = "; " if any(isinstance(v, dict) for v in value) else ", "
+        return sep.join(_detail_value(v) for v in value) or "none"
+    if isinstance(value, str) and value.isidentifier() and "_" in value:  # a field name like first_name
+        return value.replace("_", " ")
+    return str(value)
+
+
+@register.filter
+def audit_detail(detail) -> str:
+    """An audit event's detail dict as one readable line: "Session: 2026/2027 · Classes: Primary 4 (Maths)"."""
+    if not isinstance(detail, dict):
+        return ""
+    return " · ".join(f"{key.replace('_', ' ').capitalize()}: {_detail_value(value)}" for key, value in detail.items())

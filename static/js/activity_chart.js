@@ -41,7 +41,6 @@
       fig.dataset.mode = btn.dataset.chartMode;
       document.querySelectorAll("[data-chart-mode]").forEach(function (b) {
         var on = b === btn;
-        b.classList.toggle("is-active", on);
         b.setAttribute("aria-pressed", on ? "true" : "false");
       });
       dot.hidden = fig.dataset.mode === "bar";

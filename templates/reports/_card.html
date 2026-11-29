@@ -1,30 +1,31 @@
 {% load ui %}
 <article class="report-card" aria-label="Report card for {{ card.student.full_name }}">
-  <header class="rc-head">
-    <span class="rc-mark" aria-hidden="true">PET</span>
-    <div class="rc-school">
-      <strong>{{ SCHOOL_NAME }}</strong>
-      {% if report.settings.school_address %}<span>{{ report.settings.school_address }}</span>{% endif %}
-      {% if report.settings.school_motto %}<em>“{{ report.settings.school_motto }}”</em>{% endif %}
+  <header class="grid grid-cols-[auto_1fr] items-center gap-3 border-b-2 border-black pb-2.5 sm:grid-cols-[auto_1fr_auto]">
+    <span class="grid size-11 place-items-center rounded-[10px] bg-black text-[13px] font-extrabold text-white" aria-hidden="true">PET</span>
+    <div class="flex flex-col">
+      <strong class="font-serif text-lg tracking-wide">{{ SCHOOL_NAME }}</strong>
+      {% if report.settings.school_address %}<span class="text-xs text-stone-600">{{ report.settings.school_address }}</span>{% endif %}
+      {% if report.settings.school_motto %}<em class="text-xs text-stone-600">“{{ report.settings.school_motto }}”</em>{% endif %}
     </div>
-    <div class="rc-title">
-      <span class="rc-kicker">Report card</span>
-      <strong>{{ report.term_label }}</strong>
+    <div class="col-span-2 flex flex-col sm:col-span-1 sm:text-right">
+      <span class="text-[10px] font-semibold tracking-[0.14em] text-stone-600 uppercase">Report card</span>
+      <strong class="text-[15px]">{{ report.term_label }}</strong>
       <span>{{ report.academic_year }} session</span>
     </div>
   </header>
 
-  <dl class="rc-pupil">
-    <div><dt>Pupil</dt><dd>{{ card.student.full_name }}</dd></div>
-    <div><dt>Student ID</dt><dd class="mono">{{ card.student.student_id }}</dd></div>
-    <div><dt>Class</dt><dd>{{ report.school_class.name }}</dd></div>
-    <div><dt>{% if report.cumulative %}Session average{% else %}Average{% endif %}</dt><dd>{% if card.has_results %}<span class="mono">{{ card.average|score }}</span> · {{ card.grade.grade }} ({{ card.grade.remark }}){% else %}—{% endif %}</dd></div>
-    <div><dt>Position</dt><dd>{% if card.position %}{{ card.position|ordinal }} of {{ card.out_of }}{% else %}—{% endif %}</dd></div>
-    {% if not report.cumulative %}<div><dt>Total</dt><dd class="mono">{{ card.total|score }}</dd></div>{% endif %}
+  <dl class="my-2.5 grid grid-cols-2 gap-px border border-stone-300 bg-stone-300 sm:grid-cols-3">
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">Pupil</dt><dd class="mt-0.5 font-semibold">{{ card.student.full_name }}</dd></div>
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">Student ID</dt><dd class="mt-0.5 font-mono font-semibold">{{ card.student.student_id }}</dd></div>
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">Class</dt><dd class="mt-0.5 font-semibold">{{ report.school_class.name }}</dd></div>
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">{% if report.cumulative %}Session average{% else %}Average{% endif %}</dt><dd class="mt-0.5 font-semibold">{% if card.has_results %}<span class="tabular-nums">{{ card.average|score }}</span> · {{ card.grade.grade }} ({{ card.grade.remark }}){% else %}—{% endif %}</dd></div>
+    <div class="bg-white px-2 py-1.5"><dt class="rc-label">Position</dt><dd class="mt-0.5 font-semibold">{% if card.position %}{{ card.position|ordinal }} of {{ card.out_of }}{% else %}—{% endif %}</dd></div>
+    {% if not report.cumulative %}<div class="bg-white px-2 py-1.5"><dt class="rc-label">Total</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ card.total|score }}</dd></div>{% else %}<div class="bg-white" aria-hidden="true"></div>{% endif %}
   </dl>
 
+  <div class="overflow-x-auto print:overflow-visible">
   <table class="rc-table" tabindex="0" aria-label="Subject results for {{ card.student.full_name }}">
-    <caption class="visually-hidden">Subject results</caption>
+    <caption class="sr-only">Subject results</caption>
     {% if report.cumulative %}
     <thead><tr><th scope="col">Subject</th><th scope="col">1st term</th><th scope="col">2nd term</th><th scope="col">3rd term</th><th scope="col">Average</th><th scope="col">Class avg</th><th scope="col">Pos.</th><th scope="col">Grade</th></tr></thead>
     <tbody>
@@ -32,7 +33,7 @@
       <tr>
         <th scope="row">{{ line.subject.name }}</th>
         <td>{{ line.term_totals.FIRST|score }}</td><td>{{ line.term_totals.SECOND|score }}</td><td>{{ line.term_totals.THIRD|score }}</td>
-        <td class="strong">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
+        <td class="font-bold">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
         <td>{{ line.position|ordinal|default:"—" }}</td><td>{% if line.grade %}{{ line.grade.grade }} <small>{{ line.grade.remark }}</small>{% else %}—{% endif %}</td>
       </tr>
     {% endfor %}
@@ -45,22 +46,23 @@
         <th scope="row">{{ line.subject.name }}{% if line.total is not None and not line.complete %} <small>(incomplete)</small>{% endif %}</th>
         <td>{{ line.tests|score }}<small>/{{ line.tests_max }}</small></td>
         <td>{{ line.exam|score }}<small>/{{ line.exam_max }}</small></td>
-        <td class="strong">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
+        <td class="font-bold">{{ line.total|score }}</td><td>{{ line.class_average|score }}</td>
         <td>{{ line.position|ordinal|default:"—" }}</td><td>{% if line.grade %}{{ line.grade.grade }} <small>{{ line.grade.remark }}</small>{% else %}—{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
     {% endif %}
   </table>
-
-  <p class="rc-key"><strong>Grading:</strong> {% for range, grade, remark in report.grading.ranges %}{{ grade }} {{ range }} ({{ remark }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
-
-  <div class="rc-remarks">
-    <div><span class="rc-label">Class teacher's remark</span><p>{{ card.teacher_remark|default:"—" }}</p><span class="rc-sign">Signature ______________________</span></div>
-    <div><span class="rc-label">Head teacher's remark</span><p>{{ card.head_remark|default:"—" }}</p><span class="rc-sign">{{ report.settings.head_teacher_name|default:"Head teacher" }} ______________________</span></div>
   </div>
 
-  <footer class="rc-foot">
+  <p class="my-2 text-[10.5px] text-stone-600"><strong>Grading:</strong> {% for range, grade, remark in report.grading.ranges %}{{ grade }} {{ range }} ({{ remark }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
+
+  <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2 print:grid-cols-2">
+    <div class="flex min-h-[30mm] flex-col border border-stone-300 p-2"><span class="rc-label">Class teacher's remark</span><p class="mt-1 mb-2 flex-1">{{ card.teacher_remark|default:"—" }}</p><span class="text-[11px] text-stone-600">Signature ______________________</span></div>
+    <div class="flex min-h-[30mm] flex-col border border-stone-300 p-2"><span class="rc-label">Head teacher's remark</span><p class="mt-1 mb-2 flex-1">{{ card.head_remark|default:"—" }}</p><span class="text-[11px] text-stone-600">{{ report.settings.head_teacher_name|default:"Head teacher" }} ______________________</span></div>
+  </div>
+
+  <footer class="mt-2.5 flex flex-wrap justify-between gap-2 border-t border-stone-300 pt-2 text-xs">
     {% if report.cumulative %}<span><strong>Promotion:</strong> {{ card.outcome|default:"To be confirmed" }}</span>{% endif %}
     {% if report.settings.next_term_begins %}<span><strong>Next term begins:</strong> {{ report.settings.next_term_begins|date:"l, j F Y" }}</span>{% endif %}
   </footer>

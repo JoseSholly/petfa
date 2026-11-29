@@ -1,48 +1,54 @@
 {% extends "base.html" %}
 {% load ui %}
 {% block title %}Remarks · {{ report.school_class.name }}{% endblock %}
-{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
-  <li class="breadcrumb-item"><a href="{% url 'reports:index' %}">Report cards</a></li>
-  <li class="breadcrumb-item"><a href="{% url 'reports:class' report.school_class.uuid %}{{ qs }}">{{ report.school_class.name }}</a></li>
-  <li class="breadcrumb-item active" aria-current="page">Remarks</li>
-</ol></nav>{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul>
+  <li><a href="{% url 'reports:index' %}">Report cards</a></li>
+  <li><a href="{% url 'reports:class' report.school_class.uuid %}{{ qs }}">{{ report.school_class.name }}</a></li>
+  <li><span aria-current="page">Remarks</span></li>
+</ul></nav>{% endblock %}
 {% block content %}
-<div class="page-header">
-  <div><p class="page-kicker">{{ report.term_label }} · {{ report.academic_year }}</p><h1>Remarks · {{ report.school_class.name }}</h1></div>
-</div>
-<form method="post" class="card panel">
+<header class="page-header">
+  <div><p class="eyebrow mb-1">{{ report.term_label }} · {{ report.academic_year }}</p><h1 class="page-title">Remarks · {{ report.school_class.name }}</h1></div>
+</header>
+<form method="post" class="panel">
   {% csrf_token %}
   <input type="hidden" name="session" value="{{ report.academic_year }}">
   <input type="hidden" name="term" value="{{ report.term }}">
-  <header class="panel-header flex-wrap">
-    <p class="small text-body-secondary mb-0">Each box starts with a remark suggested from the pupil's grade. Edit it or leave it as it is.{% if not is_admin %} The head teacher's remark is added by the administrator.{% endif %}</p>
+  <header class="panel-header">
+    <p class="max-w-prose text-sm text-muted">Each box starts with a remark suggested from the pupil's grade. Edit it or leave it as it is.{% if not is_admin %} The head teacher's remark is added by the administrator.{% endif %}</p>
   </header>
-  <ul class="list-unstyled mb-0">
+  <ul class="divide-y divide-hairline">
     {% for card in report.cards %}
     {% with key=card.student.uuid.hex %}
-    <li class="remark-row">
-      <div class="remark-who">
-        <span class="fw-semibold">{{ card.student.full_name }}</span>
-        <span class="small text-body-secondary d-block">
-          {% if card.has_results %}Average <span class="figure">{{ card.average|score }}</span> · <span class="grade {{ card.grade|grade_class }}">{{ card.grade.grade }}</span> · {{ card.position|ordinal }} of {{ card.out_of }}{% else %}No results yet{% endif %}
+    <li class="grid grid-cols-1 gap-3 px-4 py-4 sm:px-6 lg:grid-cols-[16rem_1fr]">
+      <div>
+        <span class="font-semibold">{{ card.student.full_name }}</span>
+        <span class="mt-0.5 block text-sm text-muted">
+          {% if card.has_results %}Average <span class="figure text-base-content">{{ card.average|score }}</span> · <span class="grade {{ card.grade|grade_class }}">{{ card.grade.grade }}</span> · {{ card.position|ordinal }} of {{ card.out_of }}{% else %}No results yet{% endif %}
         </span>
       </div>
-      <div class="remark-fields">
-        <label class="form-label small mb-1" for="t_{{ key }}">Class teacher's remark</label>
-        <textarea class="form-control" id="t_{{ key }}" name="teacher_{{ key }}" rows="2" maxlength="1000">{{ card.teacher_remark }}</textarea>
+      <div class="space-y-3">
+        <div>
+          <label class="field-label text-[0.8125rem]" for="t_{{ key }}">Class teacher's remark</label>
+          <textarea class="textarea w-full leading-relaxed" id="t_{{ key }}" name="teacher_{{ key }}" rows="2" maxlength="1000">{{ card.teacher_remark }}</textarea>
+        </div>
         {% if is_admin %}
-        <label class="form-label small mb-1 mt-2" for="h_{{ key }}">Head teacher's remark</label>
-        <textarea class="form-control" id="h_{{ key }}" name="head_{{ key }}" rows="2" maxlength="1000">{{ card.head_remark }}</textarea>
+        <div>
+          <label class="field-label text-[0.8125rem]" for="h_{{ key }}">Head teacher's remark</label>
+          <textarea class="textarea w-full leading-relaxed" id="h_{{ key }}" name="head_{{ key }}" rows="2" maxlength="1000">{{ card.head_remark }}</textarea>
+        </div>
         {% elif card.head_remark %}
-        <p class="small text-body-secondary mt-2 mb-0"><span class="fw-semibold">Head teacher:</span> {{ card.head_remark }}</p>
+        <p class="text-sm text-muted"><span class="font-semibold text-base-content">Head teacher:</span> {{ card.head_remark }}</p>
         {% endif %}
       </div>
     </li>
     {% endwith %}
+    {% empty %}
+    <li>{% include "components/empty_state.html" with icon="bi-people" message="No pupils were in this class in the selected session." only %}</li>
     {% endfor %}
   </ul>
-  <footer class="panel-footer assign-summary-bar justify-content-end">
-    <a class="btn btn-outline-primary" href="{% url 'reports:class' report.school_class.uuid %}{{ qs }}">Cancel</a>
+  <footer class="panel-footer sticky bottom-0 z-10 justify-end">
+    <a class="btn btn-ghost" href="{% url 'reports:class' report.school_class.uuid %}{{ qs }}">Cancel</a>
     <button class="btn btn-primary" type="submit">Save remarks</button>
   </footer>
 </form>

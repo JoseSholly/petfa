@@ -22,7 +22,7 @@
     if (whole.length) parts.push("Class teacher of " + whole.join(", "));
     if (bySubject.length) parts.push(bySubject.join(" · "));
     summary.textContent = parts.length ? parts.join(" · ") : "Nothing assigned yet: they won't see any pupils.";
-    summary.classList.toggle("text-body-secondary", !parts.length);
+    summary.classList.toggle("text-muted", !parts.length);
   }
   form.addEventListener("change", update);
   update();

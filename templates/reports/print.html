@@ -1,20 +1,20 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="petfa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if cards|length == 1 %}{{ cards.0.student.full_name }}{% else %}{{ report.school_class.name }}{% endif %} · {{ report.term_label }} {{ report.academic_year }} report</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/report.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body>
-<div class="rc-toolbar">
-  <a href="{{ back }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
-  <span>{{ cards|length }} report card{{ cards|length|pluralize }} · A4</span>
-  <button type="button" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Print / Save as PDF</button>
+<body class="report-print bg-stone-200 text-[13px] leading-[1.45] text-black print:bg-white">
+<div class="sticky top-0 z-10 flex items-center justify-between gap-4 bg-neutral px-4 py-2.5 text-neutral-content print:hidden">
+  <a class="btn btn-sm btn-ghost text-neutral-content hover:bg-white/10" href="{{ back }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+  <span class="text-xs text-neutral-content/75"><span class="tabular-nums">{{ cards|length }}</span> report card{{ cards|length|pluralize }} · A4</span>
+  <button type="button" class="btn btn-sm" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Print / Save as PDF</button>
 </div>
-<main>
-  {% for card in cards %}{% include "reports/_card.html" %}{% empty %}<p class="rc-empty">No pupils on this report.</p>{% endfor %}
+<main class="p-2 sm:p-4 print:p-0">
+  {% for card in cards %}{% include "reports/_card.html" %}{% empty %}<p class="p-12 text-center">No pupils on this report.</p>{% endfor %}
 </main>
 </body>
 </html>

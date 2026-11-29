@@ -3,7 +3,7 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from apps.academics.models import SchoolClass
-from apps.core.forms import BootstrapFormMixin, UUIDModelChoiceField
+from apps.core.forms import StyledFormMixin, UUIDModelChoiceField
 from apps.core.terms import academic_year_choices
 
 from .models import Student
@@ -15,7 +15,7 @@ def admission_session_choices():
     return [(int(value[:4]), label) for value, label in academic_year_choices(timezone.localdate(), back=9, forward=0)]
 
 
-class StudentForm(BootstrapFormMixin, forms.ModelForm):
+class StudentForm(StyledFormMixin, forms.ModelForm):
     school_class = UUIDModelChoiceField(
         SchoolClass.objects.filter(active=True), label="Class", empty_label="Select a class"
     )
@@ -89,7 +89,7 @@ class StudentForm(BootstrapFormMixin, forms.ModelForm):
         pass
 
 
-class StudentFilterForm(BootstrapFormMixin, forms.Form):
+class StudentFilterForm(StyledFormMixin, forms.Form):
     STATUS_CHOICES = [("active", "Active"), ("graduated", "Graduated"), ("inactive", "Left"), ("all", "All")]
 
     q = forms.CharField(

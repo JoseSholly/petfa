@@ -32,6 +32,16 @@
     if (r && !e.target.closest(".topbar-search")) r.innerHTML = "";
   });
 
+  // Open the calendar when a date field is clicked anywhere, not just on its icon.
+  // Delegated so it also covers fields swapped in by HTMX. Typing still works via keyboard.
+  document.addEventListener("click", function (e) {
+    var el = e.target;
+    if (el instanceof HTMLInputElement && el.type === "date" && !el.disabled && !el.readOnly &&
+        typeof el.showPicker === "function") {
+      try { el.showPicker(); } catch (err) { /* unsupported or blocked: fall back to native behaviour */ }
+    }
+  });
+
   // Confirmation dialogs for destructive actions: <form data-confirm="Are you sure?">
   document.addEventListener("submit", function (e) {
     var msg = e.target.getAttribute("data-confirm");
@@ -42,10 +52,11 @@
   var summary = document.getElementById("form-errors");
   if (summary) summary.focus();
 
-  // Auto-dismiss success messages after a few seconds (errors stay).
-  document.querySelectorAll(".toast-stack .alert-success, .toast-stack .alert-info").forEach(function (el) {
-    setTimeout(function () {
-      if (window.bootstrap) bootstrap.Alert.getOrCreateInstance(el).close();
-    }, 6000);
-  });
+  // Escape closes the mobile navigation drawer.
+  var drawer = document.getElementById("nav-drawer");
+  if (drawer) {
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && drawer.checked) drawer.checked = false;
+    });
+  }
 })();

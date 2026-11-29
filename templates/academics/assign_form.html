@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Assign subjects{% endblock %}
-{% block breadcrumb %}<nav aria-label="Breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li><li class="breadcrumb-item"><a href="{% url 'academics:subject_list' %}">Subjects</a></li><li class="breadcrumb-item active" aria-current="page">Assign</li></ol></nav>{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'dashboard' %}">Dashboard</a></li><li><a href="{% url 'academics:subject_list' %}">Subjects</a></li><li><span aria-current="page">Assign</span></li></ul></nav>{% endblock %}
 {% block content %}
-<div class="page-header"><div><p class="page-kicker">Subject allocation</p><h1>Assign subjects to a class</h1></div></div>
-<form method="post" novalidate class="card" style="max-width: 48rem">{% csrf_token %}
-  <div class="card-body">
-    {% include "partials/_form_errors.html" %}
-    {% include "partials/_field.html" with field=form.school_class %}
+<header class="page-header"><div><p class="eyebrow mb-1">Subject allocation</p><h1 class="page-title">Assign subjects to a class</h1></div></header>
+<form method="post" novalidate class="panel max-w-3xl">{% csrf_token %}
+  <div class="panel-body space-y-6">
+    {% include "components/form_errors.html" %}
+    {% include "components/field.html" with field=form.school_class class="max-w-sm" %}
     {% include "academics/_class_checkboxes.html" with field=form.subjects %}
-    <p class="form-text">Subjects already assigned to the class are skipped automatically.</p>
+    <p class="field-help">Subjects already assigned to the class are skipped automatically.</p>
   </div>
-  <div class="card-footer bg-white d-flex flex-wrap gap-2 justify-content-end">
-    <a href="{% url 'academics:subject_list' %}" class="btn btn-outline-secondary btn-mobile-block order-2 order-md-1">Cancel</a>
-    <button type="submit" class="btn btn-primary btn-mobile-block order-1 order-md-2">Assign subjects</button>
-  </div>
+  <footer class="panel-footer flex-col-reverse items-stretch sm:flex-row sm:items-center sm:justify-end">
+    <a href="{% url 'academics:subject_list' %}" class="btn btn-ghost">Cancel</a>
+    <button type="submit" class="btn btn-primary">Assign subjects</button>
+  </footer>
 </form>
 {% endblock %}

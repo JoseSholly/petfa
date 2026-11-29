@@ -6,7 +6,7 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from apps.academics.models import ClassSubject, SchoolClass
-from apps.core.forms import BootstrapFormMixin, UUIDModelChoiceField
+from apps.core.forms import StyledFormMixin, UUIDModelChoiceField
 from apps.core.terms import TERM_CHOICES, academic_year_choices, academic_year_for
 
 from .calculations import AssessmentCalculator
@@ -14,7 +14,7 @@ from .calculations import AssessmentCalculator
 MAX_TESTS = AssessmentCalculator.MAX_TESTS
 
 
-class SchemeStructureForm(BootstrapFormMixin, forms.Form):
+class SchemeStructureForm(StyledFormMixin, forms.Form):
     """Number of tests and each test's maximum mark. The exam takes the remainder."""
 
     test_count = forms.IntegerField(
@@ -36,7 +36,7 @@ class SchemeStructureForm(BootstrapFormMixin, forms.Form):
                 initial=10 if i <= 3 else None,
                 widget=forms.NumberInput(
                     attrs={
-                        "class": "form-control",
+                        "class": "input w-full",
                         "inputmode": "numeric",
                         "data-role": "test-max",
                         "data-index": i,
@@ -132,7 +132,7 @@ class SchemeForm(ClassSubjectPickerMixin, SchemeStructureForm):
     field_order = ["school_class", "class_subject", "academic_year", "term", "test_count"]
 
 
-class ScorePickerForm(BootstrapFormMixin, ClassSubjectPickerMixin):
+class ScorePickerForm(StyledFormMixin, ClassSubjectPickerMixin):
     """Quick jump to a class's score sheet."""
 
 
@@ -155,10 +155,11 @@ class ScoreGridForm(forms.Form):
                     max_value=Decimal(component.max_mark),
                     max_digits=5,
                     decimal_places=2,
-                    initial=value.normalize() if value is not None else None,
+                    # Plain notation: Decimal("60").normalize() alone renders as "6E+1".
+                    initial=f"{value.normalize():f}" if value is not None else None,
                     widget=forms.NumberInput(
                         attrs={
-                            "class": "form-control score-input text-center",
+                            "class": "input score-input",
                             "inputmode": "decimal",
                             "step": "0.5",
                             "min": 0,
@@ -181,7 +182,7 @@ class ScoreGridForm(forms.Form):
         for name in self.errors:
             if name in self.fields:
                 w = self.fields[name].widget
-                w.attrs["class"] += " is-invalid"
+                w.attrs["class"] += " input-error"
                 w.attrs["aria-invalid"] = "true"
 
     def rows(self):

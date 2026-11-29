@@ -1,6 +1,6 @@
 from django import forms
 
-from apps.core.forms import BootstrapFormMixin, UUIDModelChoiceField
+from apps.core.forms import StyledFormMixin, UUIDModelChoiceField
 
 from .models import SchoolClass, Subject
 
@@ -13,7 +13,7 @@ class UUIDCheckboxMultipleField(forms.ModelMultipleChoiceField):
         super().__init__(queryset, **kwargs)
 
 
-class SubjectForm(BootstrapFormMixin, forms.ModelForm):
+class SubjectForm(StyledFormMixin, forms.ModelForm):
     """Create or edit a subject, including which classes offer it."""
 
     classes = UUIDCheckboxMultipleField(
@@ -32,12 +32,12 @@ class SubjectForm(BootstrapFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["classes"].widget.attrs["class"] = "form-check-input"
+        self.fields["classes"].widget.attrs["class"] = "checkbox checkbox-sm"
         if self.instance.pk and not self.is_bound:
             self.initial["classes"] = [cs.school_class.uuid for cs in self.instance.class_subjects.all()]
 
 
-class AssignSubjectsForm(BootstrapFormMixin, forms.Form):
+class AssignSubjectsForm(StyledFormMixin, forms.Form):
     school_class = UUIDModelChoiceField(
         SchoolClass.objects.filter(active=True), label="Class", empty_label="Select a class"
     )
@@ -45,4 +45,4 @@ class AssignSubjectsForm(BootstrapFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["subjects"].widget.attrs["class"] = "form-check-input"
+        self.fields["subjects"].widget.attrs["class"] = "checkbox checkbox-sm"

@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 
-from apps.core.forms import BootstrapFormMixin
+from apps.core.forms import StyledFormMixin
 
 from .decorators import public, signed_in
 from .forms import EmailLoginForm
@@ -64,7 +64,7 @@ login_view = public(EmailLoginView.as_view())
 logout_view = signed_in(auth_views.LogoutView.as_view())
 
 
-class StyledPasswordChangeForm(BootstrapFormMixin, PasswordChangeForm):
+class StyledPasswordChangeForm(StyledFormMixin, PasswordChangeForm):
     pass
 
 
