@@ -1,19 +1,17 @@
-from urllib.parse import urlencode
-
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.academics.models import ClassSubject, SchoolClass
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import capability_required
 from apps.accounts.services import AuditService
+from apps.core.calendar import current_session
+from apps.core.models import SchoolSettings
 from apps.core.preferences import get_prefs, remember
-from apps.core.terms import TERM_CHOICES, academic_year_for
+from apps.core.terms import TERM_CHOICES
 
 from .calculations import GradingScale
 from .forms import SchemeForm, SchemeStructureForm, ScoreGridForm, ScorePickerForm
@@ -51,10 +49,7 @@ def scheme_list(request, mode="schemes"):
             "schemes": schemes,
             "classes": classes,
             "years": [
-                (y, y)
-                for y in policy.schemes(AssessmentScheme.objects.all()).sessions(
-                    include=academic_year_for(timezone.localdate())
-                )
+                (y, y) for y in policy.schemes(AssessmentScheme.objects.all()).sessions(include=current_session())
             ],
             "terms": TERM_CHOICES,
             "selected": selected,
@@ -194,7 +189,7 @@ def results(request, uuid):
 
 @capability_required(Capability.ENTER_SCORES)
 def enter_scores(request):
-    """Dashboard picker: jump straight to the score sheet (or set one up)."""
+    """Dashboard picker: jump straight to the score sheet, setting it up from the school default if needed."""
     policy = request.access
     form = ScorePickerForm(request.GET or None, policy=policy)
     if form.is_valid():
@@ -207,21 +202,20 @@ def enter_scores(request):
             .filter(class_subject=data["class_subject"], academic_year=data["academic_year"], term=data["term"])
             .first()
         )
-        if scheme:
-            return redirect("assessments:scores", uuid=scheme.uuid)
-        if not policy.can(Capability.SETUP_ASSESSMENTS):
-            messages.info(request, "That subject hasn't been set up for this term yet. Ask the school administrator.")
-            return render(request, "assessments/enter_scores.html", {"form": form})
-        messages.info(request, "No assessment has been set up for that subject and term yet. Set it up below.")
-        params = urlencode(
-            {
-                "class": data["school_class"].uuid,
-                "subject": data["class_subject"].uuid,
-                "year": data["academic_year"],
-                "term": data["term"],
-            }
-        )
-        return redirect(f"{reverse('assessments:create')}?{params}")
+        if scheme is None:
+            # No assessment yet: set it up from the school default so scores can be entered straight away.
+            # Staff only reach subjects inside their assignments (the picker and the service both check).
+            scheme = AssessmentSchemeService(request.user, policy=policy).create_default(
+                data["class_subject"], data["academic_year"], data["term"]
+            )
+            label = SchoolSettings.load().default_structure_label
+            hint = (
+                " Change it under Structure before scores are entered."
+                if policy.can(Capability.SETUP_ASSESSMENTS)
+                else ""
+            )
+            messages.info(request, f"Set up with the school default: {label}.{hint}")
+        return redirect("assessments:scores", uuid=scheme.uuid)
     return render(request, "assessments/enter_scores.html", {"form": form})
 
 
@@ -229,8 +223,10 @@ def enter_scores(request):
 @require_GET
 def hx_class_subjects(request):
     class_key = request.GET.get("school_class", "")
-    session = request.GET.get("academic_year") or academic_year_for(timezone.localdate())
-    options = []
+    session = request.GET.get("academic_year") or current_session()
+    term = request.GET.get("term", "")
+    unassessed = request.GET.get("unassessed") == "1"  # Set up assessment: hide subjects already set up
+    options, hidden = [], 0
     if class_key:
         try:
             qs = ClassSubject.objects.filter(school_class__uuid=class_key, subject__active=True)
@@ -239,11 +235,20 @@ def hx_class_subjects(request):
             )
         except ValidationError:
             options = []
+        if unassessed and term and options:
+            assessed = set(
+                AssessmentScheme.objects.filter(
+                    class_subject__in=options, academic_year=session, term=term
+                ).values_list("class_subject_id", flat=True)
+            )
+            hidden = len(assessed)
+            options = [cs for cs in options if cs.id not in assessed]
     return render(
         request,
         "assessments/partials/_subject_options.html",
         {
             "options": options,
             "has_class": bool(class_key),
+            "all_assessed": unassessed and hidden and not options,
         },
     )

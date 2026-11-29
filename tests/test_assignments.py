@@ -19,7 +19,7 @@ def setup_subjects(primary3, primary2):
     for c in (primary3, primary2):
         ClassSubject.objects.create(school_class=c, subject=maths)
         ClassSubject.objects.create(school_class=c, subject=english)
-    ClassSubject.objects.create(school_class=primary2, subject=art)  # Art only in Primary 2
+    ClassSubject.objects.create(school_class=primary2, subject=art)  # Art only in Basic 2
     return maths, english, art
 
 
@@ -50,7 +50,7 @@ def test_subject_not_offered_in_class_is_rejected(client, user, primary3, setup_
         reverse("staff_assignments", args=[teacher.profile.uuid]),
         {
             "session": current_session(),
-            f"sub_{primary3.uuid.hex}": [art.uuid.hex],  # tampered: Art isn't in Primary 3
+            f"sub_{primary3.uuid.hex}": [art.uuid.hex],  # tampered: Art isn't in Basic 3
         },
     )
     assert response.status_code == 200 and b"aren&#x27;t offered" in response.content
@@ -93,4 +93,4 @@ def test_staff_cannot_open_assignments(client, primary3):
     assert client.get(url).status_code == 403
     assert client.post(url, {f"ct_{primary3.uuid.hex}": "1"}).status_code == 403
     assert not TeachingAssignment.objects.exists()
-    assert SchoolClass.objects.count() == 9
+    assert SchoolClass.objects.count() == 11

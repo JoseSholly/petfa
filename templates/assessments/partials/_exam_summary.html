@@ -1,0 +1,9 @@
+{# Live "Examination (calculated)" figure, total badge and problems line, driven by scheme_builder.js. #}
+<div class="mb-3 flex flex-wrap items-center justify-between gap-3" id="scheme-summary" aria-live="polite">
+  <div>
+    <div class="text-sm text-muted">Examination (calculated)</div>
+    <div class="figure text-2xl leading-tight font-semibold md:text-[1.75rem]"><span id="exam-max">—</span> <span class="text-base font-normal text-muted">marks</span></div>
+  </div>
+  <div class="badge badge-lg gap-1.5 border-0 bg-green-100 font-medium text-green-900" id="total-badge"><i class="bi bi-check-circle" aria-hidden="true"></i><span id="total-text">Total 100 / 100</span></div>
+</div>
+<p id="scheme-problems" class="mb-2 text-sm font-medium text-error empty:hidden" role="alert"></p>

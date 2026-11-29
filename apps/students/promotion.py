@@ -1,11 +1,11 @@
 """End-of-session promotion: suggest Promote/Repeat from results, staff confirm, then move pupils.
 
 Rules agreed with the school:
-- Primary pupils are suggested for promotion when their session average reaches the
+- Basic 1-6 pupils are suggested for promotion when their session average reaches the
   pass mark in School settings (default 40); below it they are suggested to repeat.
-- Creche and Nursery pupils are always suggested to move up.
+- Creche, KG and Nursery pupils are always suggested to move up.
 - Pupils with no results get no suggestion: staff must choose.
-- Promoting from the last class (Primary 6) graduates the pupil.
+- Promoting from the last class (Basic 6) graduates the pupil.
 Nothing moves until staff confirm the whole class.
 """
 
@@ -19,13 +19,14 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.academics.models import SchoolClass
+from apps.core.calendar import current_session, current_term
 from apps.core.models import SchoolSettings
-from apps.core.terms import TERM_CHOICES, THIRD, academic_year_for, term_for
+from apps.core.terms import TERM_CHOICES, THIRD
 
 from .models import Enrollment, Student
 
 TWO_PLACES = Decimal("0.01")
-EARLY_YEARS_PREFIXES = ("CRE", "NUR")
+EARLY_YEARS_PREFIXES = ("CRE", "KG", "NUR")
 
 
 class Decision:
@@ -46,14 +47,14 @@ def promotion_window(academic_year: str, on=None) -> tuple[bool, str]:
     Third Term, once all results are in. Future sessions are closed.
     """
     on = on or today()
-    current = academic_year_for(on)
+    current, term_now = current_session(on), current_term(on)  # the school's setting, else the date
     if academic_year < current:
         return True, ""
     if academic_year > current:
         return False, f"The {academic_year} session hasn't started yet."
-    if term_for(on) == THIRD:
+    if term_now == THIRD:
         return True, ""
-    term = dict(TERM_CHOICES)[term_for(on)]
+    term = dict(TERM_CHOICES)[term_now]
     return False, (
         f"Promotion for {academic_year} opens in Third Term, once all results are in. "
         f"It is currently {term}, so this is a preview."
@@ -246,7 +247,7 @@ class PromotionService:
 
         if not decided:
             return False, ""
-        if academic_year_for(today()) > academic_year:
+        if current_session(today()) > academic_year:
             return False, f"Undo closed when the {next_session(academic_year)} session started."
         if StudentScore.objects.filter(
             student_id__in=[e.student_id for e in decided],

@@ -190,7 +190,7 @@ def test_score_grid_rejects_invalid_cells(auth_client, scheme, primary3, make_st
 
 
 def test_end_to_end_demo_journey(auth_client):
-    """Register a student -> Primary 3 -> Maths 3 tests + exam -> scores -> results."""
+    """Register a student -> Basic 3 -> Maths 3 tests + exam -> scores -> results."""
     primary3 = SchoolClass.objects.get(code="PRI3")
     auth_client.post(reverse("academics:subject_create"), {"name": "Mathematics", "classes": [primary3.uuid]})
     maths = ClassSubject.objects.get(school_class=primary3, subject__name="Mathematics")
@@ -273,7 +273,8 @@ def test_query_counts_do_not_grow(
         students[0].get_absolute_url(): 8,
     }
     for url, limit in pages.items():
-        with django_assert_max_num_queries(limit):
+        # +1 on every page: the school settings row (current session and term), read once per request.
+        with django_assert_max_num_queries(limit + 1):
             assert auth_client.get(url).status_code == 200, url
 
 

@@ -15,6 +15,9 @@ def _redirect(name):
 urlpatterns = [
     path("classes/", views.class_list, name="class_list"),
     path("classes/<uuid:uuid>/", views.class_detail, name="class_detail"),
+    path("classes/<uuid:uuid>/staff/", views.class_staff_add, name="class_staff_add"),
+    path("classes/staff/<uuid:uuid>/", views.class_staff_update, name="class_staff_update"),
+    path("classes/staff/<uuid:uuid>/remove/", views.class_staff_remove, name="class_staff_remove"),
     path("settings/subjects/", views.subject_settings, name="subject_list"),
     path("settings/subjects/new/", views.subject_create, name="subject_create"),
     path("settings/subjects/<uuid:uuid>/", views.subject_edit, name="subject_edit"),

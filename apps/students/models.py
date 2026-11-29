@@ -56,7 +56,7 @@ class Student(BaseModel):
     graduated_session = models.CharField(
         max_length=9,
         blank=True,
-        help_text="Session in which the pupil completed Primary 6, e.g. 2026/2027.",
+        help_text="Session in which the pupil completed Basic 6, e.g. 2026/2027.",
     )
 
     objects = StudentQuerySet.as_manager()

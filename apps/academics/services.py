@@ -92,6 +92,22 @@ class ClassService:
         ).order_by("level_order")
 
     @staticmethod
+    def with_staff(qs, session: str):
+        """Attach ``staff_assignments``: who teaches each class this session, class teachers first."""
+        from apps.accounts.models import TeachingAssignment
+
+        return qs.prefetch_related(
+            Prefetch(
+                "assignments",
+                queryset=TeachingAssignment.objects.filter(academic_year=session)
+                .select_related("user__profile")
+                .prefetch_related("subjects")
+                .order_by("-is_class_teacher", "user__profile__full_name"),
+                to_attr="staff_assignments",
+            )
+        )
+
+    @staticmethod
     def detail_queryset():
         from apps.students.models import Student
 

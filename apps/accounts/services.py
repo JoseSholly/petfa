@@ -248,6 +248,69 @@ class StaffService:
         )
         return saved
 
+    @staticmethod
+    def assignable_staff():
+        """Active Staff accounts (not Admins: they already see every class), by name."""
+        return (
+            StaffProfile.objects.filter(user__is_active=True, user__is_superuser=False)
+            .exclude(user__groups__name=ADMIN_GROUP)
+            .select_related("user")
+            .order_by("full_name")
+        )
+
+    @transaction.atomic
+    def assign_to_class(
+        self, user: User, school_class, academic_year: str, is_class_teacher: bool, subjects: list
+    ) -> TeachingAssignment:
+        """Add (or change) one staff member's assignment to one class for a session.
+
+        Their assignments to other classes are untouched. Same rules as ``set_assignments``."""
+        if is_admin(user) or not user.is_active or not StaffProfile.objects.filter(user=user).exists():
+            raise ValidationError("Choose an active Staff account. Admins already see every class.")
+        if not is_class_teacher and not subjects:
+            raise ValidationError("Make them class teacher, or pick at least one subject they teach here.")
+        offered = set(
+            ClassSubject.objects.filter(school_class=school_class, subject__active=True).values_list(
+                "subject_id", flat=True
+            )
+        )
+        bad = [s.name for s in subjects if s.id not in offered]
+        if bad and not is_class_teacher:
+            raise ValidationError(f"{school_class} doesn't offer {', '.join(bad)}.")
+        assignment, created = TeachingAssignment.objects.update_or_create(
+            user=user,
+            school_class=school_class,
+            academic_year=academic_year,
+            defaults={"is_class_teacher": is_class_teacher},
+        )
+        assignment.subjects.set([] if is_class_teacher else subjects)
+        AuditService.record(
+            self.actor,
+            "staff.class_assigned" if created else "staff.class_assignment_changed",
+            user.email,
+            session=academic_year,
+            classes=[
+                {
+                    "class": school_class.name,
+                    "class_teacher": is_class_teacher,
+                    "subjects": [] if is_class_teacher else [s.name for s in subjects],
+                }
+            ],
+        )
+        return assignment
+
+    @transaction.atomic
+    def remove_from_class(self, assignment: TeachingAssignment) -> None:
+        """Take a staff member off one class for that session (their other classes stay)."""
+        AuditService.record(
+            self.actor,
+            "staff.class_unassigned",
+            assignment.user.email,
+            session=assignment.academic_year,
+            classes=[{"class": assignment.school_class.name}],
+        )
+        assignment.delete()
+
 
 class CapabilityService:
     """Turns Staff capabilities on or off for every Staff member."""

@@ -24,7 +24,7 @@ def _score(student, scheme, values):
 
 @pytest.fixture
 def history(primary2, primary3, make_students):
-    """A pupil with last session in Primary 2 (two terms) and this session in Primary 3 (one term)."""
+    """A pupil with last session in Basic 2 (two terms) and this session in Basic 3 (one term)."""
     pupil = make_students(primary3, 1)[0]
     _score(pupil, _scheme(primary2, "Mathematics", "2025/2026", "FIRST"), [8, 7, 9, 56])  # 80 A
     _score(pupil, _scheme(primary2, "English", "2025/2026", "FIRST"), [6, 6, 6, 42])  # 60 C
@@ -40,14 +40,14 @@ def test_results_grouped_by_session_then_term(history):
     last = sessions[1]
     assert [t.term for t in last.terms] == ["FIRST", "SECOND"]
     first_term = last.terms[0]
-    assert first_term.school_class.name == "Primary 2"
+    assert first_term.school_class.name == "Basic 2"
     assert [(r.subject.name, r.total, r.grade.grade) for r in first_term.subjects] == [
-        ("English", 60, "C"),
+        ("English", 60, "B"),
         ("Mathematics", 80, "A"),
     ]
     maths = first_term.subjects[1]
     assert (maths.tests, maths.tests_max, maths.exam, maths.exam_max) == (24, 30, 56, 70)
-    assert first_term.average == Decimal("70.00") and first_term.grade.grade == "B"
+    assert first_term.average == Decimal("70.00") and first_term.grade.grade == "A"
     assert last.average == Decimal("80.00")  # mean of term averages 70 and 90
 
     current = sessions[0].terms[0]
@@ -92,5 +92,5 @@ def test_profile_query_count_is_flat(auth_client, history, primary2, django_asse
     for i in range(extra_subjects):
         for term in ("FIRST", "SECOND", "THIRD"):
             _score(history, _scheme(primary2, f"Subject {i}", "2025/2026", term), [5, 5, 5, 35])
-    with django_assert_max_num_queries(8):
+    with django_assert_max_num_queries(9):  # +1: school settings (current term)
         assert auth_client.get(history.get_absolute_url()).status_code == 200

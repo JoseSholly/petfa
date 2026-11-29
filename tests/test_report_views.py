@@ -8,7 +8,7 @@ from django.urls import reverse
 from apps.accounts.capabilities import Capability
 from apps.accounts.services import CapabilityService
 from apps.assessments.services import ScoreEntryService
-from apps.core.terms import FIRST
+from apps.core.terms import FIRST, THIRD
 from apps.reports.models import ReportRemark
 from apps.students.services import current_session
 
@@ -103,6 +103,20 @@ def test_print_has_one_card_per_pupil_and_no_outsiders(client, world):
         assert p.first_name not in html and p.student_id not in html
     single = client.get(reverse("reports:student", args=[world["pupils"]["PRI3"][0].uuid]) + _qs()).content.decode()
     assert single.count('class="report-card"') == 1
+
+
+def test_every_term_prints_one_card_per_pupil_and_third_term_adds_session_summary(client, world):
+    _score_all(world)
+    client.force_login(world["ct"])
+    url = reverse("reports:print", args=[world["classes"]["PRI3"].uuid])
+    pupils = len(world["pupils"]["PRI3"])
+    first = client.get(url + _qs(FIRST)).content.decode()
+    third = client.get(url + _qs(THIRD)).content.decode()
+    for html in (first, third):
+        assert html.count('class="report-card"') == pupils
+        assert "1st term" not in html and "2nd term" not in html  # no cumulative columns
+    assert "Session average" not in first
+    assert third.count("Session average") == pupils and third.count("Promotion:") == pupils
 
 
 def test_profile_link_only_when_allowed(client, world):

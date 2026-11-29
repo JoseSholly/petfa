@@ -1,13 +1,16 @@
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.functional import SimpleLazyObject
 
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import admin_required, capability_required, public, signed_in
+from apps.accounts.services import AuditService
 from apps.assessments.calculations import GradingScale
-from apps.assessments.forms import ScorePickerForm
+from apps.assessments.forms import SchemeStructureForm, ScorePickerForm
 from apps.students.services import StudentService
 
+from .calendar import current_session, current_term_label
 from .forms import SchoolSettingsForm
 from .models import SchoolSettings
 from .preferences import get_prefs
@@ -36,6 +39,7 @@ def dashboard(request):
         },
         policy=policy,
     )
+    my_sheets = [] if policy.is_admin else service.my_score_sheets()
     return render(
         request,
         "dashboard/index.html",
@@ -47,7 +51,10 @@ def dashboard(request):
             "recent_students": service.recent_students(),
             "class_sizes": service.students_per_class(),
             "picker": picker,
-            "my_sheets": [] if policy.is_admin else service.my_score_sheets(),
+            "my_sheets": my_sheets,
+            "any_not_started": any(link.scheme is None for _, links in my_sheets for link in links),
+            # Only read when a "not started" subject is shown, so most dashboards skip the query.
+            "school_defaults_label": SimpleLazyObject(lambda: SchoolSettings.load().default_structure_label),
             "assignments": policy.assignments,
         },
     )
@@ -66,9 +73,37 @@ def global_search(request):
 def settings_view(request):
     """School settings: promotion pass mark and the grading scale."""
     school = SchoolSettings.load()
+    calendar_before = (school.current_session, school.current_term)  # before the form copies new values in
     form = SchoolSettingsForm(request.POST or None, instance=school)
-    if request.method == "POST" and form.is_valid():
-        form.save()
+    # The school's default assessment structure, edited with the same builder as "Set up assessment".
+    # A post without the default's fields leaves the default as it is.
+    default_posted = request.method == "POST" and "default-test_count" in request.POST
+    default_form = SchemeStructureForm(
+        request.POST if default_posted else None, prefix="default", default_maxes=school.default_test_marks
+    )
+    if request.method == "POST" and form.is_valid() and (not default_posted or default_form.is_valid()):
+        before = list(school.default_test_marks)
+        settings_obj = form.save(commit=False)
+        if default_posted:
+            settings_obj.default_test_marks = default_form.cleaned_data["test_maxes"]
+        settings_obj.save()
+        if settings_obj.default_test_marks != before:
+            AuditService.record(
+                request.user,
+                "settings.assessment_default_changed",
+                settings_obj.default_structure_label,
+                previous=before,
+                new=settings_obj.default_test_marks,
+            )
+        calendar_after = (settings_obj.current_session, settings_obj.current_term)
+        if calendar_after != calendar_before:
+            AuditService.record(
+                request.user,
+                "settings.calendar_changed",
+                f"{current_term_label()} · {current_session()}",
+                session=calendar_after[0] or "from the date",
+                term=calendar_after[1] or "from the date",
+            )
         messages.success(request, "Settings saved.")
         return redirect("settings")
     return render(
@@ -76,6 +111,8 @@ def settings_view(request):
         "settings/general.html",
         {
             "form": form,
+            "default_form": default_form,
+            "school": school,
             "grading": GradingScale.default().ranges(),
             "settings_tab": "general",
         },

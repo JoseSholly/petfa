@@ -33,11 +33,14 @@ def test_total_is_plain_sum_ignoring_blanks():
     "total, grade",
     [
         (100, "A"),
-        (80, "A"),
-        ("79.99", "B"),
-        (70, "B"),
-        (60, "C"),
-        (50, "D"),
+        (70, "A"),
+        ("69.99", "B"),
+        (60, "B"),
+        ("59.5", "C"),
+        (50, "C"),
+        ("49.99", "D"),
+        (45, "D"),
+        ("44.5", "E"),
         (40, "E"),
         ("39.5", "F"),
         (0, "F"),
@@ -50,5 +53,11 @@ def test_grade_boundaries(total, grade):
 def test_grade_remarks_and_ranges():
     scale = GradingScale.default()
     assert scale.grade_for(85).remark == "Excellent"
-    assert scale.ranges()[0] == ("80–100", "A", "Excellent")
-    assert scale.ranges()[-1] == ("0–39", "F", "Needs Improvement")
+    assert scale.ranges() == [
+        ("70–100", "A", "Excellent"),
+        ("60–69", "B", "Very Good"),
+        ("50–59", "C", "Credit"),
+        ("45–49", "D", "Pass"),
+        ("40–44", "E", "Fair"),
+        ("0–39", "F", "Fail"),
+    ]

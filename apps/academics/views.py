@@ -6,25 +6,31 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import admin_required, capability_required, signed_in
-from apps.accounts.services import AuditService
+from apps.accounts.models import TeachingAssignment
+from apps.accounts.services import AuditService, StaffService
 from apps.students.services import current_session
 
-from .forms import AssignSubjectsForm, SubjectForm
+from .forms import AssignSubjectsForm, ClassStaffForm, ClassStaffRoleForm, SubjectForm
 from .models import ClassSubject, SchoolClass, Subject
 from .services import ClassService, SubjectAllocationService
 
 
 @signed_in
 def class_list(request):
-    classes = request.access.school_classes(ClassService.list_with_counts(), session=current_session())
-    return render(request, "academics/class_list.html", {"classes": classes})
+    session = current_session()
+    classes = ClassService.with_staff(
+        request.access.school_classes(ClassService.list_with_counts(), session=session), session
+    )
+    return render(request, "academics/class_list.html", {"classes": classes, "session": session})
 
 
 @capability_required(Capability.VIEW_STUDENTS)
-def class_detail(request, uuid):
+def class_detail(request, uuid, staff_form=None):
     policy = request.access
+    session = current_session()
     school_class = get_object_or_404(
-        policy.school_classes(ClassService.detail_queryset(), session=current_session()), uuid=uuid
+        policy.school_classes(ClassService.with_staff(ClassService.detail_queryset(), session), session=session),
+        uuid=uuid,
     )
     assigned_ids = {cs.subject_id for cs in school_class.class_subjects.all()}
     form = AssignSubjectsForm(initial={"school_class": school_class.uuid})
@@ -41,9 +47,85 @@ def class_detail(request, uuid):
             "assign_form": form,
             "can_manage": policy.is_admin,
             "can_reports": can_reports,
-            "session": current_session(),
+            "session": session,
+            "staff_form": staff_form
+            or (ClassStaffForm(school_class=school_class, session=session) if policy.is_admin else None),
+            "edit_forms": (
+                {a.id: ClassStaffRoleForm.for_assignment(a) for a in school_class.staff_assignments}
+                if policy.is_admin
+                else {}
+            ),
         },
     )
+
+
+def _class_for_admin(uuid):
+    return get_object_or_404(SchoolClass.objects.all(), uuid=uuid)
+
+
+@admin_required
+@require_POST
+def class_staff_add(request, uuid):
+    """Add a staff member to this class for the current session (or change their role in it)."""
+    school_class = _class_for_admin(uuid)
+    form = ClassStaffForm(request.POST, school_class=school_class, session=current_session())
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            StaffService(request.user).assign_to_class(
+                data["staff"].user, school_class, current_session(), data["is_class_teacher"], list(data["subjects"])
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc.messages)
+        else:
+            role = "class teacher" if data["is_class_teacher"] else ", ".join(s.name for s in data["subjects"])
+            messages.success(request, f"{data['staff'].full_name} assigned to {school_class} ({role}).")
+            return redirect(f"{school_class.get_absolute_url()}#staff")
+    return class_detail(request, uuid, staff_form=form)
+
+
+@admin_required
+@require_POST
+def class_staff_update(request, uuid):
+    """Change one staff member's role in a class: class teacher, or which subjects they teach."""
+    assignment = get_object_or_404(
+        TeachingAssignment.objects.select_related("user__profile", "school_class").prefetch_related("subjects"),
+        uuid=uuid,
+    )
+    school_class = assignment.school_class
+    name = getattr(getattr(assignment.user, "profile", None), "full_name", "") or assignment.user.email
+    form = ClassStaffRoleForm.for_assignment(assignment, request.POST)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            StaffService(request.user).assign_to_class(
+                assignment.user,
+                school_class,
+                assignment.academic_year,
+                data["is_class_teacher"],
+                list(data["subjects"]),
+            )
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(request, f"{name}'s role in {school_class} updated.")
+    else:
+        messages.error(request, f"{name} not updated: make them class teacher, or pick at least one subject.")
+    return redirect(f"{school_class.get_absolute_url()}#staff")
+
+
+@admin_required
+@require_POST
+def class_staff_remove(request, uuid):
+    """Take one staff member off a class for that session; their other classes are untouched."""
+    assignment = get_object_or_404(
+        TeachingAssignment.objects.select_related("user__profile", "school_class"), uuid=uuid
+    )
+    school_class = assignment.school_class
+    name = assignment.user.profile.full_name if hasattr(assignment.user, "profile") else assignment.user.email
+    StaffService(request.user).remove_from_class(assignment)
+    messages.success(request, f"{name} removed from {school_class} for {assignment.academic_year}.")
+    return redirect(f"{school_class.get_absolute_url()}#staff")
 
 
 @admin_required

@@ -8,7 +8,7 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <p class="eyebrow mb-1">{{ report.term_label }} · {{ report.academic_year }}{% if report.cumulative %} · Cumulative{% endif %}</p>
+    <p class="eyebrow mb-1">{{ report.term_label }} · {{ report.academic_year }}</p>
     <h1 class="page-title">{{ report.school_class.name }} report cards</h1>
   </div>
   <div class="page-actions">
@@ -20,12 +20,15 @@
 <section class="panel" aria-labelledby="rc-title">
   <header class="panel-header">
     <h2 class="panel-title" id="rc-title"><span class="figure">{{ report.cards|length }}</span> pupil{{ report.cards|length|pluralize }}</h2>
-    <form method="get" class="flex items-center gap-2" aria-label="Change term">
+    <form method="get" class="flex w-full flex-wrap items-center gap-2 sm:w-auto" aria-label="Choose session and term">
+      <label class="sr-only" for="rc-session">Session</label>
+      <select id="rc-session" name="session" class="select min-w-0 flex-1 sm:w-48 sm:flex-none" onchange="this.form.requestSubmit()">
+        {% for s in sessions %}<option value="{{ s }}"{% if s == report.academic_year %} selected{% endif %}>{{ s }} session</option>{% endfor %}
+      </select>
       <label class="sr-only" for="rc-term">Term</label>
-      <select id="rc-term" name="term" class="select w-auto" onchange="this.form.requestSubmit()">
+      <select id="rc-term" name="term" class="select min-w-0 flex-1 sm:w-40 sm:flex-none" onchange="this.form.requestSubmit()">
         {% for v, l in report.terms %}<option value="{{ v }}"{% if v == report.term %} selected{% endif %}>{{ l }}</option>{% endfor %}
       </select>
-      <input type="hidden" name="session" value="{{ report.academic_year }}">
       <noscript><button class="btn btn-neutral" type="submit">Show</button></noscript>
     </form>
   </header>

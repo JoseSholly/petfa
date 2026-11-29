@@ -1,2 +1,2 @@
-<option value="">{% if has_class %}{% if options %}Select a subject{% else %}No subjects assigned to this class{% endif %}{% else %}Pick a class first{% endif %}</option>
+<option value="">{% if has_class %}{% if options %}Select a subject{% elif all_assessed %}Every subject already has an assessment for this term{% else %}No subjects assigned to this class{% endif %}{% else %}Pick a class first{% endif %}</option>
 {% for cs in options %}<option value="{{ cs.uuid }}">{{ cs.subject.name }}</option>{% endfor %}

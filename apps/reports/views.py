@@ -9,8 +9,9 @@ from apps.academics.models import SchoolClass
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import capability_required
 from apps.assessments.models import validate_academic_year
+from apps.core.calendar import current_term
 from apps.core.preferences import get_prefs, remember
-from apps.core.terms import TERM_CHOICES, academic_year_choices, term_for
+from apps.core.terms import TERM_CHOICES, academic_year_choices
 from apps.students.models import Enrollment, Student
 from apps.students.services import current_session
 
@@ -28,13 +29,29 @@ def _session_and_term(request) -> tuple[str, str]:
         session = current_session()
     term = source.get("term", "")
     if term not in TERMS:
-        term = term_for(timezone.localdate())
+        term = current_term()
     return session, term
 
 
 def _report_class(request, uuid, session) -> SchoolClass:
     """Only classes the user may see report cards for; anything else is a 404."""
     return get_object_or_404(request.access.report_classes(SchoolClass.objects.all(), session), uuid=uuid)
+
+
+def _report_sessions(policy, school_class, current) -> list[str]:
+    """Sessions offered in the class report's session filter, newest first.
+
+    Admins get the recent sessions; staff only sessions where they are this class's class teacher
+    (worked out from their in-memory scope, so no extra queries)."""
+    recent = [y for y, _ in academic_year_choices(timezone.localdate(), back=3, forward=0)]
+    if policy.is_admin:
+        sessions = set(recent)
+    else:
+        sessions = {
+            year for (cid, year), subjects in policy.scope.items() if cid == school_class.id and subjects is None
+        }
+    sessions.add(current)
+    return sorted(sessions, reverse=True)
 
 
 def _qs(session, term) -> str:
@@ -80,6 +97,7 @@ def class_report(request, uuid):
         "reports/class.html",
         {
             "report": report,
+            "sessions": _report_sessions(request.access, school_class, session),
             "qs": _qs(session, term),
             "can_edit_remarks": request.access.can(Capability.WRITE_TEACHER_REMARKS),
         },

@@ -61,7 +61,7 @@ def test_score_post_for_other_class_changes_nothing(client, world):
 
 
 def test_smuggled_pupil_in_own_sheet_is_ignored(client, world):
-    """A Primary 2 pupil's UUID posted into a Primary 3 sheet is never read or saved."""
+    """A Basic 2 pupil's UUID posted into a Basic 3 sheet is never read or saved."""
     c = _as(client, world["ct"])
     scheme = world["schemes"][("PRI3", "Mathematics")]
     comp = scheme.components.first()

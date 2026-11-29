@@ -2,7 +2,7 @@
 {% block title %}Classes{% endblock %}
 {% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'dashboard' %}">Dashboard</a></li><li><span aria-current="page">Classes</span></li></ul></nav>{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow mb-1">Class management</p><h1 class="page-title">Classes</h1></div></header>
+<header class="page-header"><div><p class="eyebrow mb-1">Class management · {{ session }}</p><h1 class="page-title">Classes</h1></div></header>
 <section class="panel" aria-label="All classes">
   {% if classes %}
   <ul class="divide-y divide-hairline">
@@ -11,7 +11,9 @@
       <a href="{{ c.get_absolute_url }}" class="group flex items-center gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-base-200/60 active:bg-base-200 sm:px-6">
         <span class="min-w-0 flex-1">
           <span class="block font-semibold">{{ c.name }}</span>
+          <span class="block truncate text-sm text-muted">{% for a in c.staff_assignments %}{{ a.user.profile.full_name|default:a.user.email }}{% if a.is_class_teacher %} (class teacher){% endif %}{% if not forloop.last %} · {% endif %}{% empty %}No staff assigned{% endfor %}</span>
         </span>
+        <span class="figure w-20 text-right text-sm text-muted"><span class="text-base-content">{{ c.staff_assignments|length }}</span> staff</span>
         <span class="figure w-24 text-right text-sm text-muted"><span class="text-base-content">{{ c.student_count }}</span> student{{ c.student_count|pluralize }}</span>
         <span class="figure hidden w-24 text-right text-sm text-muted sm:inline"><span class="text-base-content">{{ c.subject_count }}</span> subject{{ c.subject_count|pluralize }}</span>
         <i class="bi bi-chevron-right text-muted transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true"></i>

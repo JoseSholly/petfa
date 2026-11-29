@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load static ui %}
 {% block title %}Settings{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
@@ -7,11 +7,38 @@
   <form method="post" novalidate class="space-y-6">
     {% csrf_token %}
     {% include "components/form_errors.html" %}
+    <section class="panel" aria-labelledby="calendar-title">
+      <header class="panel-header">
+        <h2 class="panel-title" id="calendar-title">School calendar</h2>
+        <span class="panel-meta">Now: {{ CURRENT_TERM_LABEL }} · {{ CURRENT_SESSION }}</span>
+      </header>
+      <div class="panel-body">
+        <div class="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+          {% include "components/field.html" with field=form.current_session %}
+          {% include "components/field.html" with field=form.current_term %}
+        </div>
+        <p class="mt-4 max-w-prose text-sm leading-relaxed text-muted">The dashboard, score sheets, report cards and promotion all use the current session and term. Set them when a new term starts. Left on <em>From the date</em>, they follow the calendar: September–December is First Term, January–April Second Term and May–August Third Term.</p>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="assess-default-title" data-scheme-builder data-total="100">
+      <header class="panel-header">
+        <h2 class="panel-title" id="assess-default-title">Assessment default</h2>
+        <span class="panel-meta">{{ school.default_structure_label }}</span>
+      </header>
+      <div class="panel-body">
+        <p class="mb-5 max-w-prose text-sm leading-relaxed text-muted">New assessments start from this structure, and a score sheet opened for a subject with no assessment yet is set up with it automatically. The examination gets the rest of 100. Changing it doesn't affect assessments that already exist.</p>
+        {% if default_form.non_field_errors %}<div class="alert alert-soft alert-error mb-5 items-start text-sm" role="alert"><i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i><span>{{ default_form.non_field_errors|join:" " }}</span></div>{% endif %}
+        {% include "assessments/partials/_test_fields.html" with form=default_form %}
+      </div>
+      <footer class="border-t border-hairline bg-base-200/60 px-4 pt-4 pb-2 sm:px-6">
+        {% include "assessments/partials/_exam_summary.html" %}
+      </footer>
+    </section>
     <section class="panel" aria-labelledby="promo-title">
       <header class="panel-header"><h2 class="panel-title" id="promo-title">Promotion</h2></header>
       <div class="panel-body">
         {% include "components/field.html" with field=form.pass_mark class="max-w-60" %}
-        <p class="mt-4 max-w-prose text-sm leading-relaxed text-muted">At the end of a session, Primary pupils whose session average reaches this mark are suggested for promotion; the rest are suggested to repeat. Creche and Nursery pupils are always suggested to move up. Staff confirm every class before anyone moves. <a class="link" href="{% url 'students:promotion' %}">Go to promotion</a></p>
+        <p class="mt-4 max-w-prose text-sm leading-relaxed text-muted">At the end of a session, Basic 1–6 pupils whose session average reaches this mark are suggested for promotion; the rest are suggested to repeat. Creche, KG and Nursery pupils are always suggested to move up. Staff confirm every class before anyone moves. <a class="link" href="{% url 'students:promotion' %}">Go to promotion</a></p>
       </div>
     </section>
     <section class="panel" aria-labelledby="rc-settings-title">
@@ -54,3 +81,4 @@
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/scheme_builder.js' %}"></script>{% endblock %}

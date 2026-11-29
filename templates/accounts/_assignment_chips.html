@@ -1,10 +1,12 @@
-{# Assignment chips for a StaffRow (`row`). #}
+{# Classes a staff member is assigned to this session, as links to each class. Expects `row` (a StaffRow). #}
 <span class="flex flex-wrap gap-1.5">
   {% if row.is_admin %}<span class="chip">All classes (Admin)</span>
   {% else %}
     {% for a in row.assignments %}
-      {% if a.is_class_teacher %}<span class="chip chip-strong">{{ a.school_class.name }} · Class teacher</span>
-      {% else %}<span class="chip">{{ a.school_class.name }} · {% for s in a.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+      <a class="chip transition-colors duration-150 hover:ring-base-content/40 {% if a.is_class_teacher %}chip-strong{% endif %}" href="{{ a.school_class.get_absolute_url }}#staff">
+        <span class="font-semibold">{{ a.school_class.name }}</span>
+        <span class="{% if not a.is_class_teacher %}text-muted{% endif %}">· {% if a.is_class_teacher %}Class teacher{% else %}{% for s in a.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</span>
+      </a>
     {% empty %}<span class="chip chip-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Unassigned</span>
     {% endfor %}
   {% endif %}

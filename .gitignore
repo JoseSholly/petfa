@@ -8,3 +8,4 @@ staticfiles/
 *.log
 .env
 node_modules/
+db.backup-*.sqlite3

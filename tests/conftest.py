@@ -24,6 +24,22 @@ def make_account(email, role="STAFF", password=PASSWORD, name="Test User"):
     return user
 
 
+@pytest.fixture(autouse=True)
+def _fast_password_hashing(settings):
+    """Tests create many accounts; the real PBKDF2 hasher makes each one slow. Tests only."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_school_settings():
+    """SchoolSettings are remembered per request; start every test without a stale copy."""
+    from apps.core.models import SchoolSettings
+
+    SchoolSettings.forget()
+    yield
+    SchoolSettings.forget()
+
+
 @pytest.fixture
 def user(db):
     """The school Admin. Existing tests act as the Admin."""

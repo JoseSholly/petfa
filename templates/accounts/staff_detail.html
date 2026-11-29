@@ -30,12 +30,28 @@
 <section class="panel mb-6" id="assignments" aria-labelledby="assign-title">
   <header class="panel-header">
     <div>
-      <h2 class="panel-title" id="assign-title">Teaching · <span class="tabular-nums">{{ session }}</span></h2>
+      <h2 class="panel-title" id="assign-title">Classes · <span class="tabular-nums">{{ session }}</span>{% if not row.is_admin %} <span class="figure ml-1 font-normal text-muted">{{ row.assignments|length }}</span>{% endif %}</h2>
       <p class="mt-0.5 text-sm text-muted">{% if row.is_admin %}Admins can see and manage every class.{% else %}They can only see pupils, score sheets and results inside these assignments.{% endif %}</p>
     </div>
     {% if not row.is_admin %}<a class="btn btn-primary" href="{% url 'staff_assignments' profile.uuid %}"><i class="bi bi-diagram-3" aria-hidden="true"></i>Assign classes</a>{% endif %}
   </header>
-  <div class="panel-body">{% include "accounts/_assignment_chips.html" %}</div>
+  {% if row.is_admin %}
+  <p class="panel-body text-sm text-muted">Admins see and manage every class, so they aren't assigned to individual classes.</p>
+  {% elif row.assignments %}
+  <ul class="divide-y divide-hairline">
+    {% for a in row.assignments %}
+    <li class="panel-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <a class="font-semibold hover:underline" href="{{ a.school_class.get_absolute_url }}#staff">{{ a.school_class.name }}</a>
+      <span class="flex flex-wrap justify-end gap-1.5">
+        {% if a.is_class_teacher %}<span class="chip chip-strong">Class teacher · all subjects</span>
+        {% else %}{% for s in a.subjects.all %}<span class="chip">{{ s.name }}</span>{% endfor %}{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="panel-body text-sm text-muted">{{ row.name }} isn't assigned to any class for {{ session }} yet, so they can't see any pupils.</p>
+  {% endif %}
 </section>
 
 <section class="panel" aria-labelledby="access-title">

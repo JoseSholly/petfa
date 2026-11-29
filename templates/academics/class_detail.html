@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}{{ school_class.name }}{% endblock %}
 {% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul>
   <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
@@ -14,6 +15,107 @@
     {% if can_reports %}<a href="{% url 'reports:class' school_class.uuid %}?session={{ session }}" class="btn btn-subtle">Report cards</a>{% endif %}
   </div>
 </header>
+
+{# ---------------- Staff teaching this class (current session) ---------------- #}
+<section class="panel mb-6" id="staff" aria-labelledby="staff-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="staff-title">Staff <span class="figure ml-1 font-normal text-muted">{{ school_class.staff_assignments|length }}</span></h2>
+    <span class="panel-meta">{{ session }} session</span>
+  </header>
+  {% if school_class.staff_assignments %}
+  <ul class="divide-y divide-hairline">
+    {% for a in school_class.staff_assignments %}
+    {% with name=a.user.profile.full_name|default:a.user.email %}
+    <li x-data="{ editing: false }">
+      <div class="panel-row flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span class="initials initials-sm" aria-hidden="true">{{ name|slice:":1"|upper }}</span>
+        <div class="min-w-0 flex-[1_1_14rem]">
+          {% if can_manage %}<a class="font-semibold hover:underline" href="{% url 'staff_detail' a.user.profile.uuid %}">{{ name }}</a>{% else %}<span class="font-semibold">{{ name }}</span>{% endif %}
+          <span class="block truncate text-sm text-muted">{{ a.user.email }}</span>
+        </div>
+        <span class="flex flex-wrap gap-1.5">
+          {% if a.is_class_teacher %}<span class="chip chip-strong">Class teacher · all subjects</span>
+          {% else %}{% for subj in a.subjects.all %}<span class="chip">{{ subj.name }}</span>{% endfor %}{% endif %}
+        </span>
+        {% if can_manage %}
+        <span class="flex gap-1">
+          <button type="button" class="btn btn-ghost btn-sm" @click="editing = !editing" :aria-expanded="editing.toString()" aria-controls="edit-{{ a.uuid.hex }}">
+            <i class="bi bi-pencil" aria-hidden="true"></i><span x-text="editing ? 'Close' : 'Edit'">Edit</span><span class="sr-only"> {{ name }}'s subjects</span>
+          </button>
+          <form method="post" action="{% url 'academics:class_staff_remove' a.uuid %}" data-confirm="Remove {{ name }} from {{ school_class.name }} for {{ session }}? Their other classes stay as they are.">{% csrf_token %}
+            <button class="btn btn-ghost btn-sm text-error hover:bg-error/10" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i>Remove<span class="sr-only"> {{ name }} from {{ school_class.name }}</span></button>
+          </form>
+        </span>
+        {% endif %}
+      </div>
+      {% if can_manage %}
+      {% with ef=edit_forms|get_item:a.id %}
+      <form method="post" action="{% url 'academics:class_staff_update' a.uuid %}" id="edit-{{ a.uuid.hex }}" x-show="editing" x-cloak
+            class="border-t border-dashed border-hairline bg-base-200/60 px-4 py-4 sm:px-6"
+            x-data="{ classTeacher: {% if a.is_class_teacher %}true{% else %}false{% endif %} }">
+        {% csrf_token %}
+        <p class="mb-3 text-sm font-semibold">{{ name }} in {{ school_class.name }}</p>
+        <label class="mb-3 flex w-fit cursor-pointer items-center gap-3" for="{{ ef.is_class_teacher.id_for_label }}">
+          <input type="checkbox" class="toggle toggle-sm" name="{{ ef.is_class_teacher.html_name }}" id="{{ ef.is_class_teacher.id_for_label }}" x-model="classTeacher"{% if a.is_class_teacher %} checked{% endif %}>
+          <span class="text-sm font-medium">{{ ef.is_class_teacher.label }}</span>
+        </label>
+        <fieldset x-show="!classTeacher">
+          <legend class="field-label">{{ ef.subjects.label }}</legend>
+          <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
+            {% for cb in ef.subjects %}<label class="flex cursor-pointer items-center gap-2.5 text-sm" for="{{ cb.id_for_label }}">{{ cb.tag }}{{ cb.choice_label }}</label>{% endfor %}
+          </div>
+        </fieldset>
+        <div class="mt-4 flex gap-2">
+          <button type="submit" class="btn btn-neutral btn-sm">Save changes</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">Cancel</button>
+        </div>
+      </form>
+      {% endwith %}
+      {% endif %}
+    </li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="panel-body text-sm text-muted">No staff are assigned to {{ school_class.name }} for {{ session }} yet.{% if not can_manage %} Ask the school administrator.{% endif %}</p>
+  {% endif %}
+
+  {% if can_manage and staff_form %}
+  <form method="post" action="{% url 'academics:class_staff_add' school_class.uuid %}" novalidate
+        class="border-t border-hairline bg-base-200/60 px-4 py-5 sm:px-6"
+        x-data="{ classTeacher: {% if staff_form.is_class_teacher.value %}true{% else %}false{% endif %} }">
+    {% csrf_token %}
+    <h3 class="mb-3 text-sm font-semibold">Add staff to {{ school_class.name }}</h3>
+    {% if staff_form.non_field_errors %}<div class="alert alert-soft alert-error mb-4 items-start text-sm" role="alert"><i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i><span>{{ staff_form.non_field_errors|join:" " }}</span></div>{% endif %}
+    {% if staff_form.fields.staff.queryset.exists %}
+    <div class="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,20rem)_1fr]">
+      <div class="space-y-4">
+        {% include "components/field.html" with field=staff_form.staff %}
+        <label class="flex w-fit cursor-pointer items-center gap-3" for="{{ staff_form.is_class_teacher.id_for_label }}">
+          <input type="checkbox" class="toggle" name="{{ staff_form.is_class_teacher.html_name }}" id="{{ staff_form.is_class_teacher.id_for_label }}" x-model="classTeacher"{% if staff_form.is_class_teacher.value %} checked{% endif %}>
+          <span class="text-sm font-medium">{{ staff_form.is_class_teacher.label }}</span>
+        </label>
+      </div>
+      <fieldset x-show="!classTeacher" {% if staff_form.is_class_teacher.value %}x-cloak{% endif %}>
+        <legend class="field-label">{{ staff_form.subjects.label }}</legend>
+        <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
+          {% for cb in staff_form.subjects %}
+          <label class="flex cursor-pointer items-center gap-2.5 text-sm" for="{{ cb.id_for_label }}">{{ cb.tag }}{{ cb.choice_label }}</label>
+          {% empty %}
+          <p class="text-sm text-muted">{{ school_class.name }} doesn't offer any subjects yet.</p>
+          {% endfor %}
+        </div>
+        {% if staff_form.subjects.errors %}<p class="field-error">{{ staff_form.subjects.errors|join:" " }}</p>{% endif %}
+      </fieldset>
+    </div>
+    <p class="field-help mt-4">Staff already in {{ school_class.name }} aren't listed: use Edit on their row to change their subjects. Adding someone here doesn't change their other classes.</p>
+    <button type="submit" class="btn btn-subtle mt-3">Add to {{ school_class.name }}</button>
+    {% else %}
+    <p class="text-sm text-muted">Every active Staff account is already assigned to {{ school_class.name }}. <a class="link" href="{% url 'staff_create' %}">Add a new staff account</a></p>
+    {% endif %}
+  </form>
+  {% endif %}
+</section>
 
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
   <section class="panel" aria-labelledby="subjects-title">
@@ -68,14 +170,31 @@
       <a class="link link-hover text-sm" href="{% url 'students:list' %}?school_class={{ school_class.uuid }}">Open in list</a>
     </header>
     {% if school_class.active_students %}
-    <ul class="divide-y divide-hairline">
-      {% for s in school_class.active_students %}
-      <li><a class="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" href="{{ s.get_absolute_url }}">
-        <span class="initials initials-sm" aria-hidden="true">{{ s.initials }}</span>
-        <span class="flex-1">{{ s.full_name }}</span><span class="font-mono text-xs text-muted">{{ s.student_id }}</span>
-      </a></li>
-      {% endfor %}
-    </ul>
+    <div x-data="{
+           q: '', names: [],
+           init() { this.names = [...this.$refs.list.children].map((li) => li.dataset.name); },
+           matches(name) { return !this.q.trim() || name.includes(this.q.trim().toLowerCase()); },
+           get shown() { return this.names.filter((n) => this.matches(n)).length; }
+         }">
+      <div class="border-b border-hairline bg-base-200/60 px-4 py-3 sm:px-6" role="search">
+        <label class="sr-only" for="class-student-filter">Find a student in {{ school_class.name }}</label>
+        <div class="input w-full">
+          <i class="bi bi-search text-muted" aria-hidden="true"></i>
+          <input id="class-student-filter" class="w-full min-w-0 grow" type="search" placeholder="Name or student ID" autocomplete="off"
+                 x-model.debounce.100ms="q" @keydown.escape="q = ''" aria-controls="class-students" aria-describedby="class-filter-status">
+        </div>
+        <p id="class-filter-status" class="sr-only" aria-live="polite" x-text="q.trim() ? shown + ' of ' + names.length + ' students shown' : ''"></p>
+      </div>
+      <ul class="divide-y divide-hairline" id="class-students" x-ref="list">
+        {% for s in school_class.active_students %}
+        <li data-name="{{ s.full_name|lower }} {{ s.student_id|lower }}" :hidden="!matches($el.dataset.name)"><a class="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" href="{{ s.get_absolute_url }}">
+          <span class="initials initials-sm" aria-hidden="true">{{ s.initials }}</span>
+          <span class="flex-1">{{ s.full_name }}</span><span class="font-mono text-xs text-muted">{{ s.student_id }}</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      <p class="px-4 py-8 text-center text-sm text-muted sm:px-6" x-show="q.trim() && shown === 0" x-cloak>No student matches “<span x-text="q"></span>”.</p>
+    </div>
     {% elif can.register_students %}
       {% url 'students:create' as create_url %}
       {% include "components/empty_state.html" with icon="bi-people" message="No students in this class yet." cta_url=create_url|add:"?class="|add:school_class.uuid.hex cta_label="Register student" cta_style="outline" only %}
