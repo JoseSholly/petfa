@@ -1,0 +1,4 @@
+# Compiled by `manage.py tailwind`; keep bytes identical across platforms so `tailwind --check` is reliable.
+static/css/app.css -text linguist-generated=true
+static/src/vendor/** -text linguist-vendored=true
+static/vendor/** linguist-vendored=true

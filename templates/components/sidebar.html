@@ -1,0 +1,55 @@
+{% load ui %}
+<a class="flex h-16 shrink-0 items-center gap-3 border-b border-hairline px-4 transition-colors duration-150 hover:bg-base-200" href="{% url 'dashboard' %}" aria-label="{{ SCHOOL_NAME }} dashboard">
+  <span class="brand-mark" aria-hidden="true">PET</span>
+  <span class="min-w-0">
+    <span class="eyebrow block">School</span>
+    <span class="block truncate leading-tight font-semibold">{{ SCHOOL_NAME }}</span>
+  </span>
+  <span class="ml-auto text-right text-xs leading-snug text-muted">{{ CURRENT_SESSION }}<br>{{ CURRENT_TERM_LABEL }}</span>
+</a>
+
+<nav aria-label="Main" class="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+  <div>
+    <span class="eyebrow block px-2.5 pb-2" id="nav-overview">Overview</span>
+    <ul class="space-y-0.5" aria-labelledby="nav-overview">
+      <li><a class="nav-link" href="{% url 'dashboard' %}" {% nav_active 'dashboard' %}><i class="bi bi-house" aria-hidden="true"></i>Dashboard</a></li>
+      {% if can.view_results %}<li><a class="nav-link" href="{% url 'results_index' %}" {% nav_active 'results' %}><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Results</a></li>{% endif %}
+      {% if can.print_report_cards %}<li><a class="nav-link" href="{% url 'reports:index' %}" {% nav_active 'reports' %}><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Report cards</a></li>{% endif %}
+    </ul>
+  </div>
+  <div>
+    <span class="eyebrow block px-2.5 pb-2" id="nav-records">{% if access.is_admin %}Records{% else %}My classes{% endif %}</span>
+    <ul class="space-y-0.5" aria-labelledby="nav-records">
+      {% if can.view_students %}<li><a class="nav-link" href="{% url 'students:list' %}" {% nav_active 'students' %}><i class="bi bi-people" aria-hidden="true"></i>Students</a></li>{% endif %}
+      <li><a class="nav-link" href="{% url 'academics:class_list' %}" {% nav_active 'classes' %}><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>Classes</a></li>
+    </ul>
+  </div>
+  {% if can.enter_scores or can.setup_assessments or can.view_results %}
+  <div>
+    <span class="eyebrow block px-2.5 pb-2" id="nav-assess">Assessment</span>
+    <ul class="space-y-0.5" aria-labelledby="nav-assess">
+      <li><a class="nav-link" href="{% url 'assessments:list' %}" {% nav_active 'assessments' %}><i class="bi bi-ui-checks-grid" aria-hidden="true"></i>Assessments</a></li>
+      {% if can.enter_scores %}<li><a class="nav-link" href="{% url 'assessments:enter_scores' %}"><i class="bi bi-pencil-square" aria-hidden="true"></i>Enter scores</a></li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+</nav>
+
+<div class="border-t border-hairline px-3 py-4">
+  <span class="eyebrow block px-2.5 pb-2" id="nav-manage">{% if access.is_admin %}Manage{% else %}Account{% endif %}</span>
+  <ul class="space-y-0.5" aria-labelledby="nav-manage">
+    {% if access.is_admin %}
+    <li><a class="nav-link" href="{% url 'settings' %}" {% nav_active 'settings' %}><i class="bi bi-gear" aria-hidden="true"></i>Settings</a></li>
+    <li><a class="nav-link" href="{% url 'staff_list' %}" {% nav_active 'staff' %}><i class="bi bi-person-badge" aria-hidden="true"></i>Staff</a></li>
+    <li><a class="nav-link" href="{% url 'academics:subject_list' %}" {% nav_active 'subjects' %}><i class="bi bi-journal-text" aria-hidden="true"></i>Subjects</a></li>
+    <li><a class="nav-link" href="{% url 'students:promotion' %}" {% nav_active 'promotion' %}><i class="bi bi-arrow-up-right-circle" aria-hidden="true"></i>Promotion</a></li>
+    {% else %}
+    <li><a class="nav-link" href="{% url 'my_account' %}" {% nav_active 'account' %}><i class="bi bi-person-circle" aria-hidden="true"></i>My account</a></li>
+    {% endif %}
+    <li>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button type="submit" class="nav-link cursor-pointer"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign out</button>
+      </form>
+    </li>
+  </ul>
+</div>

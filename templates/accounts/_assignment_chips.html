@@ -1,11 +1,11 @@
 {# Assignment chips for a StaffRow (`row`). #}
-<span class="class-chips">
-  {% if row.is_admin %}<span class="class-chip">All classes (Admin)</span>
+<span class="flex flex-wrap gap-1.5">
+  {% if row.is_admin %}<span class="chip">All classes (Admin)</span>
   {% else %}
     {% for a in row.assignments %}
-      {% if a.is_class_teacher %}<span class="class-chip chip-strong">{{ a.school_class.name }} · Class teacher</span>
-      {% else %}<span class="class-chip">{{ a.school_class.name }} · {% for s in a.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
-    {% empty %}<span class="class-chip chip-warn"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Unassigned</span>
+      {% if a.is_class_teacher %}<span class="chip chip-strong">{{ a.school_class.name }} · Class teacher</span>
+      {% else %}<span class="chip">{{ a.school_class.name }} · {% for s in a.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+    {% empty %}<span class="chip chip-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Unassigned</span>
     {% endfor %}
   {% endif %}
 </span>

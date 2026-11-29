@@ -1,12 +1,13 @@
-<fieldset class="mb-3">
-  <legend class="form-label">{{ field.label }}</legend>
-  {% if field.help_text %}<p class="form-text mt-0">{{ field.help_text }}</p>{% endif %}
-  <div class="row row-cols-2 row-cols-md-3 g-2">
+{# A CheckboxSelectMultiple as a grid of bordered options. Expects `field`. #}
+<fieldset>
+  <legend class="field-label">{{ field.label }}</legend>
+  {% if field.help_text %}<p class="field-help mt-0 mb-3">{{ field.help_text }}</p>{% endif %}
+  <div class="grid grid-cols-2 gap-2 md:grid-cols-3">
     {% for cb in field %}
-    <div class="col"><div class="form-check border rounded-3 px-3 py-2 ps-5 h-100">
-      {{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label>
-    </div></div>
+    <label class="flex h-full cursor-pointer items-center gap-2.5 rounded-field border border-hairline bg-base-100 px-3 py-2.5 text-sm transition-colors duration-150 hover:bg-base-200/60 has-checked:border-base-content/40 has-checked:bg-base-200/60" for="{{ cb.id_for_label }}">
+      {{ cb.tag }}<span>{{ cb.choice_label }}</span>
+    </label>
     {% endfor %}
   </div>
-  {% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+  {% if field.errors %}<p class="field-error">{{ field.errors|join:" " }}</p>{% endif %}
 </fieldset>

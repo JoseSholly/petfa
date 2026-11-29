@@ -1,85 +1,92 @@
 {% load static ui %}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="petfa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Dashboard{% endblock %} · {{ SCHOOL_NAME }}</title>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="preload" href="{% static 'vendor/fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-<a class="visually-hidden-focusable skip-link" href="#main">Skip to main content</a>
+<a class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-field focus:bg-base-100 focus:px-4 focus:py-2 focus:shadow" href="#main">Skip to main content</a>
 
-<div class="app-shell">
-  <aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebarLabel">
-    <div class="offcanvas-header border-bottom">
-      <span class="offcanvas-title d-flex align-items-center gap-2" id="sidebarLabel"><span class="brand-mark" aria-hidden="true">PET</span><span class="school-name">{{ SCHOOL_NAME }}</span></span>
-      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
-    </div>
-    <div class="offcanvas-body d-flex flex-column p-0">
-      {% include "partials/_sidebar.html" %}
-    </div>
-  </aside>
+<div class="drawer grid-cols-[0_minmax(0,1fr)] lg:drawer-open lg:grid-cols-[auto_minmax(0,1fr)]">
+  <input id="nav-drawer" type="checkbox" class="drawer-toggle" aria-label="Show navigation">
 
-  <div class="app-main">
-    <header class="app-topbar">
-      <div class="topbar-cell d-lg-none">
-        <button class="btn-icon" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open menu">
-          <i class="bi bi-list fs-4" aria-hidden="true"></i>
-        </button>
-        <a class="brand-sm text-decoration-none ms-1" href="{% url 'dashboard' %}">{{ SCHOOL_NAME }}</a>
+  <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+    <header class="app-topbar sticky top-0 z-30 flex h-16 items-stretch border-b border-hairline bg-base-100/95 backdrop-blur-sm">
+      <div class="flex items-center gap-1 px-2 lg:hidden">
+        <label for="nav-drawer" class="btn btn-ghost btn-square" aria-label="Open menu">
+          <i class="bi bi-list text-xl" aria-hidden="true"></i>
+        </label>
+        <a class="hidden truncate font-semibold sm:inline" href="{% url 'dashboard' %}">{{ SCHOOL_NAME }}</a>
       </div>
-      <div class="topbar-spacer"></div>
+      <div class="flex-1"></div>
 
       {% if can.view_students %}
-      <form class="topbar-cell topbar-search" role="search" action="{% url 'search' %}" method="get">
-        <i class="bi bi-search search-icon" aria-hidden="true"></i>
-        <label for="global-search" class="visually-hidden">Search students by name or student ID</label>
-        <input id="global-search" class="form-control" type="search" name="q" placeholder="Search students" autocomplete="off"
-               hx-get="{% url 'search' %}" hx-trigger="input changed delay:300ms, search"
-               hx-target="#search-results" hx-sync="this:replace" aria-controls="search-results" aria-keyshortcuts="Control+K Meta+K">
-        <span class="kbd-hint d-none d-md-inline" aria-hidden="true" data-kbd-hint>⌘K</span>
-        <div id="search-results" class="search-results" aria-live="polite"></div>
+      <form class="topbar-search relative flex min-w-0 flex-[0_1_22rem] items-center border-l border-hairline px-2 sm:px-3" role="search" action="{% url 'search' %}" method="get">
+        <label for="global-search" class="sr-only">Search students by name or student ID</label>
+        <div class="input input-ghost w-full min-w-0 gap-2 focus-within:bg-transparent">
+          <i class="bi bi-search text-muted" aria-hidden="true"></i>
+          <input id="global-search" class="w-full min-w-0 grow" type="search" name="q" placeholder="Search students" autocomplete="off"
+                 hx-get="{% url 'search' %}" hx-trigger="input changed delay:300ms, search"
+                 hx-target="#search-results" hx-sync="this:replace" hx-indicator="#search-spinner"
+                 aria-controls="search-results" aria-keyshortcuts="Control+K Meta+K">
+          <span id="search-spinner" class="htmx-indicator loading loading-spinner loading-xs text-muted" aria-hidden="true"></span>
+          <kbd class="kbd kbd-sm hidden font-sans text-muted md:inline-flex" aria-hidden="true" data-kbd-hint>⌘K</kbd>
+        </div>
+        <div id="search-results" class="absolute inset-x-2 top-[calc(100%+0.375rem)] z-50 empty:hidden" aria-live="polite"></div>
       </form>
       {% endif %}
 
-      {% if can.register_students %}<a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'students:create' %}" title="Register student">
-        <i class="bi bi-person-plus fs-5" aria-hidden="true"></i><span class="visually-hidden">Register student</span>
+      {% if can.register_students %}<a class="hidden w-16 items-center justify-center border-l border-hairline text-lg transition-colors duration-150 hover:bg-base-200 sm:flex" href="{% url 'students:create' %}" title="Register student">
+        <i class="bi bi-person-plus" aria-hidden="true"></i><span class="sr-only">Register student</span>
       </a>{% endif %}
-      {% if can.enter_scores %}<a class="topbar-cell topbar-icon d-none d-sm-flex" href="{% url 'assessments:enter_scores' %}" title="Enter scores">
-        <i class="bi bi-pencil-square fs-5" aria-hidden="true"></i><span class="visually-hidden">Enter scores</span>
+      {% if can.enter_scores %}<a class="hidden w-16 items-center justify-center border-l border-hairline text-lg transition-colors duration-150 hover:bg-base-200 sm:flex" href="{% url 'assessments:enter_scores' %}" title="Enter scores">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i><span class="sr-only">Enter scores</span>
       </a>{% endif %}
 
-      <div class="topbar-cell dropdown">
-        <button class="btn-icon dropdown-toggle gap-2 px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.get_full_name|default:user.get_username }}">
-          <span class="avatar avatar-sm" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
-          <span class="d-none d-xl-inline">{{ user.get_full_name|default:user.email }}</span>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-          <li><span class="dropdown-item-text small text-body-secondary">Signed in as <strong>{{ user.get_username }}</strong></span></li>
-          <li><a class="dropdown-item" href="{% url 'my_account' %}"><i class="bi bi-person-circle me-2" aria-hidden="true"></i>My account</a></li>
-          <li><a class="dropdown-item" href="{% url 'account_password' %}"><i class="bi bi-key me-2" aria-hidden="true"></i>Change password</a></li>
-          {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Administration</a></li>{% endif %}
-          <li><hr class="dropdown-divider"></li>
+      <details class="dropdown dropdown-end flex items-center border-l border-hairline px-2" x-data @click.outside="$el.removeAttribute('open')" @keydown.escape="$el.removeAttribute('open')">
+        <summary class="btn btn-ghost gap-2 px-2 font-medium" aria-label="Account menu for {{ user.get_full_name|default:user.get_username }}">
+          <span class="initials initials-sm" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+          <span class="hidden max-w-48 truncate xl:inline">{{ user.get_full_name|default:user.email }}</span>
+          <i class="bi bi-chevron-down text-xs text-muted" aria-hidden="true"></i>
+        </summary>
+        <ul class="dropdown-content menu z-50 mt-2 w-60 rounded-box border border-hairline bg-base-100 p-1.5 shadow-lg">
+          <li class="menu-title truncate px-3 py-2 text-xs font-normal normal-case">Signed in as <strong class="font-semibold text-base-content">{{ user.get_username }}</strong></li>
+          <li><a href="{% url 'my_account' %}"><i class="bi bi-person-circle" aria-hidden="true"></i>My account</a></li>
+          <li><a href="{% url 'account_password' %}"><i class="bi bi-key" aria-hidden="true"></i>Change password</a></li>
+          {% if user.is_staff %}<li><a href="{% url 'admin:index' %}"><i class="bi bi-shield-lock" aria-hidden="true"></i>Administration</a></li>{% endif %}
+          <li class="my-1 h-px bg-hairline p-0" role="separator"></li>
           <li>
-            <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-              <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign out</button>
+            <form method="post" action="{% url 'logout' %}" class="contents">{% csrf_token %}
+              <button type="submit" class="text-error"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign out</button>
             </form>
           </li>
         </ul>
-      </div>
+      </details>
     </header>
 
-    <main id="main" class="app-content" tabindex="-1">
-      {% block breadcrumb %}{% endblock %}
-      {% include "partials/_messages.html" %}
-      {% block content %}{% endblock %}
+    <main id="main" class="app-content w-full flex-1 px-4 py-6 outline-none md:px-10 md:py-8" tabindex="-1">
+      <div class="mx-auto w-full max-w-[78rem]">
+        {% block breadcrumb %}{% endblock %}
+        {% block content %}{% endblock %}
+      </div>
     </main>
+  </div>
+
+  <div class="drawer-side z-40">
+    <label for="nav-drawer" aria-label="Close menu" class="drawer-overlay"></label>
+    <aside class="flex min-h-full w-[17rem] flex-col border-r border-hairline bg-base-100" aria-label="Sidebar">
+      {% include "components/sidebar.html" %}
+    </aside>
   </div>
 </div>
 
-<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+{% include "components/toasts.html" %}
+
 <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
 <script src="{% static 'js/app.js' %}"></script>
 {% block scripts %}{% endblock %}

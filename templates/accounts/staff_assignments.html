@@ -3,64 +3,66 @@
 {% block title %}Assign classes · {{ profile.full_name }}{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
-  <li class="breadcrumb-item"><a href="{% url 'staff_list' %}">Staff</a></li>
-  <li class="breadcrumb-item"><a href="{% url 'staff_detail' profile.uuid %}">{{ profile.full_name }}</a></li>
-  <li class="breadcrumb-item active" aria-current="page">Assign classes</li>
-</ol></nav>
+<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul>
+  <li><a href="{% url 'staff_list' %}">Staff</a></li>
+  <li><a href="{% url 'staff_detail' profile.uuid %}">{{ profile.full_name }}</a></li>
+  <li><span aria-current="page">Assign classes</span></li>
+</ul></nav>
 
-<form method="post" class="card panel" id="assign-form" novalidate>
+<form method="post" class="panel" id="assign-form" novalidate>
   {% csrf_token %}
   <input type="hidden" name="session" value="{{ session }}">
-  <header class="panel-header flex-wrap">
-    <div class="flex-grow-1" style="flex-basis: 18rem">
+  <header class="panel-header">
+    <div class="min-w-0 flex-[1_1_18rem]">
       <h2 class="panel-title">What {{ profile.full_name }} teaches</h2>
-      <p class="small text-body-secondary mb-0">Turn on <strong>Class teacher</strong> for a whole class, or pick only the subjects they teach there. They'll see nothing outside these.</p>
+      <p class="mt-0.5 max-w-prose text-sm text-muted">Turn on <strong class="text-base-content">Class teacher</strong> for a whole class, or pick only the subjects they teach there. They'll see nothing outside these.</p>
     </div>
-    <div class="d-flex gap-2 align-items-center flex-wrap">
-      <label class="visually-hidden" for="as-session">Session</label>
-      <select id="as-session" class="form-select" onchange="location.search='?session='+encodeURIComponent(this.value)">
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="sr-only" for="as-session">Session</label>
+      <select id="as-session" class="select w-auto" onchange="location.search='?session='+encodeURIComponent(this.value)">
         {% for s in sessions %}<option value="{{ s }}"{% if s == session %} selected{% endif %}>{{ s }} session</option>{% endfor %}
       </select>
       {% if previous_exists %}
-      <a class="btn btn-outline-primary text-nowrap" href="?session={{ session }}&copy=1"><i class="bi bi-copy me-1" aria-hidden="true"></i>Copy from {{ previous_session }}</a>
+      <a class="btn btn-subtle whitespace-nowrap" href="?session={{ session }}&copy=1"><i class="bi bi-copy" aria-hidden="true"></i>Copy from {{ previous_session }}</a>
       {% endif %}
     </div>
   </header>
 
-  {% if copied %}<div class="alert alert-info rounded-0 border-0 border-bottom mb-0 small" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Filled in from {{ previous_session }}. Nothing is saved until you press Save.</div>{% endif %}
-  {% if errors %}<div class="alert alert-danger rounded-0 border-0 border-bottom mb-0 small" role="alert" id="form-errors" tabindex="-1"><ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if copied %}<div class="flex items-start gap-2 border-b border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 sm:px-6" role="status"><i class="bi bi-info-circle mt-0.5" aria-hidden="true"></i><span>Filled in from {{ previous_session }}. Nothing is saved until you press Save.</span></div>{% endif %}
+  {% if errors %}<div class="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 sm:px-6" role="alert" id="form-errors" tabindex="-1"><ul class="list-disc space-y-0.5 pl-5">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
-  <ul class="list-unstyled mb-0">
+  <ul class="divide-y divide-hairline">
     {% for row in class_rows %}
     {% with key=row.school_class.uuid.hex %}
-    <li class="assign-row{% if row.is_class_teacher or row.chosen %} is-assigned{% endif %}" data-class="{{ row.school_class.name }}">
-      <div class="assign-class">
-        <span class="fw-semibold">{{ row.school_class.name }}</span>
-        <div class="form-check form-switch m-0">
-          <input class="form-check-input" type="checkbox" role="switch" name="ct_{{ key }}" value="1" id="ct_{{ key }}" data-ct{% if row.is_class_teacher %} checked{% endif %}>
-          <label class="form-check-label small" for="ct_{{ key }}">Class teacher</label>
-        </div>
+    <li class="assign-row grid grid-cols-1 gap-2.5 px-4 py-3.5 transition-colors duration-150 sm:px-6 lg:grid-cols-[15rem_1fr] lg:items-center [&.is-assigned]:bg-accent-soft/40 [&.is-assigned]:shadow-[inset_3px_0_0_var(--color-accent)]{% if row.is_class_teacher or row.chosen %} is-assigned{% endif %}" data-class="{{ row.school_class.name }}">
+      <div class="flex items-center justify-between gap-4">
+        <span class="font-semibold">{{ row.school_class.name }}</span>
+        <label class="flex cursor-pointer items-center gap-2 text-sm" for="ct_{{ key }}">
+          <input class="toggle toggle-sm" type="checkbox" role="switch" name="ct_{{ key }}" value="1" id="ct_{{ key }}" data-ct{% if row.is_class_teacher %} checked{% endif %}>
+          Class teacher
+        </label>
       </div>
-      <fieldset class="assign-subjects"{% if row.is_class_teacher %} disabled{% endif %}>
-        <legend class="visually-hidden">Subjects in {{ row.school_class.name }}</legend>
+      <fieldset class="assign-subjects group flex min-w-0 flex-wrap gap-1.5"{% if row.is_class_teacher %} disabled{% endif %}>
+        <legend class="sr-only">Subjects in {{ row.school_class.name }}</legend>
         {% for s in row.subjects %}
-        <input class="btn-check" type="checkbox" name="sub_{{ key }}" value="{{ s.uuid.hex }}" id="s_{{ key }}_{{ s.uuid.hex }}" data-subject="{{ s.name }}"{% if s.uuid.hex in row.chosen %} checked{% endif %}>
-        <label class="subject-chip" for="s_{{ key }}_{{ s.uuid.hex }}">{{ s.name }}</label>
+        <span class="group-disabled:hidden">
+          <input class="peer sr-only" type="checkbox" name="sub_{{ key }}" value="{{ s.uuid.hex }}" id="s_{{ key }}_{{ s.uuid.hex }}" data-subject="{{ s.name }}"{% if s.uuid.hex in row.chosen %} checked{% endif %}>
+          <label class="btn btn-subtle btn-sm rounded-full font-medium peer-checked:border-neutral peer-checked:bg-neutral peer-checked:text-neutral-content peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber-500" for="s_{{ key }}_{{ s.uuid.hex }}">{{ s.name }}</label>
+        </span>
         {% empty %}
-        <span class="small text-body-secondary">No subjects offered yet. <a href="{% url 'academics:subject_list' %}">Add subjects</a></span>
+        <span class="text-sm text-muted group-disabled:hidden">No subjects offered yet. <a class="link" href="{% url 'academics:subject_list' %}">Add subjects</a></span>
         {% endfor %}
-        <span class="ct-note small text-body-secondary">All subjects in {{ row.school_class.name }}</span>
+        <span class="hidden text-sm text-muted group-disabled:inline">All subjects in {{ row.school_class.name }}</span>
       </fieldset>
     </li>
     {% endwith %}
     {% endfor %}
   </ul>
 
-  <footer class="panel-footer assign-summary-bar">
-    <span class="small" id="assign-summary" aria-live="polite"></span>
-    <span class="d-flex gap-2">
-      <a class="btn btn-outline-primary" href="{% url 'staff_detail' profile.uuid %}">Cancel</a>
+  <footer class="panel-footer sticky bottom-0 z-10">
+    <span class="text-sm" id="assign-summary" aria-live="polite"></span>
+    <span class="flex gap-2">
+      <a class="btn btn-ghost" href="{% url 'staff_detail' profile.uuid %}">Cancel</a>
       <button class="btn btn-primary" type="submit">Save assignments</button>
     </span>
   </footer>

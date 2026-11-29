@@ -26,11 +26,14 @@
       input.disabled = !visible;
       if (!visible) return;
       var v = parseInt(input.value, 10);
+      var box = input.closest(".input") || input;
       if (isNaN(v) || v <= 0) {
         issues.push("Test " + (i + 1) + " needs a mark greater than 0.");
-        input.classList.toggle("is-invalid", input.value !== "");
+        box.classList.toggle("input-error", input.value !== "");
+        input.setAttribute("aria-invalid", input.value !== "" ? "true" : "false");
       } else {
-        input.classList.remove("is-invalid");
+        box.classList.remove("input-error");
+        input.removeAttribute("aria-invalid");
         sum += v;
       }
     });
@@ -39,8 +42,8 @@
     if (exam <= 0) issues.push(sum >= total ? "Tests use " + sum + " of " + total + " marks — leave some marks for the examination." : "");
     examEl.textContent = exam > 0 ? exam : "0";
     var ok = issues.filter(Boolean).length === 0;
-    badge.className = "badge fs-6 px-3 py-2 " + (ok ? "total-ok" : "total-bad");
-    badge.querySelector("i").className = "bi me-1 " + (ok ? "bi-check-circle" : "bi-exclamation-triangle");
+    badge.className = "badge badge-lg gap-1.5 border-0 font-medium " + (ok ? "bg-green-100 text-green-900" : "bg-red-100 text-red-900");
+    badge.querySelector("i").className = "bi " + (ok ? "bi-check-circle" : "bi-exclamation-triangle");
     badgeText.textContent = ok ? "Total " + total + " / " + total : "Tests " + sum + " + exam " + Math.max(exam, 0);
     problems.textContent = issues.filter(Boolean).join(" ");
   }

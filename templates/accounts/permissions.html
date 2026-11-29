@@ -2,31 +2,31 @@
 {% block title %}Permissions · Settings{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<form method="post" class="card panel" style="max-width: 52rem">
+<form method="post" class="panel max-w-3xl">
   {% csrf_token %}
-  <header class="panel-header flex-wrap">
+  <header class="panel-header">
     <div>
       <h2 class="panel-title">What staff can do</h2>
-      <p class="small text-body-secondary mb-0">These apply to every Staff account, and only inside the classes and subjects each person is assigned. Admins can always do everything.</p>
+      <p class="mt-0.5 max-w-prose text-sm text-muted">These apply to every Staff account, and only inside the classes and subjects each person is assigned. Admins can always do everything.</p>
     </div>
   </header>
-  <ul class="list-unstyled mb-0">
+  <ul class="divide-y divide-hairline">
     {% for cap, on in caps %}
-    <li class="perm-row">
-      <label class="perm-text" for="cap-{{ cap.codename }}">
-        <strong>{{ cap.label }}</strong>
-        <span class="d-block small text-body-secondary">{{ cap.description }}</span>
+    <li>
+      <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" for="cap-{{ cap.codename }}">
+        <span>
+          <strong class="font-semibold">{{ cap.label }}</strong>
+          <span class="block text-sm text-muted">{{ cap.description }}</span>
+        </span>
+        <input class="toggle toggle-success shrink-0" type="checkbox" role="switch" id="cap-{{ cap.codename }}" name="{{ cap.codename }}" value="1"{% if on %} checked{% endif %}>
       </label>
-      <div class="form-check form-switch m-0">
-        <input class="form-check-input perm-switch" type="checkbox" role="switch" id="cap-{{ cap.codename }}" name="{{ cap.codename }}" value="1"{% if on %} checked{% endif %}>
-      </div>
     </li>
     {% endfor %}
   </ul>
-  <div class="panel-body border-top small text-body-secondary">
-    <i class="bi bi-lock me-1" aria-hidden="true"></i>Always Admin-only: settings, subjects, staff accounts and assignments, permissions, promotion, head teacher remarks and the admin site.
-  </div>
-  <footer class="panel-footer justify-content-end">
+  <p class="flex items-start gap-2 border-t border-hairline px-4 py-4 text-sm text-muted sm:px-6">
+    <i class="bi bi-lock mt-0.5" aria-hidden="true"></i><span>Always Admin-only: settings, subjects, staff accounts and assignments, permissions, promotion, head teacher remarks and the admin site.</span>
+  </p>
+  <footer class="panel-footer justify-end">
     <button class="btn btn-primary" type="submit">Save permissions</button>
   </footer>
 </form>

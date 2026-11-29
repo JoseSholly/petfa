@@ -1,22 +1,24 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="petfa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>You don't have access to this · {{ SCHOOL_NAME|default:"PETFA" }}</title>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="login-page">
-<main class="login-wrap" id="main">
-  <div class="card login-card shadow-sm"><div class="card-body p-4 p-sm-5 text-center">
-    <i class="bi bi-shield-lock fs-1" aria-hidden="true"></i>
-    <p class="eyebrow mt-3 mb-1">Error 403</p>
-    <h1 class="h4">You don't have access to this</h1>
-    <p class="text-body-secondary">This page is outside what your account can see or do. If you think you should have access, ask the school administrator.</p>
-    <a class="btn btn-primary" href="/dashboard/">Back to dashboard</a>
-  </div></div>
+<body>
+<main class="flex min-h-screen items-center justify-center px-4 py-10" id="main">
+  <div class="w-full max-w-md">
+    <span class="mb-6 inline-flex size-12 items-center justify-center rounded-full bg-base-300/60 text-xl" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+    <p class="eyebrow mb-1.5">Error 403</p>
+    <h1 class="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight">You don't have access to this</h1>
+    <p class="mt-3 leading-relaxed text-muted">This page is outside what your account can see or do. If you think you should have access, ask the school administrator.</p>
+    <div class="mt-8 flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="/dashboard/">Back to dashboard</a>
+      <button class="btn btn-ghost" type="button" onclick="history.back()">Go back</button>
+    </div>
+  </div>
 </main>
 </body>
 </html>

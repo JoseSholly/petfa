@@ -1,40 +1,35 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Audit log · Settings{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<section class="card panel" aria-labelledby="audit-title">
+<section class="panel" aria-labelledby="audit-title">
   <header class="panel-header">
     <div>
       <h2 class="panel-title" id="audit-title">Audit log</h2>
-      <p class="small text-body-secondary mb-0">Sensitive actions: staff accounts, passwords, assignments, permissions and promotion. Read-only.</p>
+      <p class="mt-0.5 text-sm text-muted">Sign-ins, student records, score entry, staff accounts, passwords, assignments, permissions, subjects and promotion. Read-only; only Admins can see it. <span class="figure">{{ page.paginator.count }}</span> event{{ page.paginator.count|pluralize }}.</p>
     </div>
   </header>
   {% if page.object_list %}
-  <div class="table-responsive">
-    <table class="table align-middle mb-0">
-      <caption class="visually-hidden">Audit events</caption>
-      <thead><tr><th scope="col" class="ps-4">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">About</th></tr></thead>
+  <div class="max-h-[70vh] overflow-auto">
+    <table class="table-pin-rows table table-sm">
+      <caption class="sr-only">Audit events</caption>
+      <thead><tr class="bg-base-200 text-xs tracking-wide text-muted uppercase"><th scope="col" class="pl-6">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col" class="pr-6">About</th></tr></thead>
       <tbody>
       {% for e in page.object_list %}
-        <tr>
-          <td class="ps-4 small text-nowrap mono">{{ e.created_at|date:"j M Y, H:i" }}</td>
-          <td class="small">{{ e.actor.email|default:"System" }}</td>
-          <td><span class="badge text-bg-light border mono">{{ e.action }}</span></td>
-          <td class="small text-break">{{ e.target }}</td>
+        <tr class="transition-colors duration-150 hover:bg-base-200/60">
+          <td class="py-2.5 pl-6 text-sm whitespace-nowrap tabular-nums">{{ e.created_at|date:"j M Y, H:i" }}</td>
+          <td class="text-sm">{% if e.actor %}{{ e.actor.get_full_name|default:e.actor.email }}{% else %}<span class="text-muted">System / anonymous</span>{% endif %}</td>
+          <td><span class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs ring-1 ring-hairline">{{ e.action }}</span></td>
+          <td class="pr-6 text-sm break-words">{{ e.target|default:"—" }}{% if e.detail %}<span class="mt-0.5 block text-xs text-muted">{{ e.detail|audit_detail }}</span>{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  {% if page.has_other_pages %}
-  <nav class="panel-footer justify-content-center" aria-label="Audit pages">
-    {% if page.has_previous %}<a class="btn btn-sm btn-outline-primary" href="?page={{ page.previous_page_number }}">Newer</a>{% endif %}
-    <span class="small">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn btn-sm btn-outline-primary" href="?page={{ page.next_page_number }}">Older</a>{% endif %}
-  </nav>
-  {% endif %}
+  {% if page.has_other_pages %}<footer class="panel-footer justify-center">{% include "components/pagination.html" with page=page label="Audit pages" prev_label="Newer" next_label="Older" only %}</footer>{% endif %}
   {% else %}
-  <div class="panel-body text-center small text-body-secondary py-5">Nothing recorded yet.</div>
+  {% include "components/empty_state.html" with icon="bi-journal-check" message="Nothing recorded yet." detail="Staff, password, assignment, permission and promotion changes will appear here." only %}
   {% endif %}
 </section>
 {% endblock %}

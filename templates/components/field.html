@@ -1,0 +1,24 @@
+{% load widget_tweaks %}{% comment %}
+One form field: label, control, help text and an inline error, all linked for screen readers.
+  {% include "components/field.html" with field=form.first_name %}
+  {% include "components/field.html" with field=form.active class="sm:col-span-2" %}
+Optional: class (wrapper classes), hint (extra help line under the control).
+{% endcomment %}{% with help_id=field.auto_id|add:"_help" err_id=field.auto_id|add:"_error" %}
+<div class="{{ class|default:'' }}">
+  {% if field.widget_type == 'checkbox' %}
+    <label class="flex w-fit cursor-pointer items-center gap-3" for="{{ field.id_for_label }}">
+      {% if field.help_text %}{% render_field field aria-describedby=help_id %}{% else %}{{ field }}{% endif %}
+      <span class="text-sm font-medium">{{ field.label }}</span>
+    </label>
+  {% else %}
+    <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-error" aria-hidden="true">*</span>{% endif %}</label>
+    {% if field.errors and field.help_text %}{% with both=err_id|add:" "|add:help_id %}{% render_field field aria-describedby=both %}{% endwith %}
+    {% elif field.errors %}{% render_field field aria-describedby=err_id %}
+    {% elif field.help_text %}{% render_field field aria-describedby=help_id %}
+    {% else %}{{ field }}{% endif %}
+  {% endif %}
+  {% if field.help_text %}<p class="field-help" id="{{ help_id }}">{{ field.help_text }}</p>{% endif %}
+  {% if hint %}<p class="field-help">{{ hint }}</p>{% endif %}
+  {% if field.errors %}<p class="field-error" id="{{ err_id }}">{% for err in field.errors %}{{ err }}{% if not forloop.last %} {% endif %}{% endfor %}</p>{% endif %}
+</div>
+{% endwith %}

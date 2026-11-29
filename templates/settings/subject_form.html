@@ -2,45 +2,50 @@
 {% block title %}{% if subject %}{{ subject.name }}{% else %}New subject{% endif %} · Settings{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<form method="post" novalidate class="card panel" style="max-width: 52rem">
+<form method="post" novalidate class="panel max-w-3xl">
   {% csrf_token %}
   <header class="panel-header">
     <h2 class="panel-title">{% if subject %}Edit {{ subject.name }}{% else %}New subject{% endif %}</h2>
-    <a class="small" href="{% url 'academics:subject_list' %}">All subjects</a>
+    <a class="link link-hover text-sm" href="{% url 'academics:subject_list' %}">All subjects</a>
   </header>
   <div class="panel-body">
-    {% include "partials/_form_errors.html" %}
-    <div class="row g-3">
-      <div class="col-12 col-md-8">{% include "partials/_field.html" with field=form.name wrapper="" %}</div>
-      <div class="col-12 col-md-4">{% include "partials/_field.html" with field=form.code wrapper="" %}</div>
+    {% include "components/form_errors.html" %}
+    <div class="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-3">
+      {% include "components/field.html" with field=form.name class="md:col-span-2" %}
+      {% include "components/field.html" with field=form.code %}
     </div>
-    <hr>
-    <fieldset>
-      <legend class="form-label">{{ form.classes.label }}</legend>
-      <p class="form-text mt-0">{{ form.classes.help_text }}</p>
-      <div class="row row-cols-2 row-cols-md-3 g-2">
+
+    <fieldset class="mt-8 border-t border-hairline pt-6">
+      <legend class="float-left w-full field-label">{{ form.classes.label }}</legend>
+      <p class="field-help clear-left mt-0 mb-3">{{ form.classes.help_text }}</p>
+      <div class="grid grid-cols-2 gap-2 md:grid-cols-3">
         {% for cb in form.classes %}
         {% with value=cb.data.value|stringformat:"s" %}
-        <div class="col"><div class="form-check class-check">
           {% if value in locked_classes %}
+          <label class="flex items-center gap-2.5 rounded-field border border-hairline bg-base-200/60 px-3 py-2.5 text-sm text-muted" for="{{ cb.id_for_label }}">
             <input type="hidden" name="{{ cb.data.name }}" value="{{ value }}">
-            <input class="form-check-input" type="checkbox" id="{{ cb.id_for_label }}" checked disabled aria-describedby="lock-note">
-            <label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }} <i class="bi bi-lock-fill text-body-secondary" aria-hidden="true"></i></label>
+            <input class="checkbox checkbox-sm" type="checkbox" id="{{ cb.id_for_label }}" checked disabled aria-describedby="lock-note">
+            <span class="flex-1">{{ cb.choice_label }}</span><i class="bi bi-lock-fill" aria-hidden="true"></i>
+          </label>
           {% else %}
-            {{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label>
+          <label class="flex cursor-pointer items-center gap-2.5 rounded-field border border-hairline bg-base-100 px-3 py-2.5 text-sm transition-colors duration-150 hover:bg-base-200/60 has-checked:border-base-content/40 has-checked:bg-base-200/60" for="{{ cb.id_for_label }}">
+            {{ cb.tag }}<span>{{ cb.choice_label }}</span>
+          </label>
           {% endif %}
-        </div></div>
         {% endwith %}
         {% endfor %}
       </div>
-      {% if locked_classes %}<p class="form-text" id="lock-note"><i class="bi bi-lock-fill" aria-hidden="true"></i> Classes with assessments for this subject can't be removed. Switch the subject off instead.</p>{% endif %}
+      {% if form.classes.errors %}<p class="field-error">{{ form.classes.errors|join:" " }}</p>{% endif %}
+      {% if locked_classes %}<p class="field-help flex items-start gap-1.5" id="lock-note"><i class="bi bi-lock-fill mt-0.5" aria-hidden="true"></i>Classes with assessments for this subject can't be removed. Switch the subject off instead.</p>{% endif %}
     </fieldset>
-    <hr>
-    {% include "partials/_field.html" with field=form.active %}
+
+    <div class="mt-8 border-t border-hairline pt-6">
+      {% include "components/field.html" with field=form.active %}
+    </div>
   </div>
-  <footer class="panel-footer justify-content-end">
-    <a href="{% url 'academics:subject_list' %}" class="btn btn-outline-primary">Cancel</a>
-    {% if not subject %}<button type="submit" name="add_another" value="1" class="btn btn-outline-primary">Save &amp; add another</button>{% endif %}
+  <footer class="panel-footer flex-col-reverse items-stretch sm:flex-row sm:items-center sm:justify-end">
+    <a href="{% url 'academics:subject_list' %}" class="btn btn-ghost">Cancel</a>
+    {% if not subject %}<button type="submit" name="add_another" value="1" class="btn btn-subtle">Save &amp; add another</button>{% endif %}
     <button type="submit" class="btn btn-primary">Save subject</button>
   </footer>
 </form>

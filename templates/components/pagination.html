@@ -1,0 +1,12 @@
+{% comment %}
+Previous / page n of m / next. Expects `page`; optional `querystring` (without page=), `label`, `prev_label`, `next_label`.
+{% endcomment %}
+{% if page.has_other_pages %}
+<nav aria-label="{{ label|default:'Pages' }}" class="flex justify-center">
+  <div class="join">
+    {% if page.has_previous %}<a class="join-item btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.previous_page_number }}" rel="prev">{{ prev_label|default:"Previous" }}</a>{% else %}<span class="join-item btn btn-sm btn-disabled" aria-disabled="true">{{ prev_label|default:"Previous" }}</span>{% endif %}
+    <span class="join-item btn btn-sm pointer-events-none font-normal" aria-current="page">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="join-item btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.next_page_number }}" rel="next">{{ next_label|default:"Next" }}</a>{% else %}<span class="join-item btn btn-sm btn-disabled" aria-disabled="true">{{ next_label|default:"Next" }}</span>{% endif %}
+  </div>
+</nav>
+{% endif %}

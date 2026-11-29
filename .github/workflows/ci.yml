@@ -50,6 +50,9 @@ jobs:
       - name: Django system checks
         run: uv run python manage.py check
 
+      - name: Compiled CSS is up to date
+        run: uv run python manage.py tailwind --check
+
       - name: No missing migrations
         run: uv run python manage.py makemigrations --check --dry-run
 

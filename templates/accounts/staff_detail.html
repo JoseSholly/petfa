@@ -2,22 +2,22 @@
 {% block title %}{{ row.name }} · Staff{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<nav aria-label="Breadcrumb"><ol class="breadcrumb small">
-  <li class="breadcrumb-item"><a href="{% url 'staff_list' %}">Staff</a></li>
-  <li class="breadcrumb-item active" aria-current="page">{{ row.name }}</li>
-</ol></nav>
+<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul>
+  <li><a href="{% url 'staff_list' %}">Staff</a></li>
+  <li><span aria-current="page">{{ row.name }}</span></li>
+</ul></nav>
 
-<section class="card panel mb-4" aria-labelledby="who-title">
-  <header class="panel-header flex-wrap">
-    <div class="d-flex align-items-center gap-3 min-w-0">
-      <span class="avatar avatar-lg" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span>
+<section class="panel mb-6" aria-labelledby="who-title">
+  <header class="panel-header">
+    <div class="flex min-w-0 items-center gap-4">
+      <span class="initials initials-lg" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span>
       <div class="min-w-0">
-        <h2 class="panel-title text-truncate" id="who-title">{{ row.name }}</h2>
-        <span class="mono small text-body-secondary">{{ row.user.email }}</span>
-        <div class="mt-1">{% include "accounts/_role_badge.html" %}</div>
+        <h2 class="truncate font-serif text-xl font-semibold tracking-tight" id="who-title">{{ row.name }}</h2>
+        <span class="block truncate text-sm text-muted">{{ row.user.email }}</span>
+        <div class="mt-1.5 flex flex-wrap gap-1.5">{% include "accounts/_role_badge.html" %}</div>
       </div>
     </div>
-    <a class="btn btn-outline-primary" href="{% url 'staff_edit' profile.uuid %}"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit details</a>
+    <a class="btn btn-subtle" href="{% url 'staff_edit' profile.uuid %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit details</a>
   </header>
   <dl class="detail-grid">
     <div><dt>Last sign-in</dt><dd>{{ row.user.last_login|date:"j M Y, H:i"|default:"Never" }}</dd></div>
@@ -27,38 +27,38 @@
   </dl>
 </section>
 
-<section class="card panel mb-4" id="assignments" aria-labelledby="assign-title">
-  <header class="panel-header flex-wrap">
+<section class="panel mb-6" id="assignments" aria-labelledby="assign-title">
+  <header class="panel-header">
     <div>
-      <h2 class="panel-title" id="assign-title">Teaching · {{ session }}</h2>
-      <p class="small text-body-secondary mb-0">{% if row.is_admin %}Admins can see and manage every class.{% else %}They can only see pupils, score sheets and results inside these assignments.{% endif %}</p>
+      <h2 class="panel-title" id="assign-title">Teaching · <span class="tabular-nums">{{ session }}</span></h2>
+      <p class="mt-0.5 text-sm text-muted">{% if row.is_admin %}Admins can see and manage every class.{% else %}They can only see pupils, score sheets and results inside these assignments.{% endif %}</p>
     </div>
-    {% if not row.is_admin %}<a class="btn btn-primary" href="{% url 'staff_assignments' profile.uuid %}"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Assign classes</a>{% endif %}
+    {% if not row.is_admin %}<a class="btn btn-primary" href="{% url 'staff_assignments' profile.uuid %}"><i class="bi bi-diagram-3" aria-hidden="true"></i>Assign classes</a>{% endif %}
   </header>
   <div class="panel-body">{% include "accounts/_assignment_chips.html" %}</div>
 </section>
 
-<section class="card panel" aria-labelledby="access-title">
+<section class="panel" aria-labelledby="access-title">
   <header class="panel-header"><h2 class="panel-title" id="access-title">Access</h2></header>
-  <ul class="list-unstyled mb-0">
-    <li class="promo-row">
-      <div><strong>Reset password</strong><span class="d-block small text-body-secondary">Creates a new temporary password, shows it to you once and signs them out everywhere.</span></div>
+  <ul class="divide-y divide-hairline">
+    <li class="panel-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="min-w-0 flex-[1_1_18rem]"><strong class="font-semibold">Reset password</strong><span class="block text-sm text-muted">Creates a new temporary password, shows it to you once and signs them out everywhere.</span></div>
       <form method="post" action="{% url 'staff_reset_password' profile.uuid %}" data-confirm="Reset the password for {{ row.name }}? They'll be signed out everywhere.">{% csrf_token %}
-        <button class="btn btn-outline-primary text-nowrap" type="submit">Reset password</button>
+        <button class="btn btn-subtle whitespace-nowrap" type="submit">Reset password</button>
       </form>
     </li>
-    <li class="promo-row">
+    <li class="panel-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       {% if row.user.is_active %}
-      <div><strong>Deactivate account</strong><span class="d-block small text-body-secondary">{% if is_self %}You can't deactivate your own account.{% else %}They're signed out at once and can't sign in. Their records stay.{% endif %}</span></div>
+      <div class="min-w-0 flex-[1_1_18rem]"><strong class="font-semibold">Deactivate account</strong><span class="block text-sm text-muted">{% if is_self %}You can't deactivate your own account.{% else %}They're signed out at once and can't sign in. Their records stay.{% endif %}</span></div>
       <form method="post" action="{% url 'staff_set_active' profile.uuid %}" data-confirm="Deactivate {{ row.name }}? They'll be signed out immediately.">{% csrf_token %}
         <input type="hidden" name="active" value="0">
-        <button class="btn btn-outline-danger text-nowrap" type="submit"{% if is_self %} disabled{% endif %}>Deactivate</button>
+        <button class="btn btn-outline btn-error whitespace-nowrap" type="submit"{% if is_self %} disabled{% endif %}>Deactivate</button>
       </form>
       {% else %}
-      <div><strong>Reactivate account</strong><span class="d-block small text-body-secondary">Let them sign in again with their existing password.</span></div>
+      <div class="min-w-0 flex-[1_1_18rem]"><strong class="font-semibold">Reactivate account</strong><span class="block text-sm text-muted">Let them sign in again with their existing password.</span></div>
       <form method="post" action="{% url 'staff_set_active' profile.uuid %}">{% csrf_token %}
         <input type="hidden" name="active" value="1">
-        <button class="btn btn-primary text-nowrap" type="submit">Reactivate</button>
+        <button class="btn btn-neutral whitespace-nowrap" type="submit">Reactivate</button>
       </form>
       {% endif %}
     </li>

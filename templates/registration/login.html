@@ -1,72 +1,62 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="petfa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in · {{ SCHOOL_NAME }}</title>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
 </head>
-<body class="login-page">
-<main class="login-wrap" id="main">
-  <div class="card login-card shadow-sm">
-    <div class="card-body p-4 p-sm-5">
-      <div class="text-center mb-4">
-        <a href="{% url 'landing' %}" class="brand-mark brand-mark-lg mb-3 text-decoration-none" aria-label="{{ SCHOOL_NAME }} home">PET</a>
-        <p class="eyebrow mb-1">School administration</p>
-        <h1 class="h4 mb-1">{{ SCHOOL_NAME }}</h1>
-        <p class="text-body-secondary mb-0">Sign in with your school email.</p>
-      </div>
+<body>
+<main class="flex min-h-screen items-center justify-center px-4 py-10" id="main">
+  <div class="w-full max-w-sm">
+    <div class="mb-8 text-center">
+      <a href="{% url 'landing' %}" class="brand-mark mb-5 size-12 rounded-xl text-sm" aria-label="{{ SCHOOL_NAME }} home">PET</a>
+      <p class="eyebrow mb-1.5">School administration</p>
+      <h1 class="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight">{{ SCHOOL_NAME }}</h1>
+      <p class="mt-1.5 text-muted">Sign in with your school email.</p>
+    </div>
 
+    <div class="rounded-box border border-hairline bg-base-100 p-6 sm:p-8">
       {% for message in messages %}
-      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2 small" role="status">{{ message }}</div>
+      <div class="alert alert-soft {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %} mb-5 py-2.5 text-sm" role="status">{{ message }}</div>
       {% endfor %}
 
       {% if form.errors %}
-      <div class="alert alert-danger py-2 small" role="alert">
-        <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>
-        {% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Please enter your username and password.{% endif %}
+      <div class="alert alert-soft alert-error mb-5 items-start py-2.5 text-sm" role="alert">
+        <i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i>
+        <span>{% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Please enter your username and password.{% endif %}</span>
       </div>
       {% elif next and next != "/dashboard/" and not user.is_authenticated %}
-      <div class="alert alert-info py-2 small" role="status">Please sign in to continue.</div>
+      <div class="alert alert-soft alert-info mb-5 py-2.5 text-sm" role="status">Please sign in to continue.</div>
       {% endif %}
 
-      <form method="post" action="{% url 'login' %}" novalidate>
+      <form method="post" action="{% url 'login' %}" novalidate class="space-y-5" x-data="{ show: false, busy: false }" @submit="busy = true">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
-        <div class="mb-3">
-          <label class="form-label" for="id_username">Email</label>
-          <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="email" name="username" id="id_username"
+        <div>
+          <label class="field-label" for="id_username">Email</label>
+          <input class="input input-lg w-full text-base{% if form.errors %} input-error{% endif %}" type="email" name="username" id="id_username"
                  value="{% firstof form.username.value request.GET.email %}" autocomplete="email" autocapitalize="none" spellcheck="false"
-                 placeholder="you@school.ng" required{% if not request.GET.email %} autofocus{% endif %}>
+                 placeholder="you@school.ng" required{% if form.errors %} aria-invalid="true"{% endif %}{% if not request.GET.email %} autofocus{% endif %}>
         </div>
-        <div class="mb-4">
-          <label class="form-label" for="id_password">Password</label>
-          <div class="input-group">
-            <input class="form-control form-control-lg{% if form.errors %} is-invalid{% endif %}" type="password" name="password" id="id_password" autocomplete="current-password" required{% if request.GET.email %} autofocus{% endif %}>
-            <button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-controls="id_password" aria-pressed="false" aria-label="Show password">
-              <i class="bi bi-eye" aria-hidden="true"></i>
+        <div>
+          <label class="field-label" for="id_password">Password</label>
+          <div class="input input-lg w-full pr-1{% if form.errors %} input-error{% endif %}">
+            <input class="grow text-base" :type="show ? 'text' : 'password'" type="password" name="password" id="id_password" autocomplete="current-password" required{% if form.errors %} aria-invalid="true"{% endif %}{% if request.GET.email %} autofocus{% endif %}>
+            <button class="btn btn-ghost btn-sm btn-square" type="button" @click="show = !show" aria-controls="id_password" :aria-pressed="show.toString()" :aria-label="show ? 'Hide password' : 'Show password'" aria-label="Show password">
+              <i class="bi" :class="show ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
             </button>
           </div>
         </div>
-        <button type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="busy">
+          <span x-show="busy" x-cloak class="loading loading-spinner loading-sm" aria-hidden="true"></span>Sign in
+        </button>
       </form>
-      <p class="small text-body-secondary text-center mt-4 mb-0">Forgot your password? Ask the school administrator to reset it.</p>
     </div>
+    <p class="mt-6 text-center text-sm text-muted">Forgot your password? Ask the school administrator to reset it.</p>
   </div>
 </main>
-<script>
-  (function () {
-    var btn = document.getElementById("toggle-password"), input = document.getElementById("id_password");
-    btn.addEventListener("click", function () {
-      var show = input.type === "password";
-      input.type = show ? "text" : "password";
-      btn.setAttribute("aria-pressed", String(show));
-      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
-      btn.querySelector("i").className = show ? "bi bi-eye-slash" : "bi bi-eye";
-    });
-  })();
-</script>
 </body>
 </html>

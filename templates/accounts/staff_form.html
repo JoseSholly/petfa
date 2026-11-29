@@ -2,35 +2,36 @@
 {% block title %}{% if profile %}Edit {{ profile.full_name }}{% else %}Add staff{% endif %} · Settings{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<form method="post" novalidate class="card panel" style="max-width: 40rem">
+<form method="post" novalidate class="panel max-w-2xl">
   {% csrf_token %}
   <header class="panel-header">
     <h2 class="panel-title">{% if profile %}Edit {{ profile.full_name }}{% else %}Add staff{% endif %}</h2>
-    <a class="small" href="{% if profile %}{% url 'staff_detail' profile.uuid %}{% else %}{% url 'staff_list' %}{% endif %}">Cancel</a>
   </header>
-  <div class="panel-body">
-    {% include "partials/_form_errors.html" %}
-    {% include "partials/_field.html" with field=form.full_name %}
-    {% include "partials/_field.html" with field=form.email %}
-    <fieldset class="mb-2">
-      <legend class="form-label">Role</legend>
-      <div class="role-options">
+  <div class="panel-body space-y-5">
+    {% include "components/form_errors.html" %}
+    {% include "components/field.html" with field=form.full_name %}
+    {% include "components/field.html" with field=form.email %}
+    <fieldset>
+      <legend class="field-label">Role</legend>
+      <div class="grid gap-2 sm:grid-cols-2">
         {% for radio in form.role %}
-        <label class="role-option" for="{{ radio.id_for_label }}">
-          {{ radio.tag }}
+        <label class="flex cursor-pointer items-start gap-3 rounded-box border border-hairline px-4 py-3.5 transition-colors duration-150 hover:bg-base-200/60 has-checked:border-base-content has-checked:ring-1 has-checked:ring-base-content" for="{{ radio.id_for_label }}">
+          <input type="radio" class="radio radio-sm mt-0.5" name="{{ radio.data.name }}" value="{{ radio.data.value }}" id="{{ radio.id_for_label }}"{% if radio.data.selected %} checked{% endif %}>
           <span>
-            <strong>{{ radio.choice_label }}</strong>
-            <small class="d-block text-body-secondary">{% if radio.data.value == "ADMIN" %}Runs the school: settings, staff, promotion and every class.{% else %}Teaches assigned classes and subjects. What staff can do is set in Settings → Permissions.{% endif %}</small>
+            <strong class="font-semibold">{{ radio.choice_label }}</strong>
+            <span class="mt-0.5 block text-sm leading-snug text-muted">{% if radio.data.value == "ADMIN" %}Runs the school: settings, staff, promotion and every class.{% else %}Teaches assigned classes and subjects. What staff can do is set in Settings → Permissions.{% endif %}</span>
           </span>
         </label>
         {% endfor %}
       </div>
+      {% if form.role.errors %}<p class="field-error">{{ form.role.errors|join:" " }}</p>{% endif %}
     </fieldset>
     {% if not profile %}
-    <p class="small text-body-secondary mb-0"><i class="bi bi-key me-1" aria-hidden="true"></i>A random password is created for them and shown to you once. They'll choose their own at first sign-in.</p>
+    <p class="flex items-start gap-2 text-sm text-muted"><i class="bi bi-key mt-0.5" aria-hidden="true"></i>A random password is created for them and shown to you once. They'll choose their own at first sign-in.</p>
     {% endif %}
   </div>
-  <footer class="panel-footer justify-content-end">
+  <footer class="panel-footer justify-end">
+    <a class="btn btn-ghost" href="{% if profile %}{% url 'staff_detail' profile.uuid %}{% else %}{% url 'staff_list' %}{% endif %}">Cancel</a>
     <button type="submit" class="btn btn-primary">{% if profile %}Save changes{% else %}Create account{% endif %}</button>
   </footer>
 </form>

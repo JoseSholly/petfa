@@ -8,23 +8,38 @@ class UUIDModelChoiceField(forms.ModelChoiceField):
         kwargs.setdefault("to_field_name", "uuid")
         super().__init__(queryset, **kwargs)
 
+    def has_changed(self, initial, data):
+        # A bound ModelForm's initial is the integer pk, but the posted value is the uuid; compare like with like.
+        if initial not in (None, "") and not hasattr(initial, "_meta"):
+            initial = self.queryset.model._default_manager.filter(pk=initial).first() or initial
+        return super().has_changed(initial, data)
 
-class BootstrapFormMixin:
-    """Adds Bootstrap classes and accessibility attributes to every widget."""
+
+def widget_css(widget) -> tuple[str, str]:
+    """daisyUI (base class, error class) for a widget, so `{{ field }}` renders styled anywhere."""
+    if isinstance(widget, forms.CheckboxSelectMultiple):
+        return "checkbox checkbox-sm", "checkbox-error"
+    if isinstance(widget, forms.CheckboxInput):
+        return "toggle", "toggle-error"
+    if isinstance(widget, (forms.Select, forms.SelectMultiple)):
+        return "select w-full", "select-error"
+    if isinstance(widget, forms.Textarea):
+        return "textarea w-full", "textarea-error"
+    return "input w-full", "input-error"
+
+
+class StyledFormMixin:
+    """Adds daisyUI classes and accessibility attributes to every widget."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             widget = field.widget
-            if isinstance(widget, (forms.CheckboxInput,)):
-                css = "form-check-input"
-            elif isinstance(widget, (forms.Select, forms.SelectMultiple)):
-                css = "form-select"
-            else:
-                css = "form-control"
+            css, _ = widget_css(widget)
             existing = widget.attrs.get("class", "")
-            widget.attrs["class"] = f"{existing} {css}".strip()
-            if field.required:
+            if css.split()[0] not in existing.split():
+                widget.attrs["class"] = f"{existing} {css}".strip()
+            if field.required and not isinstance(widget, forms.CheckboxSelectMultiple):
                 widget.attrs.setdefault("aria-required", "true")
 
     def full_clean(self):
@@ -32,12 +47,13 @@ class BootstrapFormMixin:
         for name in self.errors:
             if name in self.fields:
                 widget = self.fields[name].widget
-                widget.attrs["class"] = widget.attrs.get("class", "") + " is-invalid"
+                _, error_css = widget_css(widget)
+                widget.attrs["class"] = f"{widget.attrs.get('class', '')} {error_css}".strip()
                 widget.attrs["aria-invalid"] = "true"
                 widget.attrs["aria-describedby"] = f"id_{name}_error"
 
 
-class SessionTermFilterForm(BootstrapFormMixin, forms.Form):
+class SessionTermFilterForm(StyledFormMixin, forms.Form):
     """Filter by academic session (2026/2027) and term. Both are optional ("All")."""
 
     session = forms.ChoiceField(required=False, label="Session")
@@ -56,7 +72,7 @@ class SessionTermFilterForm(BootstrapFormMixin, forms.Form):
         return self.cleaned_data["session"] or None, self.cleaned_data["term"] or None
 
 
-class SchoolSettingsForm(BootstrapFormMixin, forms.ModelForm):
+class SchoolSettingsForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         from .models import SchoolSettings
 

@@ -67,7 +67,7 @@ def test_filters_by_session_and_term(history):
 def _results_section(client, url, params=None) -> str:
     """The rendered results, after the filter form (excludes profile details and filter options)."""
     html = client.get(url, params or {}).content.decode()
-    return html.split('id="results-title"')[1].split("</form>", 1)[1]
+    return html.split('id="results-title"')[1].split("</form>", 1)[1].split("</main>", 1)[0]
 
 
 def test_profile_page_shows_id_and_filters(auth_client, history):

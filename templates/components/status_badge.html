@@ -1,0 +1,2 @@
+{# Student status. Expects `s` (a Student). #}
+{% if s.graduated_session %}<span class="badge badge-soft badge-info badge-sm font-medium whitespace-nowrap">Graduated {{ s.graduated_session }}</span>{% elif s.active %}<span class="badge badge-soft badge-success badge-sm font-medium">Active</span>{% else %}<span class="badge badge-ghost badge-sm font-medium">Left</span>{% endif %}

@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -10,6 +11,7 @@ from django.views.decorators.http import require_GET
 from apps.academics.models import ClassSubject, SchoolClass
 from apps.accounts.capabilities import Capability
 from apps.accounts.decorators import capability_required
+from apps.accounts.services import AuditService
 from apps.core.preferences import get_prefs, remember
 from apps.core.terms import TERM_CHOICES, academic_year_for
 
@@ -131,6 +133,7 @@ def score_entry(request, uuid):
         components=components,
         existing=service.existing_scores() if request.method == "GET" else None,
     )
+    autosave = request.method == "POST" and request.headers.get("X-Autosave") == "1"
     if request.method == "POST" and form.is_valid():
         try:
             result = service.save(form.service_data())
@@ -142,12 +145,23 @@ def score_entry(request, uuid):
                 request, school_class=scheme.school_class.uuid, academic_year=scheme.academic_year, term=scheme.term
             )
             if result.saved or result.cleared:
+                AuditService.record_merged(
+                    request.user, "scores.saved", str(scheme), saved=result.saved, cleared=result.cleared
+                )
+            if autosave:
+                return JsonResponse(
+                    {"ok": True, "saved": result.saved, "cleared": result.cleared, "students": result.students}
+                )
+            if result.saved or result.cleared:
                 messages.success(
                     request, f"Scores saved for {result.students} student{'s' if result.students != 1 else ''}."
                 )
             else:
-                messages.info(request, "No changes to save.")
+                messages.info(request, "All scores are already saved.")
             return redirect("assessments:scores", uuid=scheme.uuid)
+    if autosave:  # invalid: report each bad cell so the browser can mark it; nothing was saved
+        errors = {name: [str(e) for e in errs] for name, errs in form.errors.items()}
+        return JsonResponse({"ok": False, "errors": errors}, status=400)
     return render(
         request,
         "assessments/score_entry.html",

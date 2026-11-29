@@ -1,11 +1,11 @@
-<div class="page-header">
-  <div><p class="page-kicker">School settings</p><h1>Settings</h1></div>
-</div>
-<nav class="settings-tabs" aria-label="Settings sections">
-  <a href="{% url 'settings' %}" {% if settings_tab == 'general' %}aria-current="page"{% endif %}>General</a>
-  <a href="{% url 'academics:subject_list' %}" {% if settings_tab == 'subjects' %}aria-current="page"{% endif %}>Subjects</a>
-  <a href="{% url 'students:promotion' %}" {% if settings_tab == 'promotion' %}aria-current="page"{% endif %}>Promotion</a>
-  <a href="{% url 'staff_list' %}" {% if settings_tab == 'staff' %}aria-current="page"{% endif %}>Staff</a>
-  <a href="{% url 'permissions' %}" {% if settings_tab == 'permissions' %}aria-current="page"{% endif %}>Permissions</a>
-  <a href="{% url 'audit_log' %}" {% if settings_tab == 'audit' %}aria-current="page"{% endif %}>Audit log</a>
+<header class="page-header mb-4">
+  <div><p class="eyebrow mb-1">School settings</p><h1 class="page-title">Settings</h1></div>
+</header>
+<nav class="mb-6 flex gap-6 overflow-x-auto border-b border-hairline" aria-label="Settings sections">
+  <a class="tab-link" href="{% url 'settings' %}" {% if settings_tab == 'general' %}aria-current="page"{% endif %}>General</a>
+  <a class="tab-link" href="{% url 'academics:subject_list' %}" {% if settings_tab == 'subjects' %}aria-current="page"{% endif %}>Subjects</a>
+  <a class="tab-link" href="{% url 'students:promotion' %}" {% if settings_tab == 'promotion' %}aria-current="page"{% endif %}>Promotion</a>
+  <a class="tab-link" href="{% url 'staff_list' %}" {% if settings_tab == 'staff' %}aria-current="page"{% endif %}>Staff</a>
+  <a class="tab-link" href="{% url 'permissions' %}" {% if settings_tab == 'permissions' %}aria-current="page"{% endif %}>Permissions</a>
+  <a class="tab-link" href="{% url 'audit_log' %}" {% if settings_tab == 'audit' %}aria-current="page"{% endif %}>Audit log</a>
 </nav>

@@ -1,0 +1,11 @@
+{% comment %}
+Empty state for a list or panel: one short explanation and at most one primary action.
+  {% include "components/empty_state.html" with icon="bi-people" message="No students registered yet." cta_url=url cta_label="Register student" only %}
+Optional: icon, detail (second line), cta_url + cta_label, cta_style ("primary" default, or "outline").
+{% endcomment %}
+<div class="flex flex-col items-center px-6 py-12 text-center">
+  {% if icon %}<span class="mb-4 inline-flex size-12 items-center justify-center rounded-full bg-base-200 text-xl text-muted" aria-hidden="true"><i class="bi {{ icon }}"></i></span>{% endif %}
+  <p class="max-w-prose font-medium">{{ message }}</p>
+  {% if detail %}<p class="mt-1 max-w-prose text-sm text-muted">{{ detail }}</p>{% endif %}
+  {% if cta_url %}<a href="{{ cta_url }}" class="btn {% if cta_style == 'outline' %}btn-outline{% else %}btn-primary{% endif %} mt-5">{{ cta_label }}</a>{% endif %}
+</div>

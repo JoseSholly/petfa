@@ -2,57 +2,54 @@
 {% block title %}Staff · Settings{% endblock %}
 {% block content %}
 {% include "settings/_tabs.html" %}
-<section class="card panel" aria-labelledby="staff-title">
-  <header class="panel-header flex-wrap">
-    <div class="flex-grow-1" style="flex-basis: 16rem">
+<section class="panel" aria-labelledby="staff-title">
+  <header class="panel-header">
+    <div class="min-w-0 flex-[1_1_16rem]">
       <h2 class="panel-title" id="staff-title">Staff</h2>
-      <p class="small text-body-secondary mb-0">Create accounts, give them classes and subjects to teach, and manage access. Assignments shown for <span class="mono">{{ session }}</span>.</p>
+      <p class="mt-0.5 text-sm text-muted">Create accounts, give them classes and subjects to teach, and manage access. Assignments shown for <span class="tabular-nums">{{ session }}</span>.</p>
     </div>
-    <a href="{% url 'staff_create' %}" class="btn btn-primary text-nowrap"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Add staff</a>
+    <a href="{% url 'staff_create' %}" class="btn btn-primary"><i class="bi bi-person-plus" aria-hidden="true"></i>Add staff</a>
   </header>
 
-  <form method="get" class="staff-filters" role="search" aria-label="Filter staff">
-    <label class="visually-hidden" for="sf-q">Search staff</label>
-    <input id="sf-q" class="form-control" type="search" name="q" value="{{ filters.q }}" placeholder="Name or email">
-    <label class="visually-hidden" for="sf-role">Role</label>
-    <select id="sf-role" name="role" class="form-select">
+  <form method="get" class="flex flex-wrap items-center gap-2 border-b border-hairline bg-base-200/60 px-4 py-3.5 sm:px-6" role="search" aria-label="Filter staff">
+    <label class="sr-only" for="sf-q">Search staff</label>
+    <input id="sf-q" class="input min-w-0 flex-[1_1_14rem]" type="search" name="q" value="{{ filters.q }}" placeholder="Name or email">
+    <label class="sr-only" for="sf-role">Role</label>
+    <select id="sf-role" name="role" class="select w-auto flex-[1_1_8rem] sm:flex-none">
       <option value="">All roles</option>
       <option value="STAFF"{% if filters.role == "STAFF" %} selected{% endif %}>Staff</option>
       <option value="ADMIN"{% if filters.role == "ADMIN" %} selected{% endif %}>Admin</option>
     </select>
-    <label class="visually-hidden" for="sf-status">Status</label>
-    <select id="sf-status" name="status" class="form-select">
+    <label class="sr-only" for="sf-status">Status</label>
+    <select id="sf-status" name="status" class="select w-auto flex-[1_1_8rem] sm:flex-none">
       <option value="active"{% if filters.status == "active" %} selected{% endif %}>Active</option>
       <option value="deactivated"{% if filters.status == "deactivated" %} selected{% endif %}>Deactivated</option>
       <option value="all"{% if filters.status == "all" %} selected{% endif %}>All</option>
     </select>
-    <div class="form-check form-switch m-0 align-self-center">
-      <input class="form-check-input" type="checkbox" role="switch" id="sf-unassigned" name="unassigned" value="1"{% if filters.unassigned %} checked{% endif %}>
-      <label class="form-check-label small" for="sf-unassigned">Not assigned this session</label>
-    </div>
-    <button class="btn btn-outline-primary" type="submit">Filter</button>
+    <label class="flex cursor-pointer items-center gap-2 px-1 text-sm" for="sf-unassigned">
+      <input class="toggle toggle-sm" type="checkbox" role="switch" id="sf-unassigned" name="unassigned" value="1"{% if filters.unassigned %} checked{% endif %}>
+      Not assigned this session
+    </label>
+    <button class="btn btn-neutral ml-auto" type="submit">Filter</button>
   </form>
 
   {% if rows %}
-  <ul class="list-unstyled mb-0">
+  <ul class="divide-y divide-hairline">
     {% for row in rows %}
-    <li class="staff-row">
-      <span class="avatar" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span>
-      <div class="staff-main">
-        <a class="fw-semibold text-decoration-none" href="{% url 'staff_detail' row.profile.uuid %}">{{ row.name }}</a>
-        {% include "accounts/_role_badge.html" %}
-        <span class="d-block small text-body-secondary mono text-truncate">{{ row.user.email }}</span>
+    <li class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 [grid-template-areas:'avatar_main_open'_'avatar_assign_assign'] sm:px-6 lg:grid-cols-[auto_minmax(12rem,18rem)_minmax(0,1fr)_auto] lg:[grid-template-areas:'avatar_main_assign_open']">
+      <span class="initials self-start [grid-area:avatar]" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span>
+      <div class="min-w-0 [grid-area:main]">
+        <span class="flex flex-wrap items-center gap-1.5"><a class="font-semibold hover:underline" href="{% url 'staff_detail' row.profile.uuid %}">{{ row.name }}</a>{% include "accounts/_role_badge.html" %}</span>
+        <span class="block truncate text-sm text-muted">{{ row.user.email }}</span>
       </div>
-      <div class="staff-assign">{% include "accounts/_assignment_chips.html" %}</div>
-      <a class="btn btn-sm btn-outline-primary staff-open" href="{% url 'staff_detail' row.profile.uuid %}">Manage<span class="visually-hidden"> {{ row.name }}</span></a>
+      <div class="[grid-area:assign]">{% include "accounts/_assignment_chips.html" %}</div>
+      <a class="btn btn-subtle btn-sm [grid-area:open]" href="{% url 'staff_detail' row.profile.uuid %}">Manage<span class="sr-only"> {{ row.name }}</span></a>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <div class="panel-body text-center py-5">
-    <p class="mb-3">No staff match these filters.</p>
-    <a href="{% url 'staff_create' %}" class="btn btn-primary">Add staff</a>
-  </div>
+  {% url 'staff_list' as clear_url %}
+  {% include "components/empty_state.html" with icon="bi-person-badge" message="No staff match these filters." cta_url=clear_url cta_label="Clear filters" cta_style="outline" only %}
   {% endif %}
 </section>
 {% endblock %}

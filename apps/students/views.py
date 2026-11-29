@@ -21,6 +21,8 @@ from .models import Student
 from .promotion import PromotionService, next_session, promotion_window
 from .services import StudentService, current_session
 
+STUDENTS_PER_PAGE = 50
+
 
 @capability_required(Capability.VIEW_STUDENTS)
 def student_list(request):
@@ -32,9 +34,8 @@ def student_list(request):
         school_class = form.cleaned_data["school_class"]
         status = form.cleaned_data["status"] or "active"
         admission_year = form.cleaned_data["admission_year"]
-    page = Paginator(StudentService.search(q, school_class, status, admission_year, policy=policy), 25).get_page(
-        request.GET.get("page")
-    )
+    results = StudentService.search(q, school_class, status, admission_year, policy=policy)
+    page = Paginator(results, STUDENTS_PER_PAGE).get_page(request.GET.get("page"))
     query = request.GET.copy()
     query.pop("page", None)
     return render(
@@ -53,8 +54,16 @@ def _save_student(request, form, student=None):
     service = StudentService(request.user, policy=request.access)
     try:
         if student is None:
-            return service.register(form.cleaned_data)
-        return service.update(student, form.cleaned_data)
+            saved = service.register(form.cleaned_data)
+            AuditService.record(request.user, "student.registered", f"{saved.student_id} {saved.full_name}")
+            return saved
+        changed = list(form.changed_data)
+        saved = service.update(student, form.cleaned_data)
+        if changed:
+            AuditService.record(
+                request.user, "student.updated", f"{saved.student_id} {saved.full_name}", fields=changed
+            )
+        return saved
     except ValidationError as exc:
         if hasattr(exc, "error_dict"):
             for field, errors in exc.message_dict.items():
@@ -159,9 +168,7 @@ def check_admission_number(request):
     except ValueError:
         exclude = None
     if value and StudentService.admission_number_taken(value, exclude=exclude):
-        return HttpResponse(
-            '<div class="invalid-feedback d-block" role="alert">This admission number is already in use.</div>'
-        )
+        return HttpResponse('<p class="field-error" role="alert">This admission number is already in use.</p>')
     return HttpResponse("")
 
 

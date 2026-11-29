@@ -1,0 +1,13 @@
+{# Error summary at the top of a form. Focused on load by app.js so keyboard and screen-reader users land here. #}
+{% if form.errors %}
+<div class="alert alert-soft alert-error mb-6 items-start" role="alert" tabindex="-1" id="form-errors">
+  <i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i>
+  <div>
+    <p class="font-semibold">{{ title|default:"Please fix the following:" }}</p>
+    <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+      {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+      {% for field in form %}{% for err in field.errors %}<li><a href="#{{ field.id_for_label }}" class="link font-medium">{{ field.label }}</a>: {{ err }}</li>{% endfor %}{% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}

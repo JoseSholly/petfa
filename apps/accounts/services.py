@@ -2,6 +2,7 @@
 
 import secrets
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.contrib.auth.models import Group, Permission, User
 from django.contrib.sessions.models import Session
@@ -37,6 +38,27 @@ class AuditService:
     def record(actor, action: str, target: str = "", **detail) -> AuditEvent:
         actor = actor if getattr(actor, "is_authenticated", False) else None
         return AuditEvent.objects.create(actor=actor, action=action, target=str(target)[:200], detail=detail)
+
+    @staticmethod
+    def record_merged(actor, action: str, target: str = "", window_minutes: int = 30, **counts) -> AuditEvent:
+        """Record a repeated action as one event: add `counts` into the actor's latest event for the same
+        action and target if it's within the window, otherwise start a new one. Used for score autosave,
+        which would otherwise log an event every few seconds."""
+        actor = actor if getattr(actor, "is_authenticated", False) else None
+        target = str(target)[:200]
+        since = timezone.now() - timedelta(minutes=window_minutes)
+        latest = (
+            AuditEvent.objects.filter(actor=actor, action=action, target=target, created_at__gte=since)
+            .order_by("-created_at")
+            .first()
+        )
+        if latest is None:
+            return AuditEvent.objects.create(actor=actor, action=action, target=target, detail=counts)
+        for key, value in counts.items():
+            latest.detail[key] = latest.detail.get(key, 0) + value
+        latest.detail["saves"] = latest.detail.get("saves", 1) + 1
+        AuditEvent.objects.filter(pk=latest.pk).update(detail=latest.detail, created_at=timezone.now())
+        return latest
 
 
 def end_sessions(user: User, keep_session_key: str | None = None) -> int:
