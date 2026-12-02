@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
@@ -11,9 +12,10 @@ from apps.assessments.forms import SchemeStructureForm, ScorePickerForm
 from apps.students.services import StudentService
 
 from .calendar import current_session, current_term_label
-from .forms import SchoolSettingsForm
+from .forms import SchoolSettingsForm, StartSessionForm
 from .models import SchoolSettings
 from .preferences import get_prefs
+from .rollover import SessionRolloverService
 from .services import DashboardService
 
 
@@ -115,5 +117,41 @@ def settings_view(request):
             "school": school,
             "grading": GradingScale.default().ranges(),
             "settings_tab": "general",
+        },
+    )
+
+
+@admin_required
+def new_session(request):
+    """Start the next school session: advance the calendar and carry staff and assessments forward."""
+    service = SessionRolloverService(request.user)
+    preview = service.preview()
+    form = StartSessionForm(request.POST or None, initial={"from_session": preview.from_session})
+    if request.method == "POST" and form.is_valid():
+        try:
+            result = service.apply(
+                form.cleaned_data["from_session"],
+                copy_staff=form.cleaned_data["copy_staff"],
+                set_up_assessments=form.cleaned_data["set_up_assessments"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(
+                request,
+                f"Started {result.session}. {result.assignments_copied} staff assignment"
+                f"{'' if result.assignments_copied == 1 else 's'} carried forward"
+                f"{f', {result.assignments_skipped} skipped' if result.assignments_skipped else ''}; "
+                f"{result.assessments_created} assessment{'' if result.assessments_created == 1 else 's'} set up.",
+            )
+            return redirect("new_session")
+    return render(
+        request,
+        "settings/new_session.html",
+        {
+            "form": form,
+            "preview": preview,
+            "school_default_label": SchoolSettings.load().default_structure_label,
+            "settings_tab": "session",
         },
     )

@@ -285,6 +285,22 @@ Staff can change any suggestion, then **Confirm** the class. Nothing moves until
 
 The session average is the mean of the term averages, and each term average is the mean of that term's subject totals. The profile page uses the same calculation.
 
+## Starting a new session (Settings → New session)
+
+A session is just a label like `2026/2027`, so starting one means moving the school calendar on and making sure the new session isn't empty. Do it after every class has been promoted.
+
+1. Finish **Settings → Promotion** for the current session. Promotion enrols pupils in the new session, so a class that isn't confirmed leaves its pupils off the new session's score sheets.
+2. Open **Settings → New session**. It lists any class still to confirm and shows what will be set up. Admins also see a banner when every class is promoted, or when the calendar is behind the date.
+3. Choose what to carry forward and click **Start 2027/2028**:
+   - **The calendar** moves to First Term of the next session.
+   - **Staff assignments** are copied from the old session. Anything already set for the new session is left alone. Switched-off staff, Admins, inactive classes and subjects a class no longer offers are skipped, and the page lists them.
+   - **First Term assessments** are set up from the school default (Settings → General). Second and Third Term sheets set themselves up when first opened.
+
+Notes:
+- Starting is refused until every class is promoted and it is Third Term, so nobody is left out of the new session. There is no override. Undo promotion closes once the new session starts.
+- It only ever moves to the next session, and a second click does nothing. Last session's scores, results and report cards are not touched.
+- It's recorded in the audit log. To go back, set the session in Settings → General.
+
 ## Student IDs
 
 Every student gets a matric-style **student ID** in the form `PET/2026/0001`:

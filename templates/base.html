@@ -71,6 +71,13 @@
 
     <main id="main" class="app-content w-full flex-1 px-4 py-6 outline-none md:px-10 md:py-8" tabindex="-1">
       <div class="mx-auto w-full max-w-[78rem]">
+        {% if SESSION_ALERT %}
+        <div class="alert alert-soft alert-warning mb-6 items-start text-sm" role="status">
+          <i class="bi bi-calendar-event mt-0.5" aria-hidden="true"></i>
+          <span class="min-w-0 flex-1">{{ SESSION_ALERT.message }}</span>
+          <a class="btn btn-subtle btn-sm" href="{% url 'new_session' %}">{{ SESSION_ALERT.cta }}</a>
+        </div>
+        {% endif %}
         {% block breadcrumb %}{% endblock %}
         {% block content %}{% endblock %}
       </div>

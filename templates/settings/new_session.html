@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}New session · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+
+<form method="post" novalidate class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+  {% csrf_token %}
+  {{ form.from_session }}
+
+  <div class="space-y-6">
+    {% include "components/form_errors.html" %}
+
+    <section class="panel" aria-labelledby="ready-title">
+      <header class="panel-header">
+        <h2 class="panel-title" id="ready-title">Before you start {{ preview.to_session }}</h2>
+        <span class="panel-meta">Now: {{ CURRENT_TERM_LABEL }} · {{ preview.from_session }}</span>
+      </header>
+      <ul class="divide-y divide-hairline">
+        <li class="panel-row">
+          {% if preview.unconfirmed %}
+          <p class="font-semibold">Promotion isn't finished for {{ preview.from_session }}</p>
+          <p class="mt-1 text-sm text-muted">Pupils are only enrolled in {{ preview.to_session }} once their class is confirmed. Until then they won't appear on its score sheets, and Undo promotion closes once the new session starts.</p>
+          <ul class="mt-3 divide-y divide-hairline">
+            {% for p in preview.unconfirmed %}
+            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+              <span>{{ p.school_class.name }} <span class="text-sm text-muted">· {{ p.decided }} of {{ p.pupils }} decided</span></span>
+              <a class="btn btn-subtle btn-sm" href="{% url 'students:promotion_class' p.school_class.uuid %}?session={{ preview.from_session }}">Review<span class="sr-only"> {{ p.school_class.name }}</span></a>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="flex items-center gap-2 font-semibold"><i class="bi bi-check-circle text-success" aria-hidden="true"></i>Every class is promoted for {{ preview.from_session }}</p>
+          {% endif %}
+        </li>
+        {% if not preview.in_third_term %}
+        <li class="panel-row">
+          <p class="font-semibold">It isn't Third Term yet</p>
+          <p class="mt-1 text-sm text-muted">A new session can only start in Third Term, once all results are in and promotion is done.</p>
+        </li>
+        {% endif %}
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="start-title">
+      <header class="panel-header"><h2 class="panel-title" id="start-title">Start {{ preview.to_session }}</h2></header>
+      <div class="panel-body space-y-4">
+        <p class="max-w-prose text-sm leading-relaxed text-muted">The school calendar moves to First Term, {{ preview.to_session }}. Scores, results and report cards for {{ preview.from_session }} stay exactly as they are.</p>
+        {% include "components/field.html" with field=form.copy_staff %}
+        {% include "components/field.html" with field=form.set_up_assessments %}
+        {% if preview.blocked %}<p class="text-sm text-muted">Clear the checks on the left to start.</p>{% endif %}
+      </div>
+      <footer class="panel-footer justify-end">
+        <button type="submit" class="btn btn-primary"{% if preview.blocked %} disabled{% endif %}>Start {{ preview.to_session }}</button>
+      </footer>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="plan-title">
+    <header class="panel-header"><h2 class="panel-title" id="plan-title">What will be set up</h2></header>
+    <ul class="divide-y divide-hairline">
+      <li class="panel-row flex items-start justify-between gap-4">
+        <div>
+          <p class="font-semibold">Staff assignments</p>
+          <p class="text-sm text-muted">Copied from {{ preview.from_session }}. Anything already set for {{ preview.to_session }} is left alone.</p>
+        </div>
+        <span class="figure text-lg">{{ preview.assignments.create|length }}</span>
+      </li>
+      {% if preview.assignments.already_set %}
+      <li class="panel-row flex items-start justify-between gap-4 text-sm text-muted">
+        <span>Already set for {{ preview.to_session }}</span><span class="figure">{{ preview.assignments.already_set }}</span>
+      </li>
+      {% endif %}
+      {% if preview.assignments.skipped %}
+      <li class="panel-row">
+        <p class="text-sm font-medium">Not carried forward ({{ preview.assignments.skipped|length }})</p>
+        <ul class="mt-1 space-y-0.5 text-sm text-muted">
+          {% for line in preview.assignments.skipped %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+      </li>
+      {% endif %}
+      <li class="panel-row flex items-start justify-between gap-4">
+        <div>
+          <p class="font-semibold">First Term assessments</p>
+          <p class="text-sm text-muted">From the school default ({{ school_default_label }}). Second and Third Term sheets set themselves up when first opened.</p>
+        </div>
+        <span class="figure text-lg">{{ preview.assessments_to_create }}</span>
+      </li>
+    </ul>
+  </section>
+</form>
+{% endblock %}

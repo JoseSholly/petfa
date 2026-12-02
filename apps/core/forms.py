@@ -53,6 +53,16 @@ class StyledFormMixin:
                 widget.attrs["aria-describedby"] = f"id_{name}_error"
 
 
+class StartSessionForm(StyledFormMixin, forms.Form):
+    """Settings → New session. ``from_session`` is the session the Admin was shown, so a repeat click is refused."""
+
+    from_session = forms.CharField(widget=forms.HiddenInput)
+    copy_staff = forms.BooleanField(required=False, initial=True, label="Carry staff assignments forward")
+    set_up_assessments = forms.BooleanField(
+        required=False, initial=True, label="Set up First Term assessments from the school default"
+    )
+
+
 class SessionTermFilterForm(StyledFormMixin, forms.Form):
     """Filter by academic session (2026/2027) and term. Both are optional ("All")."""
 
