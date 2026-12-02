@@ -194,10 +194,30 @@
   &[aria-current="page"] { @apply border-base-content text-base-content; }
 }
 
+/* ---------- Dashboard ---------- */
+@layer components {
+  /* KPI strip: one panel, cells split by hairlines (gap-px over a hairline background) */
+  .kpi-grid { @apply grid grid-cols-1 gap-px bg-hairline sm:grid-cols-2 xl:grid-cols-4; }
+  .kpi { @apply flex min-w-0 flex-col gap-1 bg-base-100 px-4 py-5 sm:px-6; }
+  a.kpi { @apply transition-colors duration-150 hover:bg-base-200/70 active:bg-base-200; }
+  .kpi-label { @apply text-[0.6875rem] font-semibold tracking-[0.12em] text-muted uppercase; }
+  .kpi-value { @apply text-[1.875rem] leading-tight font-semibold tracking-tight tabular-nums; }
+  .kpi-foot { @apply mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-[0.8125rem] text-muted; }
+
+  /* Stacked progress: scored / set up, awaiting scores / not set up. Widths come from the server. */
+  .stack-bar { @apply flex h-2.5 w-full overflow-hidden rounded-full bg-base-200; }
+  .stack-bar > span { @apply h-full; }
+  .stack-scored { @apply bg-success; }
+  .stack-awaiting { @apply bg-amber-500; }
+  .stack-empty { @apply bg-stone-300; }
+  .swatch { @apply inline-block size-2.5 shrink-0 rounded-[3px]; }
+  .swatch-dashed { @apply inline-block h-0 w-4 shrink-0 border-t-2 border-dashed border-secondary; }
+}
+
 /* ---------- Dashboard activity chart ---------- */
 @layer components {
-  .panel-chart { @apply relative min-h-64 border-t border-hairline pt-10 pr-3 lg:border-t-0 lg:border-l; }
-  .panel-chart svg { @apply block h-52 w-full overflow-visible; }
+  .panel-chart { @apply relative m-0 flex-1 px-3 pt-4 pb-1 sm:px-5; }
+  .panel-chart svg { @apply block h-56 w-full overflow-visible; }
   .panel-chart[data-mode="line"] .chart-bar-mode, .panel-chart[data-mode="bar"] .chart-line-mode { display: none; }
   .chart-dot { @apply pointer-events-none absolute -mt-[0.35rem] -ml-[0.35rem] size-[0.7rem] rounded-full bg-accent ring-3 ring-base-100; }
   .chart-tooltip { @apply pointer-events-none absolute flex flex-col gap-0.5 rounded-lg border border-hairline bg-base-100 px-3 py-2 text-[0.8125rem] whitespace-nowrap shadow-sm; }

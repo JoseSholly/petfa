@@ -42,16 +42,29 @@ def dashboard(request):
         policy=policy,
     )
     my_sheets = [] if policy.is_admin else service.my_score_sheets()
+    classes = service.class_progress()
+    pipeline = service.pipeline(classes)
+    staffed = sum(1 for c in classes if not c.is_unstaffed)
     return render(
         request,
         "dashboard/index.html",
         {
-            "stats": service.stats(),
-            "term": service.term_snapshot(),
+            "students": service.student_count(),
+            "new_students": service.new_students(),
             "activity": activity,
-            "chart_points": [[p.label, p.value, p.x, p.y] for p in activity.chart.points],
+            # [label, value, x, y, previous period's value] for the chart tooltip
+            "chart_points": [
+                [p.label, p.value, p.x, p.y, q.value]
+                for p, q in zip(activity.chart.points, activity.prior_chart.points, strict=True)
+            ],
             "recent_students": service.recent_students(),
-            "class_sizes": service.students_per_class(),
+            "classes": classes,
+            "pipeline": pipeline,
+            "actions": service.actions(classes, pipeline),
+            "staffed": staffed,
+            "staffed_pct": round(100 * staffed / len(classes)) if classes else 0,
+            "lagging_count": sum(1 for c in classes if c.is_lagging),
+            "unstaffed_count": len(classes) - staffed if policy.is_admin else 0,
             "picker": picker,
             "my_sheets": my_sheets,
             "any_not_started": any(link.scheme is None for _, links in my_sheets for link in links),

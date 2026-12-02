@@ -248,7 +248,9 @@ def test_staff_pages_have_flat_query_counts(client, world, make_students, django
         reverse("assessments:scores", args=[scheme.uuid]): 12,
         reverse("assessments:results", args=[scheme.uuid]): 12,
         reverse("students:detail", args=[extra[0].uuid]): 13,
-        reverse("academics:class_detail", args=[p3.uuid]): 16,  # +2 staff panel; +2 score analysis (scope + one read of marks)
+        reverse(
+            "academics:class_detail", args=[p3.uuid]
+        ): 16,  # +2 staff panel; +2 score analysis (scope + one read of marks)
     }.items():
         # +1 on every page: the school settings row (current session and term), read once per request.
         with django_assert_max_num_queries(limit + 1):

@@ -1,0 +1,11 @@
+{% comment %}
+Stacked progress bar: scored / set up, awaiting scores / not set up.
+  {% include "dashboard/_stack_bar.html" with scored=3 awaiting=2 empty=5 total=10 label="Basic 3" only %}
+Widths are data-driven, so they're the one place inline style is used.
+{% endcomment %}
+<div class="stack-bar" role="img" aria-label="{{ label }}: {{ scored }} of {{ total }} subject{{ total|pluralize }} scored, {{ awaiting }} awaiting scores, {{ empty }} not set up">
+  {% if total %}{% widthratio scored total 100 as w1 %}{% widthratio awaiting total 100 as w2 %}
+  <span class="stack-scored" style="width: {{ w1 }}%"></span>
+  <span class="stack-awaiting" style="width: {{ w2 }}%"></span>
+  <span class="stack-empty flex-1"></span>{% endif %}
+</div>

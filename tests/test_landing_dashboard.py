@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.assessments.services import ScoreEntryService
 from apps.core.charts import build_chart
@@ -61,4 +62,72 @@ def test_term_snapshot_and_activity(scheme, primary3, make_students, user):
 @pytest.mark.django_db
 def test_dashboard_renders_chart(auth_client):
     html = auth_client.get(reverse("dashboard")).content.decode()
-    assert 'id="activity-chart"' in html and 'id="activity-points"' in html and "Current term" in html
+    assert 'id="activity-chart"' in html and 'id="activity-points"' in html and "Assessments this term" in html
+
+
+@pytest.mark.django_db
+def test_activity_compares_with_the_previous_period(scheme, primary3, make_students, user):
+    from apps.accounts.policy import AccessPolicy
+    from apps.assessments.models import StudentScore
+
+    a, b = make_students(primary3, 2)
+    component = scheme.components.first()
+    ScoreEntryService(scheme, user).save({(a, component): Decimal(5)})
+    StudentScore.objects.update(created_at=timezone.now() - datetime.timedelta(days=40))
+    service = DashboardService(AccessPolicy(user))
+
+    activity = service.score_activity()
+    assert (activity.total, activity.prior_total, activity.change_pct) == (0, 1, -100)
+    assert activity.prior_chart.points[-1].value == 1
+
+    ScoreEntryService(scheme, user).save({(b, component): Decimal(5)})
+    activity = service.score_activity()
+    assert (activity.total, activity.prior_total, activity.change_pct) == (1, 1, 0)
+    # Both lines share one scale, so equal totals end at the same height.
+    assert activity.chart.points[-1].y == activity.prior_chart.points[-1].y
+
+
+@pytest.mark.django_db
+def test_class_progress_pipeline_and_actions(world, user):
+    from apps.accounts.policy import AccessPolicy
+    from apps.assessments.models import AssessmentScheme
+
+    p2, p3 = world["classes"]["PRI2"], world["classes"]["PRI3"]
+    maths = world["schemes"][("PRI3", "Mathematics")]
+    ScoreEntryService(maths, user).save({(world["pupils"]["PRI3"][0], maths.components.first()): Decimal(5)})
+    AssessmentScheme.objects.filter(pk=world["schemes"][("PRI2", "English")].pk).delete()
+
+    service = DashboardService(AccessPolicy(user))
+    rows = {r.school_class: r for r in service.class_progress()}
+    assert (rows[p3].subjects, rows[p3].scored, rows[p3].awaiting, rows[p3].not_set_up) == (2, 1, 1, 0)
+    assert (rows[p2].scored, rows[p2].awaiting, rows[p2].not_set_up) == (0, 1, 1)
+    assert rows[p3].staff == 1 and rows[p2].is_unstaffed and rows[p2].is_lagging and not rows[p3].is_lagging
+
+    pipeline = service.pipeline(list(rows.values()))
+    assert (pipeline.scored, pipeline.awaiting, pipeline.not_set_up) == (1, 4, 1)
+    assert sum(s["count"] for s in pipeline.stages) == pipeline.total == 6
+
+    actions = service.actions(list(rows.values()), pipeline)
+    assert [a.tone for a in actions] == ["error", "warning", "neutral"]
+    assert p2.name in actions[0].detail and actions[0].url.endswith("#staff")
+    assert actions[2].url == f"{p2.get_absolute_url()}#subjects"
+
+
+@pytest.mark.django_db
+def test_staff_progress_only_covers_their_subjects(world):
+    from apps.accounts.policy import AccessPolicy
+
+    service = DashboardService(AccessPolicy(world["mt"]))  # teaches Maths in Basic 4 only
+    rows = service.class_progress()
+    assert [(r.school_class, r.subjects, r.staff) for r in rows] == [(world["classes"]["PRI4"], 1, None)]
+    assert all(a.tone != "error" for a in service.actions(rows, service.pipeline(rows)))
+
+
+@pytest.mark.django_db
+def test_staffing_figures_are_for_admins_only(client, world, user):
+    client.force_login(user)
+    html = client.get(reverse("dashboard")).content.decode()
+    assert "Staffing coverage" in html and "Progress by class" in html and "No staff" in html
+    client.force_login(world["ct"])
+    html = client.get(reverse("dashboard")).content.decode()
+    assert "Staffing coverage" not in html and "My classes" in html and "Progress by class" in html

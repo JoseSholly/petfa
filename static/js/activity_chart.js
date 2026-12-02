@@ -4,7 +4,8 @@
   var fig = document.getElementById("activity-chart");
   if (!fig) return;
   var svg = fig.querySelector("svg");
-  var points = JSON.parse(document.getElementById("activity-points").textContent); // [label, value, x, y]
+  var points = JSON.parse(document.getElementById("activity-points").textContent); // [label, value, x, y, prior]
+  var priorEl = fig.querySelector("[data-tip-prior]");
   var tip = fig.querySelector(".chart-tooltip");
   var dot = fig.querySelector(".chart-dot");
   var cursor = fig.querySelector(".chart-cursor");
@@ -19,10 +20,11 @@
     dot.style.left = px + "px"; dot.style.top = py + "px";
     cursor.setAttribute("x1", p[2]); cursor.setAttribute("x2", p[2]);
     tip.querySelector("[data-tip-label]").textContent = p[0];
-    tip.querySelector("[data-tip-value]").textContent = p[1];
+    tip.querySelector("[data-tip-value]").textContent = p[1].toLocaleString();
+    if (priorEl) priorEl.textContent = p[4].toLocaleString();
     var left = Math.min(Math.max(px - tip.offsetWidth - 16, 8), host.width - tip.offsetWidth - 8);
     tip.style.left = left + "px";
-    tip.style.top = Math.max(py - tip.offsetHeight / 2, 40) + "px";
+    tip.style.top = Math.max(py - tip.offsetHeight / 2, 8) + "px";
   }
   function nearest(clientX) {
     var box = svg.getBoundingClientRect();

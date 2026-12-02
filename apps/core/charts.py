@@ -22,10 +22,14 @@ class ChartGeometry:
     peak: int
 
 
-def build_chart(series: list[tuple[str, int]], width: int = 600, height: int = 220, pad_top: int = 24) -> ChartGeometry:
-    """Turn [(label, value), ...] into SVG coordinates for a line/area and a bar chart."""
+def build_chart(
+    series: list[tuple[str, int]], width: int = 600, height: int = 220, pad_top: int = 24, peak: int = 0
+) -> ChartGeometry:
+    """Turn [(label, value), ...] into SVG coordinates for a line/area and a bar chart.
+
+    Pass ``peak`` to draw several series on one scale (it is raised to the series' own peak if lower)."""
     n = len(series)
-    peak = max((v for _, v in series), default=0)
+    peak = max(peak, max((v for _, v in series), default=0))
     scale = (height - pad_top) / peak if peak else 0
     step = width / (n - 1) if n > 1 else 0
     points = [
