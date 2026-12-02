@@ -7,7 +7,9 @@ from django.urls import reverse
 from apps.academics.models import ClassSubject, SchoolClass, Subject
 from apps.assessments.models import AssessmentScheme, StudentScore
 from apps.assessments.services import ScoreEntryService
+from apps.core.calendar import current_term
 from apps.students.models import Student
+from apps.students.services import current_session
 
 pytestmark = pytest.mark.django_db
 
@@ -200,20 +202,25 @@ def test_end_to_end_demo_journey(auth_client):
     )
     ada = Student.objects.get(first_name="Ada")
 
+    # Assigning the subject already set up its assessment from the school default, so setting it up again
+    # is refused with a pointer to the existing one. Change that one to 3 tests of 10 plus a 70-mark exam.
+    scheme = AssessmentScheme.objects.get()
     response = auth_client.post(
         reverse("assessments:create"),
         {
             "school_class": primary3.uuid,
             "class_subject": maths.uuid,
-            "academic_year": "2026/2027",
-            "term": "FIRST",
-            "test_count": 3,
+            "academic_year": current_session(),
+            "term": current_term(),
+            "test_count": 1,
             "test_1": 10,
-            "test_2": 10,
-            "test_3": 10,
         },
     )
-    scheme = AssessmentScheme.objects.get()
+    assert response.status_code == 200 and b"already has an assessment" in response.content
+    response = auth_client.post(
+        reverse("assessments:edit", args=[scheme.uuid]), {"test_count": 3, "test_1": 10, "test_2": 10, "test_3": 10}
+    )
+    assert AssessmentScheme.objects.count() == 1
     assert response.url == reverse("assessments:scores", args=[scheme.uuid])
 
     t1, t2, t3, exam = scheme.components.all()
@@ -236,8 +243,8 @@ def test_end_to_end_demo_journey(auth_client):
         {
             "school_class": primary3.uuid,
             "class_subject": maths.uuid,
-            "academic_year": "2026/2027",
-            "term": "FIRST",
+            "academic_year": current_session(),
+            "term": current_term(),
         },
     )
     assert response.url == reverse("assessments:scores", args=[scheme.uuid])

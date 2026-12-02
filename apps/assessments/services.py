@@ -100,6 +100,75 @@ class AssessmentSchemeService:
             return existing
 
     @transaction.atomic
+    def ensure_defaults(self, class_subjects, academic_year: str | None = None, term: str | None = None) -> int:
+        """Give every class-subject that has no assessment one from the school default; return how many.
+
+        Runs when a subject is assigned to a class, so an assessment is ready without anyone setting it up.
+        It covers the current session and term unless told otherwise (later terms are set up from the
+        default of the day, when their score sheet is first opened).
+
+        - Switched-off subjects are skipped.
+        - An existing scheme is never touched, so one that was edited or already has scores is left alone.
+        - It uses a fixed number of queries however many class-subjects are given, and it's safe to run twice.
+        - It is a system action: access checks belong to the callers (assigning subjects is Admin-only).
+        """
+        from apps.core.calendar import current_session, current_term
+        from apps.core.models import SchoolSettings
+
+        ids = {cs.pk for cs in class_subjects if cs.pk}
+        if not ids:
+            return 0
+        academic_year = academic_year or current_session()
+        term = term or current_term()
+        active = set(ClassSubject.objects.filter(pk__in=ids, subject__active=True).values_list("pk", flat=True))
+        have = set(
+            AssessmentScheme.objects.filter(
+                class_subject_id__in=active, academic_year=academic_year, term=term
+            ).values_list("class_subject_id", flat=True)
+        )
+        missing = sorted(active - have)
+        if not missing:
+            return 0
+
+        test_maxes = SchoolSettings.load().default_test_marks
+        self._validate(test_maxes)
+        AssessmentScheme.objects.bulk_create(
+            [
+                AssessmentScheme(
+                    class_subject_id=pk, academic_year=academic_year, term=term, total_max=self.calculator.total
+                )
+                for pk in missing
+            ],
+            ignore_conflicts=True,  # a concurrent run may have just created some; they're skipped
+        )
+        # Components for the schemes that don't have any yet (also repairs a half-finished earlier run).
+        bare = list(
+            AssessmentScheme.objects.filter(
+                class_subject_id__in=missing, academic_year=academic_year, term=term, components__isnull=True
+            )
+        )
+        exam_max = self.calculator.exam_max(test_maxes)
+        components = []
+        for scheme in bare:
+            components += [
+                AssessmentComponent(
+                    scheme=scheme, name=f"Test {i}", kind=AssessmentComponent.Kind.TEST, max_mark=m, order=i
+                )
+                for i, m in enumerate(test_maxes, start=1)
+            ]
+            components.append(
+                AssessmentComponent(
+                    scheme=scheme,
+                    name="Examination",
+                    kind=AssessmentComponent.Kind.EXAM,
+                    max_mark=exam_max,
+                    order=len(test_maxes) + 1,
+                )
+            )
+        AssessmentComponent.objects.bulk_create(components)
+        return len(bare)
+
+    @transaction.atomic
     def update(self, scheme: AssessmentScheme, test_maxes: list[int]):
         if self.policy is not None and not self.policy.schemes(AssessmentScheme.objects.filter(pk=scheme.pk)).exists():
             raise PermissionDenied

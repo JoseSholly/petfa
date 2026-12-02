@@ -32,13 +32,41 @@ def test_edit_subject_renames_and_changes_classes(auth_client, primary2, primary
     assert list(subject.class_subjects.values_list("school_class__code", flat=True)) == ["PRI3"]
 
 
-def test_cannot_remove_class_with_assessments(scheme, maths, primary2):
-    with pytest.raises(ValidationError, match="has assessments in Basic 3"):
+def test_cannot_remove_class_once_scores_are_recorded(scheme, maths, primary2, primary3, make_students):
+    from decimal import Decimal
+
+    from apps.assessments.services import ScoreEntryService
+
+    pupil = make_students(primary3, 1)[0]
+    ScoreEntryService(scheme).save({(pupil, scheme.components.first()): Decimal(5)})
+    with pytest.raises(ValidationError, match="has scores recorded in Basic 3"):
         SubjectAllocationService().update_subject(maths.subject, "Mathematics", "", True, [primary2])
     assert ClassSubject.objects.filter(pk=maths.pk).exists()
+    with pytest.raises(ValidationError, match="scores have been recorded"):
+        SubjectAllocationService().unassign(maths)
 
 
-def test_locked_class_stays_ticked_in_form(auth_client, scheme, maths):
+def test_unscored_assessment_does_not_block_removal(primary2, primary3):
+    """Assigning a subject sets up its assessment, so an assessment alone must not lock the class."""
+    from apps.assessments.models import AssessmentScheme
+
+    service = SubjectAllocationService()
+    subject = service.create_subject("Art", "", [primary2, primary3])
+    assert AssessmentScheme.objects.filter(class_subject__subject=subject).count() == 2
+    service.update_subject(subject, "Art", "", True, [primary3])  # drop Basic 2
+    assert list(subject.class_subjects.values_list("school_class__code", flat=True)) == ["PRI3"]
+    assert AssessmentScheme.objects.filter(class_subject__subject=subject).count() == 1
+    service.unassign(subject.class_subjects.get())
+    assert not AssessmentScheme.objects.filter(class_subject__subject=subject).exists()
+
+
+def test_locked_class_stays_ticked_in_form(auth_client, scheme, maths, primary3, make_students):
+    from decimal import Decimal
+
+    from apps.assessments.services import ScoreEntryService
+
+    pupil = make_students(primary3, 1)[0]
+    ScoreEntryService(scheme).save({(pupil, scheme.components.first()): Decimal(5)})  # locked once scored
     html = auth_client.get(reverse("academics:subject_edit", args=[maths.subject.uuid])).content.decode()
     assert f'type="hidden" name="classes" value="{maths.school_class.uuid}"' in html
 

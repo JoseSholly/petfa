@@ -36,7 +36,7 @@
         {% endfor %}
       </div>
       {% if form.classes.errors %}<p class="field-error">{{ form.classes.errors|join:" " }}</p>{% endif %}
-      {% if locked_classes %}<p class="field-help flex items-start gap-1.5" id="lock-note"><i class="bi bi-lock-fill mt-0.5" aria-hidden="true"></i>Classes with assessments for this subject can't be removed. Switch the subject off instead.</p>{% endif %}
+      {% if locked_classes %}<p class="field-help flex items-start gap-1.5" id="lock-note"><i class="bi bi-lock-fill mt-0.5" aria-hidden="true"></i>Classes with scores recorded for this subject can't be removed. Switch the subject off instead.</p>{% endif %}
     </fieldset>
 
     <div class="mt-8 border-t border-hairline pt-6">
