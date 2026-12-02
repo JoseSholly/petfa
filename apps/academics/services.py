@@ -94,8 +94,10 @@ class SubjectAllocationService:
         return new
 
     @transaction.atomic
-    def assign_to_class(self, school_class: SchoolClass, subjects) -> list[ClassSubject]:
-        """Assign several subjects to one class, skipping ones already assigned."""
+    def assign_to_class(self, school_class: SchoolClass, subjects, *, with_assessments=True) -> list[ClassSubject]:
+        """Assign several subjects to one class, skipping ones already assigned.
+
+        Pass ``with_assessments=False`` when the caller sets up assessments itself (``seed_subjects``)."""
         subjects = list(subjects)
         existing = set(
             ClassSubject.objects.filter(school_class=school_class, subject__in=subjects).values_list(
@@ -104,7 +106,8 @@ class SubjectAllocationService:
         )
         new = [ClassSubject(school_class=school_class, subject=s) for s in subjects if s.id not in existing]
         ClassSubject.objects.bulk_create(new)
-        ensure_assessments(ClassSubject.objects.filter(school_class=school_class, subject__in=subjects))
+        if with_assessments:
+            ensure_assessments(ClassSubject.objects.filter(school_class=school_class, subject__in=subjects))
         return new
 
     def unassign(self, class_subject: ClassSubject) -> None:

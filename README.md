@@ -64,13 +64,21 @@ uv run python manage.py create_admin --email head@school.ng --name "Head Teacher
 
 `create_admin` prints a temporary password **once**. Note it down. You'll be asked to choose your own password the first time you sign in.
 
-### 4. (Optional) Load demo data
+### 4. Load the school's subjects
+
+```bash
+uv run python manage.py seed_subjects
+```
+
+This creates the subjects for every class (Creche, KG 1–2, Nursery 1–2, Basic 1–6) from the school's lists in `apps/academics/curriculum.py`, and sets up each one's assessment for the current term from the school default. It's safe to run again: it only adds, reuses subjects that already exist, never removes or changes anything, and prints zeros the second time. Add `--dry-run` to see what it would do without saving anything.
+
+### 5. (Optional) Load demo data
 
 ```bash
 uv run python manage.py seed_demo --with-scheme --with-results --with-staff
 ```
 
-### 5. Run the app
+### 6. Run the app
 
 ```bash
 uv run python manage.py runserver
@@ -232,7 +240,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 
 1. **Students → Register student.** Choose a class, here Basic 3, and the admission session. The student gets a PETFA student ID automatically (see below).
 2. **Subjects → New subject.** Tick the classes that take it. You can also add subjects from a class page.
-3. **Assessments (optional).** Every subject uses the school's **default assessment** (Settings → General; it starts as 2 tests × 30 + exam 40) unless it's set up differently. Opening a score sheet for a subject with no assessment yet sets it up from the default automatically. To use a different structure for one subject, use **Assessments → Set up assessment** (or **Structure** on its score sheet before scores exist): set the number of tests and each test's maximum mark, and the examination mark updates live (100 − tests). The server checks the scheme again when you save.
+3. **Assessments (optional).** Every subject uses the school's **default assessment** (Settings → General; it starts as 2 tests × 30 + exam 40). It's set up automatically when the subject is assigned to a class (for the current term), and opening a score sheet for a later term does the same. To use a different structure for one subject, use **Structure** on its score sheet before any scores exist: set the number of tests and each test's maximum mark, and the examination mark updates live (100 − tests). The server checks the scheme again when you save.
 4. **Enter scores.** Use the grid for the whole class. *Find a student* filters the rows by name or ID, and Enter jumps to the first match. Totals and grades update as you type. Each score saves as soon as you leave its box (or press Enter), and the server checks the whole sheet each time. A box with an impossible mark is highlighted, and nothing saves until it's fixed. The *Save* button saves anything still pending. On phones, switch to *One student* mode.
 5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
 6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
@@ -245,7 +253,13 @@ Admins manage subjects in one place:
 - tick the classes that take it
 - switch off a subject that's no longer taught
 
-A switched-off subject disappears from new assessments and score-sheet pickers, but its past results stay. A class can't be removed from a subject once that class has assessments for it (it shows a lock). Old `/subjects/` links redirect to the new page.
+A switched-off subject disappears from new assessments and score-sheet pickers, but its past results stay. Old `/subjects/` links redirect to the new page.
+
+**The school's subject lists.** `uv run python manage.py seed_subjects` creates every class's subjects in one go (19 subjects, 107 class assignments). The lists live in `apps/academics/curriculum.py`. Run it with `--dry-run` first to see what it would do; it only ever adds, so demo subjects and anything you've set up stay. `--no-assessments` skips the assessments, and `--session` and `--term` choose a different term for them.
+
+**Assessments are set up when a subject is assigned.** Assigning a subject to a class (here, from a class page, or in the Django admin) creates its assessment for the **current session and term** from the school default (Settings → General), so the score sheet is ready straight away. Later terms are set up from the default of the day when their score sheet is first opened. The structure can be changed (**Structure** on the score sheet, or Assessments → Set up assessment) until the first score is saved, and changing the school default never alters assessments that already exist.
+
+**Removing a subject from a class** is only blocked once scores have been recorded for it there (it shows a lock). Until then the unscored assessment is removed with it. After that, switch the subject off instead.
 
 ## Promotion and repeating (Settings → Promotion)
 
