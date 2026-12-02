@@ -271,7 +271,7 @@ def test_query_counts_do_not_grow(
         reverse("dashboard"): 13,
         reverse("students:list"): 9,
         reverse("academics:class_list"): 7,
-        reverse("academics:class_detail", args=[primary3.uuid]): 10,
+        reverse("academics:class_detail", args=[primary3.uuid]): 11,  # +1: score analysis reads this term's marks once
         reverse("academics:subject_list"): 7,
         reverse("assessments:list"): 8,
         reverse("results_index"): 8,

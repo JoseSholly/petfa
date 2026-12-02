@@ -6,7 +6,7 @@
   <title>{% block title %}Dashboard{% endblock %} · {{ SCHOOL_NAME }}</title>
   <link rel="preload" href="{% static 'vendor/fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
   <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

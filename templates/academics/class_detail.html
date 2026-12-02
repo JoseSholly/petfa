@@ -7,149 +7,414 @@
   <li><span aria-current="page">{{ school_class.name }}</span></li>
 </ul></nav>{% endblock %}
 {% block content %}
+{# One page, four views of it (Overview, Students, Subjects, Staff). Each panel exists once; the tab decides which show. #}
+<div x-data="{
+       tab: '{{ initial_tab }}',
+       go(t) { this.tab = t; history.replaceState(null, '', '#' + t); },
+       init() { const h = location.hash.slice(1); if (['overview', 'students', 'subjects', {% if can_analyse %}'scores', {% endif %}'staff'].includes(h)) this.tab = h; }
+     }">
+
 <header class="page-header">
-  <div><p class="eyebrow mb-1">Class</p><h1 class="page-title">{{ school_class.name }}</h1></div>
+  <div>
+    <p class="eyebrow mb-1">Class</p>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h1 class="page-title">{{ school_class.name }}</h1>
+      <span class="chip">{% if is_early_years %}Early years{% else %}Primary{% endif %}</span>
+      <span class="text-sm text-muted">{{ CURRENT_TERM_LABEL }} {{ session }}</span>
+    </div>
+  </div>
   <div class="page-actions">
+    {% if can.setup_assessments or can_reports %}
+    <details class="dropdown dropdown-end" x-data @click.outside="$el.removeAttribute('open')" @keydown.escape="$el.removeAttribute('open')">
+      <summary class="btn btn-subtle">Actions<i class="bi bi-chevron-down text-xs text-muted" aria-hidden="true"></i></summary>
+      <ul class="dropdown-content menu z-50 mt-2 w-56 rounded-box border border-hairline bg-base-100 p-1.5 shadow-lg">
+        {% if can.setup_assessments %}<li><a href="{% url 'assessments:create' %}?class={{ school_class.uuid }}"><i class="bi bi-clipboard-plus" aria-hidden="true"></i>Set up assessment</a></li>{% endif %}
+        {% if can_reports %}<li><a href="{% url 'reports:class' school_class.uuid %}?session={{ session }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Report cards</a></li>{% endif %}
+        <li><a href="{% url 'students:list' %}?school_class={{ school_class.uuid }}"><i class="bi bi-list-ul" aria-hidden="true"></i>Open in student list</a></li>
+      </ul>
+    </details>
+    {% endif %}
     {% if can.register_students %}<a href="{% url 'students:create' %}?class={{ school_class.uuid }}" class="btn btn-primary"><i class="bi bi-person-plus" aria-hidden="true"></i>Register student</a>{% endif %}
-    {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}?class={{ school_class.uuid }}" class="btn btn-subtle">Set up assessment</a>{% endif %}
-    {% if can_reports %}<a href="{% url 'reports:class' school_class.uuid %}?session={{ session }}" class="btn btn-subtle">Report cards</a>{% endif %}
   </div>
 </header>
 
-{# ---------------- Staff teaching this class (current session) ---------------- #}
-<section class="panel mb-6" id="staff" aria-labelledby="staff-title">
-  <header class="panel-header">
-    <h2 class="panel-title" id="staff-title">Staff <span class="figure ml-1 font-normal text-muted">{{ school_class.staff_assignments|length }}</span></h2>
-    <span class="panel-meta">{{ session }} session</span>
-  </header>
-  {% if school_class.staff_assignments %}
-  <ul class="divide-y divide-hairline">
-    {% for a in school_class.staff_assignments %}
-    {% with name=a.user.profile.full_name|default:a.user.email %}
-    <li x-data="{ editing: false }">
-      <div class="panel-row flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span class="initials initials-sm" aria-hidden="true">{{ name|slice:":1"|upper }}</span>
-        <div class="min-w-0 flex-[1_1_14rem]">
-          {% if can_manage %}<a class="font-semibold hover:underline" href="{% url 'staff_detail' a.user.profile.uuid %}">{{ name }}</a>{% else %}<span class="font-semibold">{{ name }}</span>{% endif %}
-          <span class="block truncate text-sm text-muted">{{ a.user.email }}</span>
-        </div>
-        <span class="flex flex-wrap gap-1.5">
-          {% if a.is_class_teacher %}<span class="chip chip-strong">Class teacher · all subjects</span>
-          {% else %}{% for subj in a.subjects.all %}<span class="chip">{{ subj.name }}</span>{% endfor %}{% endif %}
-        </span>
-        {% if can_manage %}
-        <span class="flex gap-1">
-          <button type="button" class="btn btn-ghost btn-sm" @click="editing = !editing" :aria-expanded="editing.toString()" aria-controls="edit-{{ a.uuid.hex }}">
-            <i class="bi bi-pencil" aria-hidden="true"></i><span x-text="editing ? 'Close' : 'Edit'">Edit</span><span class="sr-only"> {{ name }}'s subjects</span>
-          </button>
-          <form method="post" action="{% url 'academics:class_staff_remove' a.uuid %}" data-confirm="Remove {{ name }} from {{ school_class.name }} for {{ session }}? Their other classes stay as they are.">{% csrf_token %}
-            <button class="btn btn-ghost btn-sm text-error hover:bg-error/10" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i>Remove<span class="sr-only"> {{ name }} from {{ school_class.name }}</span></button>
-          </form>
-        </span>
-        {% endif %}
-      </div>
-      {% if can_manage %}
-      {% with ef=edit_forms|get_item:a.id %}
-      <form method="post" action="{% url 'academics:class_staff_update' a.uuid %}" id="edit-{{ a.uuid.hex }}" x-show="editing" x-cloak
-            class="border-t border-dashed border-hairline bg-base-200/60 px-4 py-4 sm:px-6"
-            x-data="{ classTeacher: {% if a.is_class_teacher %}true{% else %}false{% endif %} }">
-        {% csrf_token %}
-        <p class="mb-3 text-sm font-semibold">{{ name }} in {{ school_class.name }}</p>
-        <label class="mb-3 flex w-fit cursor-pointer items-center gap-3" for="{{ ef.is_class_teacher.id_for_label }}">
-          <input type="checkbox" class="toggle toggle-sm" name="{{ ef.is_class_teacher.html_name }}" id="{{ ef.is_class_teacher.id_for_label }}" x-model="classTeacher"{% if a.is_class_teacher %} checked{% endif %}>
-          <span class="text-sm font-medium">{{ ef.is_class_teacher.label }}</span>
-        </label>
-        <fieldset x-show="!classTeacher">
-          <legend class="field-label">{{ ef.subjects.label }}</legend>
-          <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
-            {% for cb in ef.subjects %}<label class="flex cursor-pointer items-center gap-2.5 text-sm" for="{{ cb.id_for_label }}">{{ cb.tag }}{{ cb.choice_label }}</label>{% endfor %}
-          </div>
-        </fieldset>
-        <div class="mt-4 flex gap-2">
-          <button type="submit" class="btn btn-neutral btn-sm">Save changes</button>
-          <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">Cancel</button>
-        </div>
-      </form>
-      {% endwith %}
-      {% endif %}
-    </li>
-    {% endwith %}
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="panel-body text-sm text-muted">No staff are assigned to {{ school_class.name }} for {{ session }} yet.{% if not can_manage %} Ask the school administrator.{% endif %}</p>
-  {% endif %}
-
-  {% if can_manage and staff_form %}
-  <form method="post" action="{% url 'academics:class_staff_add' school_class.uuid %}" novalidate
-        class="border-t border-hairline bg-base-200/60 px-4 py-5 sm:px-6"
-        x-data="{ classTeacher: {% if staff_form.is_class_teacher.value %}true{% else %}false{% endif %} }">
-    {% csrf_token %}
-    <h3 class="mb-3 text-sm font-semibold">Add staff to {{ school_class.name }}</h3>
-    {% if staff_form.non_field_errors %}<div class="alert alert-soft alert-error mb-4 items-start text-sm" role="alert"><i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i><span>{{ staff_form.non_field_errors|join:" " }}</span></div>{% endif %}
-    {% if staff_form.fields.staff.queryset.exists %}
-    <div class="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,20rem)_1fr]">
-      <div class="space-y-4">
-        {% include "components/field.html" with field=staff_form.staff %}
-        <label class="flex w-fit cursor-pointer items-center gap-3" for="{{ staff_form.is_class_teacher.id_for_label }}">
-          <input type="checkbox" class="toggle" name="{{ staff_form.is_class_teacher.html_name }}" id="{{ staff_form.is_class_teacher.id_for_label }}" x-model="classTeacher"{% if staff_form.is_class_teacher.value %} checked{% endif %}>
-          <span class="text-sm font-medium">{{ staff_form.is_class_teacher.label }}</span>
-        </label>
-      </div>
-      <fieldset x-show="!classTeacher" {% if staff_form.is_class_teacher.value %}x-cloak{% endif %}>
-        <legend class="field-label">{{ staff_form.subjects.label }}</legend>
-        <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
-          {% for cb in staff_form.subjects %}
-          <label class="flex cursor-pointer items-center gap-2.5 text-sm" for="{{ cb.id_for_label }}">{{ cb.tag }}{{ cb.choice_label }}</label>
-          {% empty %}
-          <p class="text-sm text-muted">{{ school_class.name }} doesn't offer any subjects yet.</p>
-          {% endfor %}
-        </div>
-        {% if staff_form.subjects.errors %}<p class="field-error">{{ staff_form.subjects.errors|join:" " }}</p>{% endif %}
-      </fieldset>
+{# ---------------- At a glance ---------------- #}
+{# 5 tiles: 3 + 2 on laptops, one row of 5 on wide screens #}
+<section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6 2xl:grid-cols-5" aria-label="Class summary">
+  <div class="panel panel-body lg:col-span-2 2xl:col-span-1">
+    <p class="text-xs font-semibold tracking-wide text-muted uppercase">Enrolled students</p>
+    <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <span class="figure text-3xl font-semibold">{{ student_count }}</span>
+      <span class="text-sm text-muted">{{ female_count }} female · {{ male_count }} male</span>
     </div>
-    <p class="field-help mt-4">Staff already in {{ school_class.name }} aren't listed: use Edit on their row to change their subjects. Adding someone here doesn't change their other classes.</p>
-    <button type="submit" class="btn btn-subtle mt-3">Add to {{ school_class.name }}</button>
-    {% else %}
-    <p class="text-sm text-muted">Every active Staff account is already assigned to {{ school_class.name }}. <a class="link" href="{% url 'staff_create' %}">Add a new staff account</a></p>
-    {% endif %}
-  </form>
+  </div>
+  <div class="panel panel-body lg:col-span-2 2xl:col-span-1">
+    <p class="text-xs font-semibold tracking-wide text-muted uppercase">Active subjects</p>
+    <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <span class="figure text-3xl font-semibold">{{ active_subject_count }}</span>
+      <span class="text-sm text-muted">{{ CURRENT_TERM_LABEL }} {{ session }}</span>
+    </div>
+  </div>
+  <div class="panel panel-body lg:col-span-2 2xl:col-span-1">
+    <p class="text-xs font-semibold tracking-wide text-muted uppercase">Assigned staff</p>
+    <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <span class="figure text-3xl font-semibold">{{ staff_count }}</span>
+      <span class="text-sm text-muted">{{ class_teacher_count }} class teacher{{ class_teacher_count|pluralize }} · {{ subject_teacher_count }} subject</span>
+    </div>
+  </div>
+  <div class="panel panel-body sm:col-span-1 lg:col-span-3 2xl:col-span-1">
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-xs font-semibold tracking-wide text-muted uppercase">Assessment readiness</p>
+      {% if not active_subject_count %}{% elif pending_count %}<span class="badge badge-soft badge-warning badge-sm font-medium"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ pending_count }} pending</span>
+      {% else %}<span class="badge badge-soft badge-success badge-sm font-medium"><i class="bi bi-check2" aria-hidden="true"></i>All set</span>{% endif %}
+    </div>
+    <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <span class="figure text-3xl font-semibold">{% if active_subject_count %}{{ readiness_percent }}%{% else %}—{% endif %}</span>
+      <span class="text-sm text-muted">{{ configured_count }} of {{ active_subject_count }} configured</span>
+    </div>
+    <progress class="progress progress-success mt-3 w-full" value="{{ configured_count }}" max="{{ active_subject_count|default:1 }}" aria-label="Subjects with an assessment this term"></progress>
+  </div>
+  {% if can_analyse %}
+  <div class="panel panel-body sm:col-span-2 lg:col-span-3 2xl:col-span-1">
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-xs font-semibold tracking-wide text-muted uppercase">Score analysis</p>
+      {% if analysis.grade %}<span class="grade {{ analysis.grade|grade_class }}" title="{{ analysis.grade.remark }}">Grade {{ analysis.grade.grade }}</span>
+      {% else %}<span class="badge badge-ghost badge-sm font-medium">No scores yet</span>{% endif %}
+    </div>
+    <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <span class="figure text-3xl font-semibold">{% if analysis.average is not None %}{{ analysis.average|floatformat:"-1" }}{% else %}—{% endif %}</span>
+      <span class="text-sm text-muted">class average{% if analysis.pass_rate is not None %} · {{ analysis.pass_rate }}% pass{% endif %}</span>
+    </div>
+    <progress class="progress progress-neutral mt-3 w-full" value="{{ analysis.marks_entered }}" max="{{ analysis.marks_expected|default:1 }}" aria-label="Marks entered this term"></progress>
+    <p class="mt-1.5 text-xs text-muted">{{ analysis.entry_percent }}% of marks entered</p>
+  </div>
   {% endif %}
 </section>
 
-<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-  <section class="panel" aria-labelledby="subjects-title">
+{# ---------------- Tabs ---------------- #}
+<nav class="mb-6 flex gap-6 overflow-x-auto border-b border-hairline" role="tablist" aria-label="Class sections">
+  <button type="button" role="tab" class="tab-link" :aria-selected="tab === 'overview'" :aria-current="tab === 'overview' ? 'page' : null" @click="go('overview')">Overview</button>
+  <button type="button" role="tab" class="tab-link" :aria-selected="tab === 'students'" :aria-current="tab === 'students' ? 'page' : null" @click="go('students')">Students <span class="badge badge-ghost badge-sm figure ml-1">{{ student_count }}</span></button>
+  <button type="button" role="tab" class="tab-link" :aria-selected="tab === 'subjects'" :aria-current="tab === 'subjects' ? 'page' : null" @click="go('subjects')">Subjects <span class="badge badge-ghost badge-sm figure ml-1">{{ school_class.class_subjects.all|length }}</span></button>
+  {% if can_analyse %}<button type="button" role="tab" class="tab-link" :aria-selected="tab === 'scores'" :aria-current="tab === 'scores' ? 'page' : null" @click="go('scores')">Scores</button>{% endif %}
+  <button type="button" role="tab" class="tab-link" :aria-selected="tab === 'staff'" :aria-current="tab === 'staff' ? 'page' : null" @click="go('staff')">Staff <span class="badge badge-ghost badge-sm figure ml-1">{{ staff_count }}</span></button>
+</nav>
+
+<div class="grid grid-cols-1 items-start gap-6" :class="tab === 'overview' && 'xl:grid-cols-[minmax(0,1fr)_26rem]'">
+
+  {# ---------------- Subjects & assessment status ---------------- #}
+  <section class="panel min-w-0" id="subjects" aria-labelledby="subjects-title" x-show="tab === 'overview' || tab === 'subjects'">
     <header class="panel-header">
-      <h2 class="panel-title" id="subjects-title">Subjects</h2>
-      <span class="panel-meta figure">{{ school_class.class_subjects.all|length }}</span>
+      <div class="min-w-0">
+        <h2 class="panel-title" id="subjects-title">Subjects &amp; assessment status <span class="badge badge-ghost badge-sm figure ml-1">{{ school_class.class_subjects.all|length }}</span></h2>
+        {% if can.setup_assessments %}<p class="mt-0.5 text-sm text-muted">Select a label to set up an assessment, or to adjust its marks until scores are entered.</p>{% endif %}
+      </div>
+      {% if can_manage and assign_form.subjects.field.queryset %}
+      <button type="button" class="btn btn-subtle" @click="document.getElementById('add-subjects').showModal()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add subjects</button>
+      {% endif %}
     </header>
     {% if school_class.class_subjects.all %}
-    <ul class="divide-y divide-hairline">
-      {% for cs in school_class.class_subjects.all %}
-      <li class="flex min-h-12 items-center gap-2 px-4 py-2 sm:px-6">
-        <span class="flex-1">{{ cs.subject.name }}</span>
-        {% if cs.score_count %}
-          <span class="badge badge-soft badge-success badge-sm font-medium">Scores entered</span>
-        {% elif can_manage %}
-          <form method="post" action="{% url 'academics:unassign' cs.uuid %}" data-confirm="Remove {{ cs.subject.name }} from {{ school_class.name }}?">{% csrf_token %}
-            <button class="btn btn-ghost btn-sm btn-square text-error hover:bg-error/10" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="sr-only">Remove {{ cs.subject.name }}</span></button>
-          </form>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ul>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <caption class="sr-only">Subjects of {{ school_class.name }}, who teaches them and whether each has an assessment for {{ CURRENT_TERM_LABEL }} {{ session }}</caption>
+        <thead><tr class="text-xs tracking-wide text-muted uppercase"><th scope="col" class="pl-6">Subject</th><th scope="col">Teacher</th><th scope="col">Assessment</th><th scope="col" class="pr-6 text-right">Action</th></tr></thead>
+        <tbody>
+          {% for cs in school_class.class_subjects.all %}
+          <tr class="transition-colors duration-150 hover:bg-base-200/60">
+            <th scope="row" class="pl-6 font-medium">{{ cs.subject.name }}</th>
+            <td class="text-sm">
+              {% if cs.teachers %}{{ cs.teachers|join:", " }}
+              {% elif class_teacher_names %}<span class="text-muted">{{ class_teacher_names|join:", " }} (class teacher)</span>
+              {% else %}<span class="text-muted">Not assigned</span>{% endif %}
+            </td>
+            <td>
+              {% if not cs.subject.active %}
+                <span class="badge badge-ghost badge-sm font-medium">Switched off</span>
+              {% elif cs.term_scores %}
+                <span class="badge badge-soft badge-success badge-sm font-medium"><i class="bi bi-check2" aria-hidden="true"></i>Scores entered</span>
+              {% elif cs.has_assessment and can.setup_assessments %}
+                <a class="btn btn-soft btn-success btn-sm min-h-10 rounded-full font-medium" href="{% url 'assessments:edit' cs.scheme_uuid %}?next={{ request.path|urlencode:'' }}%23subjects"><i class="bi bi-clipboard-check" aria-hidden="true"></i>Assessment set up<i class="bi bi-pencil text-xs" aria-hidden="true"></i><span class="sr-only">: adjust the structure of {{ cs.subject.name }}</span></a>
+              {% elif cs.has_assessment %}
+                <span class="badge badge-soft badge-success badge-sm font-medium"><i class="bi bi-clipboard-check" aria-hidden="true"></i>Assessment set up</span>
+              {% elif can.setup_assessments %}
+                <form method="post" action="{% url 'academics:class_subject_assessment' cs.uuid %}">{% csrf_token %}
+                  <button type="submit" class="btn btn-soft btn-warning btn-sm min-h-10 rounded-full font-medium"><i class="bi bi-plus-lg" aria-hidden="true"></i>No assessment<span class="sr-only">: set up {{ cs.subject.name }} from the school default</span></button>
+                </form>
+              {% else %}
+                <span class="badge badge-soft badge-warning badge-sm font-medium"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>No assessment</span>
+              {% endif %}
+            </td>
+            <td class="pr-6 text-right">
+              {% if cs.score_count %}
+                <span class="inline-flex size-10 items-center justify-center text-muted" title="Scores are recorded for this subject, so it can't be removed"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only">Can't be removed: scores are recorded</span></span>
+              {% elif can_manage %}
+                <form method="post" action="{% url 'academics:unassign' cs.uuid %}" class="inline" data-confirm="Remove {{ cs.subject.name }} from {{ school_class.name }}?">{% csrf_token %}
+                  <button class="btn btn-ghost btn-square size-10 text-muted transition-colors duration-150 hover:bg-error/10 hover:text-error" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i><span class="sr-only">Remove {{ cs.subject.name }}</span></button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% else %}
-    <p class="panel-body text-sm text-muted">No subjects assigned yet.</p>
+      {% include "components/empty_state.html" with icon="bi-book" message="No subjects are assigned to this class yet." detail=can_manage|yesno:"Use Add subjects to offer some.,Ask the school administrator." only %}
     {% endif %}
+  </section>
 
-    {% with choices=assign_form.subjects.field.queryset %}
-    {% if choices and can_manage %}
-    <form method="post" action="{% url 'academics:assign' %}" class="border-t border-hairline bg-base-200/60 px-4 py-5 sm:px-6">
+  {# ---------------- Staff and students ---------------- #}
+  {% if can_analyse %}
+  {# ---------------- Scores: how this term's marks are going ---------------- #}
+  <div class="min-w-0" id="scores" x-show="tab === 'scores'" x-cloak>
+    {% if analysis.has_scores %}
+    <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <section class="panel min-w-0" aria-labelledby="analysis-title">
+        <header class="panel-header">
+          <div class="min-w-0">
+            <h2 class="panel-title" id="analysis-title">Score analysis by subject</h2>
+            <p class="mt-0.5 text-sm text-muted">{{ CURRENT_TERM_LABEL }} {{ session }} · marks out of 100 · pass mark <span class="figure">{{ analysis.pass_mark|floatformat:"-2" }}</span></p>
+          </div>
+          {% if analysis_partial %}<span class="chip">Your subjects only</span>{% endif %}
+        </header>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <caption class="sr-only">Average, highest, lowest and pass rate for each subject of {{ school_class.name }}</caption>
+            <thead><tr class="text-xs tracking-wide text-muted uppercase">
+              <th scope="col" class="pl-6">Subject</th><th scope="col">Pupils scored</th><th scope="col" class="text-right">Average</th><th scope="col" class="text-right">Highest</th><th scope="col" class="text-right">Lowest</th><th scope="col" class="text-right">Pass rate</th><th scope="col">Grade</th><th scope="col" class="pr-6 text-right"><span class="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody>
+              {% for s in analysis.subjects %}
+              <tr class="transition-colors duration-150 hover:bg-base-200/60">
+                <th scope="row" class="pl-6 font-medium">{{ s.name }}</th>
+                <td class="min-w-32 text-sm">
+                  {% if s.scored %}<span class="figure">{{ s.scored }} of {{ s.pupils }}</span>{% else %}<span class="text-muted">No scores yet</span>{% endif %}
+                  <progress class="progress progress-neutral mt-1 block w-24" value="{{ s.entered }}" max="{{ s.expected|default:1 }}" aria-label="{{ s.name }}: {{ s.entry_percent }} percent of marks entered"></progress>
+                </td>
+                {% if s.scored %}
+                <td class="figure text-right font-semibold">{{ s.average|floatformat:"-1" }}</td>
+                <td class="figure text-right">{{ s.highest|floatformat:"-1" }}</td>
+                <td class="figure text-right">{{ s.lowest|floatformat:"-1" }}</td>
+                <td class="figure text-right">{{ s.pass_rate }}%</td>
+                <td><span class="grade {{ s.grade|grade_class }}" title="{{ s.grade.remark }}">{{ s.grade.grade }}</span></td>
+                {% else %}
+                <td class="text-right text-muted">—</td><td class="text-right text-muted">—</td><td class="text-right text-muted">—</td><td class="text-right text-muted">—</td><td class="text-muted">—</td>
+                {% endif %}
+                <td class="pr-6 text-right whitespace-nowrap">
+                  {% if s.scheme_uuid %}
+                    {% if can.enter_scores %}<a class="btn btn-ghost btn-sm min-h-10" href="{% url 'assessments:scores' s.scheme_uuid %}">Enter scores<span class="sr-only"> for {{ s.name }}</span></a>{% endif %}
+                    <a class="btn btn-subtle btn-sm min-h-10" href="{% url 'assessments:results' s.scheme_uuid %}">Results<span class="sr-only"> for {{ s.name }}</span></a>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <footer class="panel-footer">
+          <p class="max-w-prose text-sm text-muted">Averages count pupils who have marks in a subject, as on the Results page.{% if pending_count %} {{ pending_count }} subject{{ pending_count|pluralize }} without an assessment {{ pending_count|pluralize:"is,are" }} left out. <button type="button" class="link font-medium" @click="go('subjects')">Set up</button>{% endif %}</p>
+        </footer>
+      </section>
+
+      <div class="min-w-0 space-y-6">
+        <section class="panel" aria-labelledby="dist-title">
+          <header class="panel-header"><h2 class="panel-title" id="dist-title">Grade distribution</h2><span class="panel-meta">{{ analysis.scored_pupils }} of {{ analysis.pupils }} pupils</span></header>
+          <div class="panel-body space-y-2.5">
+            {% for g in analysis.distribution %}
+            <div class="bar-row">
+              <span class="flex items-center gap-2"><span class="grade {{ g.grade|grade_class }}">{{ g.grade }}</span><span class="truncate text-sm">{{ g.remark }}</span></span>
+              <div class="bar-track" role="img" aria-label="Grade {{ g.grade }}: {{ g.count }} pupil{{ g.count|pluralize }}, {{ g.percent }} percent"><div class="bar-fill {{ g.grade|grade_class }}" style="width: {{ g.percent }}%"></div></div>
+              <span class="figure text-right font-semibold">{{ g.count }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          <footer class="panel-footer"><p class="text-sm text-muted">Each pupil's term average, across the subjects with marks.</p></footer>
+        </section>
+
+        {% if show_pupil_lists %}
+        <section class="panel" aria-labelledby="top-title">
+          <header class="panel-header"><h2 class="panel-title" id="top-title">Top performers</h2></header>
+          <ol class="divide-y divide-hairline">
+            {% for p in analysis.top %}
+            <li><a class="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" href="{{ p.student.get_absolute_url }}">
+              <span class="figure w-5 text-sm text-muted">{{ forloop.counter }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ p.student.full_name }}</span>
+              <span class="figure font-semibold">{{ p.average|floatformat:"-1" }}</span><span class="grade {{ p.grade|grade_class }}">{{ p.grade.grade }}</span>
+            </a></li>
+            {% endfor %}
+          </ol>
+        </section>
+        <section class="panel" aria-labelledby="watch-title">
+          <header class="panel-header"><h2 class="panel-title" id="watch-title">Needs attention</h2><span class="panel-meta">below {{ analysis.pass_mark|floatformat:"-2" }}</span></header>
+          {% if analysis.watch %}
+          <ul class="divide-y divide-hairline">
+            {% for p in analysis.watch %}
+            <li><a class="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" href="{{ p.student.get_absolute_url }}">
+              <span class="min-w-0 flex-1 truncate">{{ p.student.full_name }}</span>
+              <span class="figure font-semibold">{{ p.average|floatformat:"-1" }}</span><span class="grade {{ p.grade|grade_class }}">{{ p.grade.grade }}</span>
+            </a></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="panel-body text-sm text-muted">Nobody is below the pass mark.</p>
+          {% endif %}
+        </section>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <section class="panel" aria-label="Score analysis">
+      {% url 'assessments:enter_scores' as enter_url %}
+      {% if can.enter_scores %}
+        {% include "components/empty_state.html" with icon="bi-bar-chart" message="No scores have been entered for this term yet." detail="Averages, pass rates and grades appear here once teachers enter marks." cta_url=enter_url cta_label="Enter scores" cta_style="outline" only %}
+      {% else %}
+        {% include "components/empty_state.html" with icon="bi-bar-chart" message="No scores have been entered for this term yet." detail="Averages, pass rates and grades appear here once teachers enter marks." only %}
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="min-w-0 space-y-6" x-show="tab !== 'subjects' && tab !== 'scores'">
+
+    <section class="panel" id="staff" aria-labelledby="staff-title" x-show="tab === 'overview' || tab === 'staff'">
+      <header class="panel-header">
+        <h2 class="panel-title" id="staff-title">Assigned staff <span class="badge badge-ghost badge-sm figure ml-1">{{ staff_count }}</span></h2>
+        <button type="button" class="link link-hover text-sm font-medium" @click="go('staff')" x-show="tab === 'overview'">Manage<i class="bi bi-arrow-right ml-1" aria-hidden="true"></i></button>
+      </header>
+      {% if school_class.staff_assignments %}
+      <ul class="divide-y divide-hairline">
+        {% for a in school_class.staff_assignments %}
+        {% with name=a.user.profile.full_name|default:a.user.email %}
+        <li x-data="{ editing: false }">
+          <div class="panel-row flex flex-wrap items-start gap-x-3 gap-y-2">
+            <span class="initials initials-sm mt-0.5" aria-hidden="true">{{ name|slice:":1"|upper }}</span>
+            <div class="min-w-0 flex-[1_1_12rem]">
+              <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {% if can_manage %}<a class="font-semibold hover:underline" href="{% url 'staff_detail' a.user.profile.uuid %}">{{ name }}</a>{% else %}<span class="font-semibold">{{ name }}</span>{% endif %}
+                {% if a.is_class_teacher %}<span class="chip chip-strong">Class teacher</span>{% else %}<span class="chip">Subject teacher</span>{% endif %}
+              </p>
+              <p class="truncate text-sm text-muted">{{ a.user.email }}</p>
+              <p class="mt-2 flex flex-wrap gap-1.5">
+                {% if a.is_class_teacher %}<span class="chip">All subjects</span>
+                {% else %}{% for subj in a.subjects.all %}<span class="chip">{{ subj.name }}</span>{% endfor %}{% endif %}
+              </p>
+            </div>
+            {% if can_manage %}
+            <span class="flex gap-1">
+              <button type="button" class="btn btn-ghost btn-square size-10 text-muted transition-colors duration-150 hover:text-base-content" @click="editing = !editing" :aria-expanded="editing.toString()" aria-controls="edit-{{ a.uuid.hex }}">
+                <i class="bi bi-pencil" aria-hidden="true"></i><span class="sr-only">Edit {{ name }}'s role</span>
+              </button>
+              <form method="post" action="{% url 'academics:class_staff_remove' a.uuid %}" data-confirm="Remove {{ name }} from {{ school_class.name }} for {{ session }}? Their other classes stay as they are.">{% csrf_token %}
+                <button class="btn btn-ghost btn-square size-10 text-muted transition-colors duration-150 hover:bg-error/10 hover:text-error" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="sr-only">Remove {{ name }} from {{ school_class.name }}</span></button>
+              </form>
+            </span>
+            {% endif %}
+          </div>
+          {% if can_manage %}
+          {% with ef=edit_forms|get_item:a.id %}
+          <form method="post" action="{% url 'academics:class_staff_update' a.uuid %}" id="edit-{{ a.uuid.hex }}" x-show="editing" x-cloak
+                class="border-t border-dashed border-hairline bg-base-200/60 px-4 py-4 sm:px-6"
+                x-data="{ classTeacher: {% if a.is_class_teacher %}true{% else %}false{% endif %} }">
+            {% csrf_token %}
+            <p class="mb-3 text-sm font-semibold">{{ name }} in {{ school_class.name }}</p>
+            <label class="mb-3 flex w-fit cursor-pointer items-center gap-3" for="{{ ef.is_class_teacher.id_for_label }}">
+              <input type="checkbox" class="toggle toggle-sm" name="{{ ef.is_class_teacher.html_name }}" id="{{ ef.is_class_teacher.id_for_label }}" x-model="classTeacher"{% if a.is_class_teacher %} checked{% endif %}>
+              <span class="text-sm font-medium">{{ ef.is_class_teacher.label }}</span>
+            </label>
+            <fieldset x-show="!classTeacher">
+              <legend class="field-label">{{ ef.subjects.label }}</legend>
+              <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+                {% for cb in ef.subjects %}<label class="flex cursor-pointer items-center gap-2.5 text-sm" for="{{ cb.id_for_label }}">{{ cb.tag }}{{ cb.choice_label }}</label>{% endfor %}
+              </div>
+            </fieldset>
+            <div class="mt-4 flex gap-2">
+              <button type="submit" class="btn btn-neutral btn-sm">Save changes</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">Cancel</button>
+            </div>
+          </form>
+          {% endwith %}
+          {% endif %}
+        </li>
+        {% endwith %}
+        {% endfor %}
+      </ul>
+      {% else %}
+        {% include "components/empty_state.html" with icon="bi-person-workspace" message="No staff are assigned to this class yet." detail=can_manage|yesno:"Use Add staff to assign someone for this session.,Ask the school administrator." only %}
+      {% endif %}
+      {% if can_manage and staff_form %}
+      <footer class="panel-footer">
+        {% if can_add_staff %}
+        <span class="text-sm text-muted">Adding someone here doesn't change their other classes.</span>
+        <button type="button" class="btn btn-subtle btn-sm min-h-10" @click="document.getElementById('add-staff').showModal()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add staff</button>
+        {% else %}
+        <span class="text-sm text-muted">All active staff are assigned to {{ school_class.name }}.</span>
+        <a class="link text-sm font-medium" href="{% url 'staff_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add new staff</a>
+        {% endif %}
+      </footer>
+      {% endif %}
+    </section>
+
+    <section class="panel" id="students" aria-labelledby="students-title" x-show="tab === 'overview' || tab === 'students'">
+      <header class="panel-header">
+        <h2 class="panel-title" id="students-title">Students <span class="badge badge-ghost badge-sm figure ml-1">{{ student_count }}</span></h2>
+        {% if student_count %}
+        <button type="button" class="link link-hover text-sm font-medium" @click="go('students')" x-show="tab === 'overview'">View all {{ student_count }}<i class="bi bi-arrow-right ml-1" aria-hidden="true"></i></button>
+        <a class="link link-hover text-sm font-medium" href="{% url 'students:list' %}?school_class={{ school_class.uuid }}" x-show="tab !== 'overview'" x-cloak>Open in student list</a>
+        {% endif %}
+      </header>
+      {% if school_class.active_students %}
+      <div x-data="{
+             q: '', names: [],
+             init() { this.names = [...this.$refs.list.children].map((li) => li.dataset.name); },
+             matches(name) { return !this.q.trim() || name.includes(this.q.trim().toLowerCase()); },
+             visible(i, name) { return this.matches(name) && (tab !== 'overview' || this.q.trim() !== '' || i < 6); },
+             get shown() { return this.names.filter((n, i) => this.visible(i, n)).length; }
+           }">
+        <div class="border-b border-hairline bg-base-200/60 px-4 py-3 sm:px-6" role="search">
+          <label class="sr-only" for="class-student-filter">Find a student in {{ school_class.name }}</label>
+          <div class="input w-full">
+            <i class="bi bi-search text-muted" aria-hidden="true"></i>
+            <input id="class-student-filter" class="w-full min-w-0 grow" type="search" placeholder="Filter by name or student ID" autocomplete="off"
+                   x-model.debounce.100ms="q" @keydown.escape="q = ''" aria-controls="class-students" aria-describedby="class-filter-status">
+          </div>
+          <p id="class-filter-status" class="sr-only" aria-live="polite" x-text="q.trim() ? shown + ' of ' + names.length + ' students shown' : ''"></p>
+        </div>
+        <ul class="max-h-[32rem] divide-y divide-hairline overflow-y-auto" id="class-students" x-ref="list">
+          {% for s in school_class.active_students %}
+          <li data-name="{{ s.full_name|lower }} {{ s.student_id|lower }}" :hidden="!visible({{ forloop.counter0 }}, $el.dataset.name)"><a class="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" href="{{ s.get_absolute_url }}">
+            <span class="initials initials-sm" aria-hidden="true">{{ s.initials }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ s.full_name }}</span><span class="font-mono text-xs text-muted">{{ s.student_id }}</span>
+          </a></li>
+          {% endfor %}
+        </ul>
+        <p class="px-4 py-8 text-center text-sm text-muted sm:px-6" x-show="q.trim() && shown === 0" x-cloak>No student matches “<span x-text="q"></span>”.</p>
+        <footer class="panel-footer">
+          <span class="text-sm text-muted" x-text="'Showing ' + shown + ' of ' + names.length" aria-live="polite">Showing {{ student_count }}</span>
+        </footer>
+      </div>
+      {% elif can.register_students %}
+        {% url 'students:create' as create_url %}
+        {% include "components/empty_state.html" with icon="bi-people" message="No students in this class yet." cta_url=create_url|add:"?class="|add:school_class.uuid.hex cta_label="Register student" cta_style="outline" only %}
+      {% else %}
+        {% include "components/empty_state.html" with icon="bi-people" message="No students in this class yet." only %}
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{# ---------------- Dialogs (Admin) ---------------- #}
+{% with choices=assign_form.subjects.field.queryset %}
+{% if choices and can_manage %}
+<dialog id="add-subjects" class="modal">
+  <div class="modal-box max-w-xl">
+    <form method="post" action="{% url 'academics:assign' %}">
       {% csrf_token %}
       <input type="hidden" name="school_class" value="{{ school_class.uuid }}">
       <fieldset>
-        <legend class="mb-3 text-sm font-semibold">Add subjects to {{ school_class.name }}</legend>
-        <div class="mb-4 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+        <legend class="text-lg font-semibold">Add subjects to {{ school_class.name }}</legend>
+        <p class="mt-1 mb-4 text-sm text-muted">Each gets an assessment from the school default for {{ CURRENT_TERM_LABEL }} {{ session }}.</p>
+        <div class="mb-6 grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
           {% for subject in choices %}
           <label class="flex cursor-pointer items-center gap-2.5 text-sm" for="add-{{ subject.uuid }}">
             <input class="checkbox checkbox-sm" type="checkbox" name="subjects" value="{{ subject.uuid }}" id="add-{{ subject.uuid }}">
@@ -158,49 +423,53 @@
           {% endfor %}
         </div>
       </fieldset>
-      <button type="submit" class="btn btn-subtle">Add selected subjects</button>
-    </form>
-    {% endif %}
-    {% endwith %}
-  </section>
-
-  <section class="panel" aria-labelledby="students-title">
-    <header class="panel-header">
-      <h2 class="panel-title" id="students-title">Students <span class="figure ml-1 font-normal text-muted">{{ school_class.active_students|length }}</span></h2>
-      <a class="link link-hover text-sm" href="{% url 'students:list' %}?school_class={{ school_class.uuid }}">Open in list</a>
-    </header>
-    {% if school_class.active_students %}
-    <div x-data="{
-           q: '', names: [],
-           init() { this.names = [...this.$refs.list.children].map((li) => li.dataset.name); },
-           matches(name) { return !this.q.trim() || name.includes(this.q.trim().toLowerCase()); },
-           get shown() { return this.names.filter((n) => this.matches(n)).length; }
-         }">
-      <div class="border-b border-hairline bg-base-200/60 px-4 py-3 sm:px-6" role="search">
-        <label class="sr-only" for="class-student-filter">Find a student in {{ school_class.name }}</label>
-        <div class="input w-full">
-          <i class="bi bi-search text-muted" aria-hidden="true"></i>
-          <input id="class-student-filter" class="w-full min-w-0 grow" type="search" placeholder="Name or student ID" autocomplete="off"
-                 x-model.debounce.100ms="q" @keydown.escape="q = ''" aria-controls="class-students" aria-describedby="class-filter-status">
-        </div>
-        <p id="class-filter-status" class="sr-only" aria-live="polite" x-text="q.trim() ? shown + ' of ' + names.length + ' students shown' : ''"></p>
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" @click="document.getElementById('add-subjects').close()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add selected subjects</button>
       </div>
-      <ul class="divide-y divide-hairline" id="class-students" x-ref="list">
-        {% for s in school_class.active_students %}
-        <li data-name="{{ s.full_name|lower }} {{ s.student_id|lower }}" :hidden="!matches($el.dataset.name)"><a class="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-base-200/60 sm:px-6" href="{{ s.get_absolute_url }}">
-          <span class="initials initials-sm" aria-hidden="true">{{ s.initials }}</span>
-          <span class="flex-1">{{ s.full_name }}</span><span class="font-mono text-xs text-muted">{{ s.student_id }}</span>
-        </a></li>
-        {% endfor %}
-      </ul>
-      <p class="px-4 py-8 text-center text-sm text-muted sm:px-6" x-show="q.trim() && shown === 0" x-cloak>No student matches “<span x-text="q"></span>”.</p>
-    </div>
-    {% elif can.register_students %}
-      {% url 'students:create' as create_url %}
-      {% include "components/empty_state.html" with icon="bi-people" message="No students in this class yet." cta_url=create_url|add:"?class="|add:school_class.uuid.hex cta_label="Register student" cta_style="outline" only %}
-    {% else %}
-      {% include "components/empty_state.html" with icon="bi-people" message="No students in this class yet." only %}
-    {% endif %}
-  </section>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}
+{% endwith %}
+
+{% if can_manage and can_add_staff %}
+<dialog id="add-staff" class="modal"{% if staff_form.is_bound %} x-init="$nextTick(() => $el.showModal())"{% endif %}>
+  <div class="modal-box max-w-xl">
+    <form method="post" action="{% url 'academics:class_staff_add' school_class.uuid %}" novalidate
+          x-data="{ classTeacher: {% if staff_form.is_class_teacher.value %}true{% else %}false{% endif %} }">
+      {% csrf_token %}
+      <h3 class="mb-4 text-lg font-semibold">Add staff to {{ school_class.name }}</h3>
+      {% if staff_form.non_field_errors %}<div class="alert alert-soft alert-error mb-4 items-start text-sm" role="alert"><i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i><span>{{ staff_form.non_field_errors|join:" " }}</span></div>{% endif %}
+      <div class="space-y-4">
+        {% include "components/field.html" with field=staff_form.staff %}
+        <label class="flex w-fit cursor-pointer items-center gap-3" for="{{ staff_form.is_class_teacher.id_for_label }}">
+          <input type="checkbox" class="toggle" name="{{ staff_form.is_class_teacher.html_name }}" id="{{ staff_form.is_class_teacher.id_for_label }}" x-model="classTeacher"{% if staff_form.is_class_teacher.value %} checked{% endif %}>
+          <span class="text-sm font-medium">{{ staff_form.is_class_teacher.label }}</span>
+        </label>
+        <fieldset x-show="!classTeacher" {% if staff_form.is_class_teacher.value %}x-cloak{% endif %}>
+          <legend class="field-label">{{ staff_form.subjects.label }}</legend>
+          <div class="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+            {% for cb in staff_form.subjects %}
+            <label class="flex cursor-pointer items-center gap-2.5 text-sm" for="{{ cb.id_for_label }}">{{ cb.tag }}{{ cb.choice_label }}</label>
+            {% empty %}
+            <p class="text-sm text-muted">{{ school_class.name }} doesn't offer any subjects yet.</p>
+            {% endfor %}
+          </div>
+          {% if staff_form.subjects.errors %}<p class="field-error">{{ staff_form.subjects.errors|join:" " }}</p>{% endif %}
+        </fieldset>
+      </div>
+      <p class="field-help mt-4">Staff already in {{ school_class.name }} aren't listed: use the pencil on their row to change their subjects.</p>
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" @click="document.getElementById('add-staff').close()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add to {{ school_class.name }}</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}
+
 </div>
 {% endblock %}

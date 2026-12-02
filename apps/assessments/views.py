@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET
 
 from apps.academics.models import ClassSubject, SchoolClass
@@ -92,9 +93,19 @@ def scheme_create(request):
     return render(request, "assessments/scheme_form.html", {"form": form, "scheme": None})
 
 
+def _back_url(request) -> str | None:
+    """Where ``?next=`` says to return to (a path on this site), else None."""
+    target = request.GET.get("next", "")
+    safe = url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    return target if target and safe else None
+
+
 @capability_required(Capability.SETUP_ASSESSMENTS)
 def scheme_edit(request, uuid):
     scheme = _get_scheme(request, uuid)
+    back_url = _back_url(request)
     if scheme.is_locked:
         return render(
             request,
@@ -103,6 +114,7 @@ def scheme_edit(request, uuid):
                 "scheme": scheme,
                 "locked": True,
                 "components": scheme.components.all(),
+                "back_url": back_url,
             },
         )
     form = SchemeStructureForm(request.POST or None, initial=SchemeStructureForm.initial_for(scheme))
@@ -113,8 +125,8 @@ def scheme_edit(request, uuid):
             _apply_errors(form, exc)
         else:
             messages.success(request, "Assessment structure updated.")
-            return redirect("assessments:scores", uuid=scheme.uuid)
-    return render(request, "assessments/scheme_form.html", {"form": form, "scheme": scheme})
+            return redirect(back_url) if back_url else redirect("assessments:scores", uuid=scheme.uuid)
+    return render(request, "assessments/scheme_form.html", {"form": form, "scheme": scheme, "back_url": back_url})
 
 
 @capability_required(Capability.ENTER_SCORES)

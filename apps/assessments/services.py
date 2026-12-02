@@ -524,3 +524,156 @@ class StudentResultService:
             average = _average(t.average for t in term_results)
             results.append(SessionResult(year, term_results, average, self.grading.grade_for(average)))
         return results
+
+
+# ----- Score analysis for a class page -----
+
+
+@dataclass(frozen=True)
+class SubjectAnalysis:
+    """How one subject's assessment is going for a class this term."""
+
+    name: str
+    scheme_uuid: object
+    pupils: int  # pupils in the class
+    scored: int  # pupils with at least one mark (the same rule as the Results page)
+    entered: int  # marks recorded
+    expected: int  # marks that make the sheet complete
+    average: Decimal | None
+    highest: Decimal | None
+    lowest: Decimal | None
+    pass_rate: int | None  # percent of scored pupils at or above the pass mark
+    grade: GradeResult | None
+
+    @property
+    def entry_percent(self) -> int:
+        return round(100 * self.entered / self.expected) if self.expected else 0
+
+
+@dataclass(frozen=True)
+class PupilAverage:
+    student: Student
+    average: Decimal
+    grade: GradeResult
+    subjects: int  # subjects the average is over
+
+
+@dataclass(frozen=True)
+class ClassAnalysis:
+    subjects: list[SubjectAnalysis]
+    pupils: int
+    scored_pupils: int
+    average: Decimal | None
+    grade: GradeResult | None
+    pass_rate: int | None
+    pass_mark: Decimal
+    marks_entered: int
+    marks_expected: int
+    distribution: list[GradeCount]
+    top: list[PupilAverage]
+    watch: list[PupilAverage]  # below the pass mark, lowest first
+
+    @property
+    def has_scores(self) -> bool:
+        return self.marks_entered > 0
+
+    @property
+    def entry_percent(self) -> int:
+        return round(100 * self.marks_entered / self.marks_expected) if self.marks_expected else 0
+
+
+class ClassScoreAnalysis:
+    """Averages, pass rates and grades for one class and term, from a single query of scores.
+
+    It works on the class-subjects the page already loaded (each needs ``component_count`` and
+    ``scheme_uuid``, and only subjects with an assessment count), so it adds one query however big the
+    class is. Marks are out of 100 (the school's scheme total), and a pupil's term average is the mean of
+    their subject totals, the same as report cards and promotion.
+    """
+
+    LIST_SIZE = 5
+
+    def __init__(self, grading: GradingScale | None = None, pass_mark: Decimal | None = None):
+        from apps.core.models import SchoolSettings
+
+        self.grading = grading or GradingScale.default()
+        self.pass_mark = Decimal(pass_mark if pass_mark is not None else SchoolSettings.load().pass_mark)
+
+    def analyse(self, class_subjects, students, academic_year: str, term: str) -> ClassAnalysis:
+        subjects = [cs for cs in class_subjects if cs.subject.active and getattr(cs, "has_assessment", False)]
+        pupils = list(students)
+        by_id = {s.id: s for s in pupils}
+        sums: dict[tuple[int, int], Decimal] = defaultdict(Decimal)  # (pupil, class-subject) -> total
+        cells: Counter = Counter()  # (pupil, class-subject) -> marks recorded
+        if subjects and pupils:
+            rows = StudentScore.objects.filter(
+                component__scheme__class_subject_id__in=[cs.id for cs in subjects],
+                component__scheme__academic_year=academic_year,
+                component__scheme__term=term,
+                student_id__in=by_id,
+            ).values_list("student_id", "component__scheme__class_subject_id", "score")
+            for student_id, cs_id, score in rows:
+                sums[(student_id, cs_id)] += score
+                cells[(student_id, cs_id)] += 1
+
+        totals_by_subject: dict[int, list[Decimal]] = defaultdict(list)
+        entered_by_subject: Counter = Counter()
+        per_pupil: dict[int, list[Decimal]] = defaultdict(list)
+        for (sid, csid), total in sums.items():
+            totals_by_subject[csid].append(total)
+            per_pupil[sid].append(total)
+            entered_by_subject[csid] += cells[(sid, csid)]
+
+        analysed, entered_total, expected_total = [], 0, 0
+        for cs in subjects:
+            values = totals_by_subject.get(cs.id, [])
+            entered = entered_by_subject.get(cs.id, 0)
+            expected = len(pupils) * cs.component_count
+            entered_total, expected_total = entered_total + entered, expected_total + expected
+            average = _average(values) if values else None
+            passed = sum(1 for v in values if v >= self.pass_mark)
+            analysed.append(
+                SubjectAnalysis(
+                    name=cs.subject.name,
+                    scheme_uuid=cs.scheme_uuid,
+                    pupils=len(pupils),
+                    scored=len(values),
+                    entered=entered,
+                    expected=expected,
+                    average=average,
+                    highest=max(values) if values else None,
+                    lowest=min(values) if values else None,
+                    pass_rate=round(100 * passed / len(values)) if values else None,
+                    grade=self.grading.grade_for(average) if average is not None else None,
+                )
+            )
+
+        pupil_averages = []
+        for sid, totals in per_pupil.items():
+            average = _average(totals)
+            pupil_averages.append(PupilAverage(by_id[sid], average, self.grading.grade_for(average), len(totals)))
+        ranked = sorted(pupil_averages, key=lambda p: (-p.average, p.student.last_name, p.student.first_name))
+        class_average = _average(p.average for p in pupil_averages) if pupil_averages else None
+        counts = Counter(p.grade.grade for p in pupil_averages)
+        total = len(pupil_averages)
+        return ClassAnalysis(
+            subjects=analysed,
+            pupils=len(pupils),
+            scored_pupils=total,
+            average=class_average,
+            grade=self.grading.grade_for(class_average) if class_average is not None else None,
+            pass_rate=(
+                round(100 * sum(1 for p in pupil_averages if p.average >= self.pass_mark) / total) if total else None
+            ),
+            pass_mark=self.pass_mark,
+            marks_entered=entered_total,
+            marks_expected=expected_total,
+            distribution=[
+                GradeCount(
+                    grade, remark, counts.get(grade, 0), round(100 * counts.get(grade, 0) / total) if total else 0
+                )
+                for _, grade, remark in self.grading.ranges()
+            ],
+            top=ranked[: self.LIST_SIZE],
+            watch=[p for p in reversed(ranked) if p.average < self.pass_mark][: self.LIST_SIZE],
+        )

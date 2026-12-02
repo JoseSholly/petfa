@@ -1,11 +1,11 @@
-{% load static %}<!doctype html>
+{% load static ui %}<!doctype html>
 <html lang="en" data-theme="petfa">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if cards|length == 1 %}{{ cards.0.student.full_name }}{% else %}{{ report.school_class.name }}{% endif %} · {{ report.term_label }} {{ report.academic_year }} report</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
 </head>
 <body class="report-print bg-stone-200 text-[13px] leading-[1.45] text-black print:bg-white">
 <div class="sticky top-0 z-10 flex items-center justify-between gap-4 bg-neutral px-4 py-2.5 text-neutral-content print:hidden">

@@ -27,5 +27,7 @@ urlpatterns = [
         "subjects/new/", admin_required(RedirectView.as_view(pattern_name="academics:subject_create", permanent=True))
     ),
     path("subjects/assign/", views.assign_subjects, name="assign"),
+    # Before "unassign": the access-matrix test reuses one object per route and deletes it last.
+    path("subjects/<uuid:uuid>/assessment/", views.class_subject_assessment, name="class_subject_assessment"),
     path("subjects/assign/<uuid:uuid>/remove/", views.unassign_subject, name="unassign"),
 ]

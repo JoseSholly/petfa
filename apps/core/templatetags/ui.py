@@ -1,6 +1,9 @@
+import os
 from decimal import Decimal
 
 from django import template
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.utils.safestring import mark_safe
 
 register = template.Library()
@@ -108,3 +111,14 @@ def audit_detail(detail) -> str:
     if not isinstance(detail, dict):
         return ""
     return " · ".join(f"{key.replace('_', ' ').capitalize()}: {_detail_value(value)}" for key, value in detail.items())
+
+
+@register.simple_tag
+def static_v(path: str) -> str:
+    """A static file's URL with its modified time, so a rebuilt stylesheet is never served from a stale cache."""
+    url = static(path)
+    found = finders.find(path)
+    try:
+        return f"{url}?v={int(os.stat(found).st_mtime)}" if found else url
+    except OSError:
+        return url

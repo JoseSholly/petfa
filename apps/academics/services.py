@@ -1,8 +1,8 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery
 
-from apps.assessments.models import StudentScore
+from apps.assessments.models import AssessmentScheme, StudentScore
 
 from .models import ClassSubject, SchoolClass, Subject
 
@@ -146,14 +146,29 @@ class ClassService:
 
     @staticmethod
     def detail_queryset():
+        """A class with its subjects and pupils.
+
+        Each subject carries ``score_count`` (scores ever recorded, which locks it against removal) and,
+        for the current session and term, ``has_assessment``, ``scheme_uuid``, ``component_count`` (marks per
+        pupil) and ``term_scores``."""
+        from apps.core.calendar import current_session, current_term
         from apps.students.models import Student
 
+        year, term = current_session(), current_term()
+        this_term = Q(schemes__academic_year=year, schemes__term=term)
+        this_scheme = AssessmentScheme.objects.filter(class_subject=OuterRef("pk"), academic_year=year, term=term)
         return SchoolClass.objects.prefetch_related(
             Prefetch(
                 "class_subjects",
-                queryset=ClassSubject.objects.select_related("subject").annotate(
-                    score_count=Count("schemes__components__scores", distinct=True)
-                ),
+                queryset=ClassSubject.objects.select_related("subject")
+                .annotate(
+                    score_count=Count("schemes__components__scores", distinct=True),
+                    term_scores=Count("schemes__components__scores", filter=this_term, distinct=True),
+                    component_count=Count("schemes__components", filter=this_term, distinct=True),
+                    has_assessment=Exists(this_scheme),
+                    scheme_uuid=Subquery(this_scheme.values("uuid")[:1]),
+                )
+                .order_by("id"),  # the order they were assigned (the curriculum order), not A-Z
             ),
             Prefetch("students", queryset=Student.objects.filter(active=True), to_attr="active_students"),
         )

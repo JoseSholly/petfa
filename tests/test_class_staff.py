@@ -16,7 +16,7 @@ def test_class_list_shows_staff_count_and_names(auth_client, world):
     html = auth_client.get(reverse("academics:class_list")).content.decode()
     assert "Class Teacher (class teacher)" in html  # Basic 3's class teacher
     assert "Maths Teacher" in html  # Basic 4's subject teacher
-    assert "No staff assigned" in html  # e.g. Creche
+    assert "Unassigned" in html  # e.g. Creche
 
 
 def test_class_page_lists_staff_with_their_role(auth_client, world):
@@ -122,3 +122,22 @@ def test_staff_detail_and_list_show_assigned_classes(auth_client, world):
     assert p4.get_absolute_url() in detail and "Mathematics" in detail
     listing = auth_client.get(reverse("staff_list")).content.decode()
     assert p4.get_absolute_url() in listing
+
+
+def test_class_list_summary_and_filter_counts(auth_client, world):
+    response = auth_client.get(reverse("academics:class_list"))
+    ctx = response.context
+    assert ctx["class_count"] == len(ctx["classes"]) == ctx["assigned_count"] + ctx["unassigned_count"]
+    assert ctx["assigned_count"] >= 2 and ctx["unassigned_count"] >= 1  # Basic 3 and Basic 4 have staff; Creche doesn't
+    assert ctx["pupil_count"] == sum(c.student_count for c in ctx["classes"])
+    assert "Early years" in ctx["levels"] and "Primary" in ctx["levels"]
+    html = response.content.decode()
+    assert f'All <span class="figure">({ctx["class_count"]})</span>' in html
+    assert 'data-assigned="0"' in html and 'data-assigned="1"' in html  # what the Assigned/Unassigned filter reads
+    assert 'data-search="basic 3' in html and "(class teacher)" in html  # searchable by class and teacher
+
+
+def test_class_list_for_staff_only_counts_their_classes(client, world):
+    client.force_login(world["ct"])
+    ctx = client.get(reverse("academics:class_list")).context
+    assert ctx["class_count"] == 1 and ctx["unassigned_count"] == 0

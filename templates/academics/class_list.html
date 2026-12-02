@@ -2,27 +2,91 @@
 {% block title %}Classes{% endblock %}
 {% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'dashboard' %}">Dashboard</a></li><li><span aria-current="page">Classes</span></li></ul></nav>{% endblock %}
 {% block content %}
-<header class="page-header"><div><p class="eyebrow mb-1">Class management · {{ session }}</p><h1 class="page-title">Classes</h1></div></header>
-<section class="panel" aria-label="All classes">
+{# Filtering is local UI state (Alpine): a school has a dozen classes, so there's no round trip. #}
+<div x-data="{
+       q: '', view: 'all', total: {{ class_count }},
+       matches(el) {
+         const text = this.q.trim().toLowerCase();
+         const assigned = el.dataset.assigned === '1';
+         return (!text || el.dataset.search.includes(text)) && (this.view === 'all' || (this.view === 'assigned') === assigned);
+       },
+       get shown() { return [...this.$refs.rows.children].filter((li) => this.matches(li)).length; },
+       get filtered() { return this.q.trim() !== '' || this.view !== 'all'; }
+     }">
+
+<header class="page-header">
+  <div><p class="eyebrow mb-1">Class management · {{ session }}</p><h1 class="page-title">Classes</h1></div>
   {% if classes %}
-  <ul class="divide-y divide-hairline">
+  <div class="page-actions w-full sm:w-auto" role="search">
+    <label class="sr-only" for="class-filter">Filter by class or teacher</label>
+    <div class="input w-full sm:w-72">
+      <i class="bi bi-search text-muted" aria-hidden="true"></i>
+      <input id="class-filter" class="w-full min-w-0 grow" type="search" placeholder="Filter class or teacher…" autocomplete="off"
+             x-model.debounce.100ms="q" @keydown.escape="q = ''" aria-controls="class-rows">
+    </div>
+  </div>
+  {% endif %}
+</header>
+
+<section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Summary">
+  <div class="panel panel-body">
+    <p class="text-xs font-semibold tracking-wide text-muted uppercase">Total classes</p>
+    <p class="mt-3 flex flex-wrap items-baseline gap-x-3"><span class="figure text-3xl font-semibold">{{ class_count }}</span><span class="text-sm text-muted">{{ levels|default:"No classes" }}</span></p>
+  </div>
+  <div class="panel panel-body">
+    <p class="text-xs font-semibold tracking-wide text-muted uppercase">Total students</p>
+    <p class="mt-3 flex flex-wrap items-baseline gap-x-3"><span class="figure text-3xl font-semibold">{{ pupil_count }}</span><span class="text-sm text-muted">{{ pupils_per_class }} avg per class</span></p>
+  </div>
+  <div class="panel panel-body {% if unassigned_count %}border-warning/50 bg-warning/10{% endif %}">
+    <p class="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase {% if unassigned_count %}text-amber-900{% else %}text-muted{% endif %}">{% if unassigned_count %}<span class="status status-warning" aria-hidden="true"></span>{% endif %}Unassigned classes</p>
+    <p class="mt-3 flex flex-wrap items-baseline gap-x-3"><span class="figure text-3xl font-semibold">{{ unassigned_count }}</span><span class="text-sm {% if unassigned_count %}text-amber-900{% else %}text-muted{% endif %}">{% if unassigned_count %}Needs staff assignment{% else %}Every class has staff{% endif %}</span></p>
+  </div>
+</section>
+
+{% if classes %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+  <div class="join" role="group" aria-label="Show classes">
+    <button type="button" class="btn join-item min-h-10" :class="view === 'all' ? 'btn-neutral' : 'btn-subtle'" :aria-pressed="view === 'all'" @click="view = 'all'">All <span class="figure">({{ class_count }})</span></button>
+    <button type="button" class="btn join-item min-h-10" :class="view === 'assigned' ? 'btn-neutral' : 'btn-subtle'" :aria-pressed="view === 'assigned'" @click="view = 'assigned'">Assigned <span class="figure">({{ assigned_count }})</span></button>
+    <button type="button" class="btn join-item min-h-10" :class="view === 'unassigned' ? 'btn-neutral' : 'btn-subtle'" :aria-pressed="view === 'unassigned'" @click="view = 'unassigned'"><span class="status status-warning" aria-hidden="true"></span>Unassigned <span class="figure">({{ unassigned_count }})</span></button>
+  </div>
+  <p class="text-sm text-muted" aria-live="polite" x-text="filtered ? 'Showing ' + shown + ' of ' + total + ' classes' : 'Showing all ' + total + ' classes for {{ session }} {{ CURRENT_TERM_LABEL }}'">Showing all {{ class_count }} classes for {{ session }} {{ CURRENT_TERM_LABEL }}</p>
+</div>
+
+<section class="panel" aria-label="All classes">
+  <div class="hidden grid-cols-[minmax(0,1fr)_5rem_6.5rem_6.5rem_1rem] gap-x-4 border-b border-hairline bg-base-200/60 px-6 py-3 text-xs font-semibold tracking-wide text-muted uppercase sm:grid" aria-hidden="true">
+    <span>Class &amp; assigned staff</span><span class="text-right">Staff</span><span class="text-right">Students</span><span class="text-right">Subjects</span><span></span>
+  </div>
+  <ul class="divide-y divide-hairline" id="class-rows" x-ref="rows">
     {% for c in classes %}
-    <li>
-      <a href="{{ c.get_absolute_url }}" class="group flex items-center gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-base-200/60 active:bg-base-200 sm:px-6">
-        <span class="min-w-0 flex-1">
+    <li data-assigned="{% if c.has_staff %}1{% else %}0{% endif %}" data-search="{{ c.name|lower }}{% for a in c.staff_assignments %} {{ a.user.profile.full_name|default:a.user.email|lower }}{% endfor %}" :hidden="!matches($el)">
+      <a href="{{ c.get_absolute_url }}" class="group grid grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-4 gap-y-2 px-4 py-3.5 transition-colors duration-150 hover:bg-base-200/60 active:bg-base-200 focus-visible:bg-base-200/60 sm:grid-cols-[minmax(0,1fr)_5rem_6.5rem_6.5rem_1rem] sm:px-6">
+        <span class="min-w-0">
           <span class="block font-semibold">{{ c.name }}</span>
-          <span class="block truncate text-sm text-muted">{% for a in c.staff_assignments %}{{ a.user.profile.full_name|default:a.user.email }}{% if a.is_class_teacher %} (class teacher){% endif %}{% if not forloop.last %} · {% endif %}{% empty %}No staff assigned{% endfor %}</span>
+          {% if c.has_staff %}
+          <span class="mt-0.5 block truncate text-sm text-muted">{% for a in c.staff_assignments %}{{ a.user.profile.full_name|default:a.user.email }}{% if a.is_class_teacher %} (class teacher){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+          {% else %}
+          <span class="badge badge-soft badge-warning badge-sm mt-1.5 font-medium"><span class="status status-warning" aria-hidden="true"></span>Unassigned</span>
+          {% endif %}
         </span>
-        <span class="figure w-20 text-right text-sm text-muted"><span class="text-base-content">{{ c.staff_assignments|length }}</span> staff</span>
-        <span class="figure w-24 text-right text-sm text-muted"><span class="text-base-content">{{ c.student_count }}</span> student{{ c.student_count|pluralize }}</span>
-        <span class="figure hidden w-24 text-right text-sm text-muted sm:inline"><span class="text-base-content">{{ c.subject_count }}</span> subject{{ c.subject_count|pluralize }}</span>
-        <i class="bi bi-chevron-right text-muted transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true"></i>
+        <i class="bi bi-chevron-right text-muted transition-transform duration-150 group-hover:translate-x-0.5 sm:order-last" aria-hidden="true"></i>
+        <span class="figure col-span-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted sm:contents">
+          <span class="sm:text-right{% if not c.has_staff %} font-medium text-amber-800{% endif %}"><span{% if c.has_staff %} class="text-base-content"{% endif %}>{{ c.staff_assignments|length }}</span> staff</span>
+          <span class="sm:text-right"><span class="text-base-content">{{ c.student_count }}</span> student{{ c.student_count|pluralize }}</span>
+          <span class="sm:text-right"><span class="text-base-content">{{ c.subject_count }}</span> subject{{ c.subject_count|pluralize }}</span>
+        </span>
       </a>
     </li>
     {% endfor %}
   </ul>
-  {% else %}
-  {% include "components/empty_state.html" with icon="bi-grid-3x3-gap" message="No classes are available to your account." only %}
-  {% endif %}
+  <div x-show="shown === 0" x-cloak>
+    {% include "components/empty_state.html" with icon="bi-search" message="No class matches your filter." detail="Try a different name, or show All." only %}
+  </div>
 </section>
+{% else %}
+<section class="panel" aria-label="All classes">
+  {% include "components/empty_state.html" with icon="bi-grid-3x3-gap" message="No classes are available to your account." only %}
+</section>
+{% endif %}
+</div>
 {% endblock %}

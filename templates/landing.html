@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static ui %}<!doctype html>
 <html lang="en" data-theme="petfa" class="scroll-smooth">
 <head>
   <meta charset="utf-8">
@@ -7,7 +7,7 @@
   <meta name="description" content="PETFA's student records and assessment system: register pupils, set up tests and exams, enter scores for a whole class and see grades instantly.">
   <link rel="preload" href="{% static 'vendor/fonts/source-serif-4-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
 </head>
 <body class="bg-base-100">
 <a class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-field focus:bg-base-100 focus:px-4 focus:py-2 focus:shadow" href="#main">Skip to main content</a>

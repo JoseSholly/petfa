@@ -12,7 +12,10 @@
     <p class="eyebrow mb-1">{% if scheme %}{{ scheme.get_term_display }} · {{ scheme.academic_year }}{% else %}Assessment configuration{% endif %}</p>
     <h1 class="page-title">{% if scheme %}{{ scheme.school_class.name }} — {{ scheme.subject.name }}{% else %}Set up an assessment{% endif %}</h1>
   </div>
-  {% if scheme %}<div class="page-actions"><a class="btn btn-subtle" href="{% url 'assessments:scores' scheme.uuid %}">Enter scores</a></div>{% endif %}
+  {% if scheme %}<div class="page-actions">
+    {% if back_url %}<a class="btn btn-ghost" href="{{ back_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to class</a>{% endif %}
+    <a class="btn btn-subtle" href="{% url 'assessments:scores' scheme.uuid %}">Enter scores</a>
+  </div>{% endif %}
 </header>
 
 {% if locked %}
@@ -51,7 +54,7 @@
   <footer class="sticky bottom-0 z-10 border-t border-hairline bg-base-100/95 px-4 py-3 backdrop-blur-sm sm:px-6 md:static md:bg-base-200/60 md:py-4">
     {% include "assessments/partials/_exam_summary.html" %}
     <div class="flex justify-end gap-2">
-      <a href="{% if scheme %}{% url 'assessments:scores' scheme.uuid %}{% else %}{% url 'assessments:list' %}{% endif %}" class="btn btn-ghost">Cancel</a>
+      <a href="{% if back_url %}{{ back_url }}{% elif scheme %}{% url 'assessments:scores' scheme.uuid %}{% else %}{% url 'assessments:list' %}{% endif %}" class="btn btn-ghost">Cancel</a>
       <button type="submit" class="btn btn-primary flex-1 md:flex-none">Save assessment</button>
     </div>
   </footer>

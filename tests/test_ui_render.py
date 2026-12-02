@@ -134,3 +134,13 @@ def test_public_pages_render(client, world):
     _check(client.get(reverse("login")), "login")
     response = client.post(reverse("login"), {"username": "nobody@petfa.test", "password": "wrong"})
     _check(response, "login (failed)")
+
+
+def test_stylesheet_url_changes_with_the_file_so_a_rebuild_is_never_stale(client):
+    import re
+
+    from apps.core.templatetags.ui import static_v
+
+    html = client.get("/").content.decode()  # the public landing page
+    assert re.search(r'href="/static/css/app\.css\?v=\d+"', html)
+    assert static_v("css/does-not-exist.css") == "/static/css/does-not-exist.css"  # no file, no version
