@@ -1,0 +1,5 @@
+{% load ui %}{% comment %}
+An average with its grade, from complete results only. When too few results are complete to stand
+for the group (Outcome.is_reliable), it says so instead of looking as solid as the rest.
+  {% include "dashboard/_average.html" with outcome=row.outcome only %}
+{% endcomment %}{% if outcome.average is not None %}<span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap{% if not outcome.is_reliable %} opacity-80{% endif %}"><span class="figure font-semibold">{{ outcome.average }}</span><span class="grade {{ outcome.grade|grade_class }}">{{ outcome.grade.grade }}</span>{% if not outcome.is_reliable %}<span class="badge badge-ghost badge-sm font-medium" title="Only {{ outcome.scored }} of {{ outcome.possible }} possible results are complete, so this may change a lot">Few results</span>{% endif %}</span>{% elif outcome.in_progress %}<span class="text-sm text-muted">In progress</span>{% else %}<span class="text-muted">—</span>{% endif %}

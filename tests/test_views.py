@@ -269,6 +269,7 @@ def test_query_counts_do_not_grow(
     _seed_scores(scheme, students, user)
     pages = {
         reverse("dashboard"): 13,
+        reverse("analytics"): 12,
         reverse("students:list"): 9,
         reverse("academics:class_list"): 7,
         reverse("academics:class_detail", args=[primary3.uuid]): 11,  # +1: score analysis reads this term's marks once

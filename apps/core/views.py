@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
@@ -11,6 +13,7 @@ from apps.assessments.calculations import GradingScale
 from apps.assessments.forms import SchemeStructureForm, ScorePickerForm
 from apps.students.services import StudentService
 
+from .analytics import TermAnalytics
 from .calendar import current_session, current_term_label
 from .forms import SchoolSettingsForm, StartSessionForm
 from .models import SchoolSettings
@@ -45,12 +48,13 @@ def dashboard(request):
     classes = service.class_progress()
     pipeline = service.pipeline(classes)
     staffed = sum(1 for c in classes if not c.is_unstaffed)
+    students, new_students = service.student_counts()
     return render(
         request,
         "dashboard/index.html",
         {
-            "students": service.student_count(),
-            "new_students": service.new_students(),
+            "students": students,
+            "new_students": new_students,
             "activity": activity,
             # [label, value, x, y, previous period's value] for the chart tooltip
             "chart_points": [
@@ -59,6 +63,8 @@ def dashboard(request):
             ],
             "recent_students": service.recent_students(),
             "classes": classes,
+            "overview": service.analytics.overview,
+            "pass_mark": service.analytics.pass_mark,
             "pipeline": pipeline,
             "actions": service.actions(classes, pipeline),
             "staffed": staffed,
@@ -71,6 +77,73 @@ def dashboard(request):
             # Only read when a "not started" subject is shown, so most dashboards skip the query.
             "school_defaults_label": SimpleLazyObject(lambda: SchoolSettings.load().default_structure_label),
             "assignments": policy.assignments,
+        },
+    )
+
+
+def _last(value):
+    """Sort key that puts missing figures (no marks yet) after the rest."""
+    return (value is None, value or 0)
+
+
+def _reliable_first(outcome, value):
+    """Sort key for results: figures based on enough complete results first, then the rest."""
+    return (not outcome.is_reliable, *_last(value))
+
+
+# Column → (sort key, descending). Defaults surface what needs attention first.
+SUBJECT_SORTS = {
+    "name": (lambda r: r.name.lower(), False),
+    "average": (lambda r: _reliable_first(r.outcome, r.outcome.average), False),
+    "pass": (lambda r: _reliable_first(r.outcome, r.outcome.pass_rate), False),
+    "entry": (lambda r: r.outcome.entry_percent, False),
+    "coverage": (lambda r: -len(r.uncovered), False),
+}
+STAFF_SORTS = {
+    "name": (lambda r: r.name.lower(), False),
+    "entry": (lambda r: (r.subjects == 0, r.outcome.entry_percent), False),
+    "load": (lambda r: r.subjects, True),
+    "recent": (lambda r: r.entered_recent, True),
+    "average": (lambda r: _reliable_first(r.outcome, r.outcome.average), False),
+}
+
+
+def _sort(rows, choice, options, default):
+    key = choice if choice in options else default
+    fn, reverse_ = options[key]
+    return sorted(rows, key=fn, reverse=reverse_), key
+
+
+@admin_required
+def analytics(request):
+    """School analytics for decision making: subjects, staff and classes this term."""
+    data = TermAnalytics(request.access)
+    subjects, subject_sort = _sort(data.subject_rows, request.GET.get("subjects"), SUBJECT_SORTS, "average")
+    staff, staff_sort = _sort(data.staff_rows, request.GET.get("staff"), STAFF_SORTS, "entry")
+    offered = sum(r.classes for r in subjects)
+    uncovered = sum(len(r.uncovered) for r in subjects)
+
+    def links(param, options, other):
+        return {k: f"?{urlencode({param: k, **other})}" for k in options}
+
+    return render(
+        request,
+        "dashboard/analytics.html",
+        {
+            "overview": data.overview,
+            "findings": data.findings(),
+            "classes": data.class_rows,
+            "subjects": subjects,
+            "staff": staff,
+            "subject_sort": subject_sort,
+            "staff_sort": staff_sort,
+            "subject_links": links("subjects", SUBJECT_SORTS, {"staff": staff_sort}),
+            "staff_links": links("staff", STAFF_SORTS, {"subjects": subject_sort}),
+            "offered": offered,
+            "covered_pct": round(100 * (offered - uncovered) / offered) if offered else 0,
+            "uncovered": uncovered,
+            "assigned_staff": sum(1 for r in staff if r.subjects),
+            "pass_mark": data.pass_mark,
         },
     )
 

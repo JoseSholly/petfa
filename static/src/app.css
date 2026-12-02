@@ -210,7 +210,32 @@
   .stack-scored { @apply bg-success; }
   .stack-awaiting { @apply bg-amber-500; }
   .stack-empty { @apply bg-stone-300; }
+  /* Grade mix: A–B / C–D / E–F, the same colours as .grade-good|mid|low */
+  .stack-good { @apply bg-green-600; }
+  .stack-mid { @apply bg-amber-500; }
+  .stack-low { @apply bg-red-600; }
   .swatch { @apply inline-block size-2.5 shrink-0 rounded-[3px]; }
+
+  /* "Action required" item: a tone bar on the leading edge, no extra box */
+  .action-item { @apply flex gap-3 px-4 py-4 sm:px-6; }
+  .action-item[data-tone="error"] { @apply shadow-[inset_3px_0_0_var(--color-error)]; }
+  .action-item[data-tone="warning"] { @apply shadow-[inset_3px_0_0_var(--color-warning)]; }
+  .action-item[data-tone="success"] { @apply shadow-[inset_3px_0_0_var(--color-success)]; }
+  .action-item[data-tone="neutral"] { @apply shadow-[inset_3px_0_0_var(--color-base-300)]; }
+  .action-icon { @apply mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content; }
+  [data-tone="error"] > .action-icon { @apply bg-error/10 text-error; }
+  [data-tone="warning"] > .action-icon { @apply bg-warning/10 text-warning; }
+  [data-tone="success"] > .action-icon { @apply bg-success/10 text-success; }
+
+  /* Sortable table header link; the active column comes from aria-sort on the th */
+  .sort-link { @apply inline-flex min-h-10 items-center gap-1 rounded-sm whitespace-nowrap transition-colors duration-150 hover:text-base-content; }
+  th[aria-sort] .sort-link { @apply text-base-content; }
+
+  /* Analytics data tables (with daisyUI `table`): hairline rows, muted uppercase heads */
+  .data-table { @apply text-sm; }
+  .data-table thead th { @apply bg-base-200/60 text-[0.6875rem] font-semibold tracking-[0.08em] text-muted uppercase; }
+  .data-table :where(th, td) { @apply border-hairline px-4 first:pl-4 sm:first:pl-6 last:pr-4 sm:last:pr-6; }
+  .data-table tbody tr { @apply transition-colors duration-150 hover:bg-base-200/50; }
   .swatch-dashed { @apply inline-block h-0 w-4 shrink-0 border-t-2 border-dashed border-secondary; }
 }
 

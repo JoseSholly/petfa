@@ -1,0 +1,17 @@
+{% comment %}
+Things to act on: each item has tone, icon, title, detail and optional url + cta.
+  {% include "dashboard/_actions.html" with items=actions columns=True only %}
+`columns` lays up to three items side by side on wide screens; otherwise they stack.
+{% endcomment %}
+<ul class="grid grid-cols-1 divide-y divide-hairline{% if columns and items|length == 2 %} lg:grid-cols-2 lg:divide-x lg:divide-y-0{% elif columns and items|length == 3 %} lg:grid-cols-3 lg:divide-x lg:divide-y-0{% endif %}">
+  {% for item in items %}
+  <li class="action-item" data-tone="{{ item.tone }}">
+    <span class="action-icon" aria-hidden="true"><i class="bi {{ item.icon }}"></i></span>
+    <div class="flex min-w-0 flex-1 flex-col">
+      <p class="leading-snug font-semibold">{{ item.title }}</p>
+      <p class="mt-1 text-sm text-muted">{{ item.detail }}</p>
+      {% if item.url %}<a class="btn btn-subtle btn-sm mt-3 min-h-10 self-start" href="{{ item.url }}">{{ item.cta }}<i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>

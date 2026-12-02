@@ -13,6 +13,7 @@
     <span class="eyebrow block px-2.5 pb-2" id="nav-overview">Overview</span>
     <ul class="space-y-0.5" aria-labelledby="nav-overview">
       <li><a class="nav-link" href="{% url 'dashboard' %}" {% nav_active 'dashboard' %}><i class="bi bi-house" aria-hidden="true"></i>Dashboard</a></li>
+      {% if access.is_admin %}<li><a class="nav-link" href="{% url 'analytics' %}" {% nav_active 'analytics' %}><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Analytics</a></li>{% endif %}
       {% if can.view_results %}<li><a class="nav-link" href="{% url 'results_index' %}" {% nav_active 'results' %}><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Results</a></li>{% endif %}
       {% if can.print_report_cards %}<li><a class="nav-link" href="{% url 'reports:index' %}" {% nav_active 'reports' %}><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Report cards</a></li>{% endif %}
     </ul>

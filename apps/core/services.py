@@ -1,5 +1,6 @@
 import datetime
 from dataclasses import dataclass
+from functools import cached_property
 
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
@@ -9,6 +10,7 @@ from apps.academics.models import SchoolClass, Subject
 from apps.assessments.models import AssessmentScheme, StudentScore
 from apps.students.models import Student
 
+from .analytics import ClassRow, TermAnalytics
 from .calendar import current_session, current_term
 from .charts import ChartGeometry, build_chart
 
@@ -68,35 +70,6 @@ class ScoreActivity:
         return round(100 * (self.total - self.prior_total) / self.prior_total)
 
 
-@dataclass(frozen=True)
-class ClassProgress:
-    """One class's assessments this term. ``subjects`` counts the active subjects the viewer covers."""
-
-    school_class: SchoolClass
-    students: int
-    subjects: int
-    scored: int  # set up, with at least one score
-    awaiting: int  # set up, no scores yet
-    staff: int | None = None  # assigned staff this session; None when the viewer doesn't see staffing
-
-    @property
-    def not_set_up(self) -> int:
-        return max(self.subjects - self.scored - self.awaiting, 0)
-
-    @property
-    def scored_pct(self) -> int:
-        return round(100 * self.scored / self.subjects) if self.subjects else 0
-
-    @property
-    def is_unstaffed(self) -> bool:
-        return self.staff == 0
-
-    @property
-    def is_lagging(self) -> bool:
-        """Fewer than half of its subjects have scores."""
-        return self.subjects > 0 and self.scored * 2 < self.subjects
-
-
 # Donut ring in the pipeline panel: r=46 in a 120×120 viewBox, so 2πr.
 DONUT_CIRCUMFERENCE = 289.03
 
@@ -149,6 +122,7 @@ class ActionItem:
     """One line in "Action required": a tone (error, warning, neutral), what's wrong, and where to fix it."""
 
     tone: str
+    icon: str
     title: str
     detail: str
     url: str = ""
@@ -237,77 +211,35 @@ class DashboardService:
     def recent_students(self, limit: int = 5):
         return list(self._students().select_related("school_class").order_by("-created_at")[:limit])
 
-    def student_count(self) -> int:
-        return self._students().count()
-
-    def new_students(self, days: int = 30, today: datetime.date | None = None) -> int:
-        """Active students registered in the last ``days`` days."""
+    def student_counts(self, days: int = 30, today: datetime.date | None = None) -> tuple[int, int]:
+        """(active students, of whom registered in the last ``days`` days), in one query."""
         start = (today or timezone.localdate()) - datetime.timedelta(days=days - 1)
-        return self._students().filter(created_at__gte=_day_start(start)).count()
+        counts = self._students().aggregate(
+            total=Count("id", distinct=True),
+            new=Count("id", filter=Q(created_at__gte=_day_start(start)), distinct=True),
+        )
+        return counts["total"], counts["new"]
 
-    def class_progress(self) -> list[ClassProgress]:
-        """This term's assessments for each class the viewer covers (three queries; four for Admins).
+    @cached_property
+    def analytics(self) -> TermAnalytics:
+        return TermAnalytics(self.policy, self.session)
+
+    def class_progress(self) -> list[ClassRow]:
+        """This term's assessments and marks for each class the viewer covers (shared with Analytics).
 
         Subjects and assessments go through the policy, so a subject teacher's row only counts the
         subjects they teach. Staffing is an Admin figure."""
-        from apps.academics.models import ClassSubject
-        from apps.accounts.models import TeachingAssignment
-
-        classes = list(
-            self.policy.school_classes(SchoolClass.objects.filter(active=True), session=self.session)
-            .annotate(n=Count("students", filter=Q(students__active=True)))
-            .order_by("level_order")
-        )
-        offered = dict(
-            self.policy.class_subjects(ClassSubject.objects.filter(subject__active=True), self.session)
-            .order_by()
-            .values_list("school_class_id")
-            .annotate(n=Count("id"))
-        )
-        progress = {
-            row["class_subject__school_class_id"]: row
-            for row in self.policy.schemes(AssessmentScheme.objects.all(), session=self.session)
-            .filter(academic_year=self.session, term=current_term(), class_subject__subject__active=True)
-            .order_by()
-            .values("class_subject__school_class_id")
-            .annotate(
-                set_up=Count("id", distinct=True),
-                scored=Count("id", filter=Q(components__scores__isnull=False), distinct=True),
-            )
-        }
-        staff = None
-        if self.policy.is_admin:
-            staff = dict(
-                TeachingAssignment.objects.filter(academic_year=self.session, user__is_active=True)
-                .order_by()
-                .values_list("school_class_id")
-                .annotate(n=Count("user_id", distinct=True))
-            )
-        rows = []
-        for c in classes:
-            p = progress.get(c.id, {})
-            scored = p.get("scored", 0)
-            rows.append(
-                ClassProgress(
-                    school_class=c,
-                    students=c.n,
-                    subjects=offered.get(c.id, 0),
-                    scored=scored,
-                    awaiting=p.get("set_up", 0) - scored,
-                    staff=None if staff is None else staff.get(c.id, 0),
-                )
-            )
-        return rows
+        return self.analytics.class_rows
 
     @staticmethod
-    def pipeline(rows: list[ClassProgress]) -> AssessmentPipeline:
+    def pipeline(rows: list[ClassRow]) -> AssessmentPipeline:
         return AssessmentPipeline(
             scored=sum(r.scored for r in rows),
             awaiting=sum(r.awaiting for r in rows),
             not_set_up=sum(r.not_set_up for r in rows),
         )
 
-    def actions(self, rows: list[ClassProgress], pipeline: AssessmentPipeline) -> list[ActionItem]:
+    def actions(self, rows: list[ClassRow], pipeline: AssessmentPipeline) -> list[ActionItem]:
         """What needs doing this term, most urgent first. A link only appears when the viewer may act on it."""
         from django.urls import reverse
 
@@ -316,11 +248,12 @@ class DashboardService:
         items = []
         unstaffed = [r for r in rows if r.is_unstaffed]
         if unstaffed:
-            n, pupils = len(unstaffed), sum(r.students for r in unstaffed)
+            n, pupils = len(unstaffed), sum(r.pupils for r in unstaffed)
             first = unstaffed[0].school_class
             items.append(
                 ActionItem(
                     "error",
+                    "bi-person-x",
                     f"{n} {_plural(n, 'class has', 'classes have')} no staff assigned",
                     f"{', '.join(r.school_class.name for r in unstaffed)} · "
                     f"{pupils} {_plural(pupils, 'pupil', 'pupils')} in {self.session}.",
@@ -333,6 +266,7 @@ class DashboardService:
             items.append(
                 ActionItem(
                     "warning",
+                    "bi-hourglass-split",
                     f"{pipeline.awaiting} {_plural(pipeline.awaiting, 'assessment is', 'assessments are')} "
                     "awaiting scores",
                     "Set up for this term, but no scores have been entered yet.",
@@ -347,6 +281,7 @@ class DashboardService:
             items.append(
                 ActionItem(
                     "neutral",
+                    "bi-sliders",
                     f"{pipeline.not_set_up} {_plural(pipeline.not_set_up, 'subject has', 'subjects have')} "
                     "no assessment yet",
                     f"{worst.school_class.name} has the most ({worst.not_set_up})"

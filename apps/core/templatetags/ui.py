@@ -19,6 +19,7 @@ GRADE_CLASSES = {
 
 NAV_SECTIONS = {
     "dashboard": ("core", {"dashboard"}),
+    "analytics": ("core", {"analytics"}),
     "students": ("students", {"list", "create", "detail", "edit"}),
     "promotion": ("students", {"promotion", "promotion_class"}),
     "classes": ("academics", {"class_list", "class_detail"}),

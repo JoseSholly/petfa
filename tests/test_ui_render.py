@@ -57,6 +57,9 @@ def _admin_urls(world):
     subject = scheme.class_subject.subject
     return [
         reverse("dashboard"),
+        reverse("analytics"),
+        reverse("analytics") + "?subjects=pass&staff=load",
+        reverse("analytics") + "?subjects=nonsense&staff=nonsense",
         reverse("students:list"),
         reverse("students:list") + "?q=nobody-matches",
         reverse("students:create"),

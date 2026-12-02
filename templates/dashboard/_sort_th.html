@@ -1,0 +1,4 @@
+{% load ui %}{% comment %}
+Sortable column header. Sorting is server-side (a link), so it works without JavaScript.
+  {% include "dashboard/_sort_th.html" with label="Average" key="average" current=subject_sort links=subject_links anchor="subjects" dir="ascending" only %}
+{% endcomment %}<th scope="col" class="{{ cls }}"{% if key == current %} aria-sort="{{ dir|default:'ascending' }}"{% endif %}><a class="sort-link" href="{{ links|get_item:key }}#{{ anchor }}">{{ label }}{% if key == current %}<i class="bi {% if dir == 'descending' %}bi-sort-down{% else %}bi-sort-up{% endif %}" aria-hidden="true"></i>{% endif %}</a></th>

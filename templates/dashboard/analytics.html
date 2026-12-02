@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% load ui humanize %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <p class="eyebrow mb-1">Analytics · {{ CURRENT_TERM_LABEL }} · {{ CURRENT_SESSION }}</p>
+    <h1 class="page-title">School analytics</h1>
+    <p class="mt-1.5 max-w-prose text-sm text-muted">Subjects, staff and classes this term. Averages, pass rates and grades count complete results only: a pupil with every test and exam mark in a subject. Pupils still part-way through are shown as in progress.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-subtle" href="{% url 'dashboard' %}"><i class="bi bi-house" aria-hidden="true"></i>Dashboard</a>
+    {% if can.view_results %}<a class="btn btn-subtle" href="{% url 'results_index' %}"><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Results</a>{% endif %}
+  </div>
+</header>
+
+<nav class="mb-6 flex gap-6 overflow-x-auto border-b border-hairline" aria-label="Sections">
+  <a class="tab-link" href="#findings">Key findings</a>
+  <a class="tab-link" href="#classes">Classes</a>
+  <a class="tab-link" href="#subjects">Subjects <span class="badge badge-ghost badge-sm figure ml-1">{{ subjects|length }}</span></a>
+  <a class="tab-link" href="#staff">Staff <span class="badge badge-ghost badge-sm figure ml-1">{{ staff|length }}</span></a>
+</nav>
+
+{# ---- Key findings: what to decide on ---- #}
+<section class="panel mb-6 scroll-mt-24" id="findings" aria-labelledby="findings-title">
+  <header class="panel-header">
+    <h2 class="panel-title" id="findings-title">Key findings</h2>
+    <span class="panel-meta">Worked out from this term's assignments and marks</span>
+  </header>
+  {% if findings %}
+  {% include "dashboard/_actions.html" with items=findings only %}
+  {% else %}
+  {% include "components/empty_state.html" with icon="bi-check2-circle" message="Nothing stands out yet." detail="Findings appear once subjects have teachers and marks are coming in." only %}
+  {% endif %}
+</section>
+
+{# ---- Headline figures ---- #}
+<section class="panel mb-6" aria-label="Headline figures">
+  <div class="kpi-grid">
+    <div class="kpi">
+      <p class="kpi-label">Term average</p>
+      <p class="flex flex-wrap items-center gap-x-2.5">
+        <span class="kpi-value">{{ overview.average|default_if_none:"—" }}</span>
+        {% if overview.grade %}<span class="grade {{ overview.grade|grade_class }}" title="{{ overview.grade.remark }}">{{ overview.grade.grade }}</span>{% endif %}
+      </p>
+      <p class="kpi-foot"><span><span class="figure font-semibold text-base-content">{{ overview.scored|intcomma }}</span> pupil{{ overview.scored|pluralize }} with a complete subject{% if overview.in_progress %} · <span class="figure">{{ overview.in_progress|intcomma }}</span> in progress{% endif %}</span></p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Pass rate</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{% if overview.pass_rate is None %}—{% else %}{{ overview.pass_rate }}%{% endif %}</span><span class="text-sm text-muted">at or above {{ pass_mark|floatformat:"-1" }}</span></p>
+      <p class="kpi-foot">{% if overview.below_pass %}<span class="badge badge-soft badge-warning badge-sm font-medium"><span class="figure">{{ overview.below_pass }}</span> pupil{{ overview.below_pass|pluralize }} below the pass mark</span>{% else %}<span>No pupils below the pass mark</span>{% endif %}</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Marks entered</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ overview.entry_label }}</span><span class="text-sm text-muted figure">{{ overview.entered|intcomma }} / {{ overview.expected|intcomma }}</span></p>
+      <div class="bar-track" role="img" aria-label="{{ overview.entry_label }} of expected marks entered"><div class="bar-fill" style="width: {{ overview.entry_percent }}%"></div></div>
+      <p class="kpi-foot"><span>Every pupil, every test and exam set up so far</span></p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Teaching coverage</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ covered_pct }}%</span><span class="text-sm text-muted figure">{{ offered }} class subjects</span></p>
+      <p class="kpi-foot">{% if uncovered %}<span class="badge badge-soft badge-error badge-sm font-medium"><span class="figure">{{ uncovered }}</span> without a teacher</span>{% else %}<span>Every class subject has a teacher</span>{% endif %}<span><span class="figure">{{ assigned_staff }}</span>/<span class="figure">{{ staff|length }}</span> staff assigned</span></p>
+    </div>
+  </div>
+</section>
+
+{# ---- Grade distribution and class comparison ---- #}
+<div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12" id="classes">
+  <section class="panel flex flex-col lg:col-span-5" aria-labelledby="dist-title">
+    <header class="panel-header">
+      <div>
+        <h2 class="panel-title" id="dist-title">Grade distribution</h2>
+        <p class="panel-meta">Pupils by term-average grade</p>
+      </div>
+    </header>
+    {% if overview.scored %}
+    <div class="panel-body flex flex-1 flex-col">
+      <div class="flex h-52 items-end gap-2 border-b border-hairline sm:gap-3" role="img"
+           aria-label="Pupils by grade: {% for g in overview.distribution %}{{ g.grade }} {{ g.count }}{% if not forloop.last %}, {% endif %}{% endfor %}.">
+        {% for g in overview.distribution %}
+        <div class="flex h-full flex-1 flex-col items-center justify-end gap-1">
+          <span class="figure text-xs font-semibold">{{ g.count }}</span>
+          <div class="w-full max-w-12 rounded-t-md {% if g.grade in 'AB' %}stack-good{% elif g.grade in 'CD' %}stack-mid{% else %}stack-low{% endif %}" style="height: {{ g.height }}%"></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-2 flex gap-2 sm:gap-3" aria-hidden="true">
+        {% for g in overview.distribution %}
+        <div class="flex flex-1 flex-col items-center gap-0.5 text-center">
+          <span class="grade {{ g.grade|grade_class }}">{{ g.grade }}</span>
+          <span class="figure text-xs text-muted">{{ g.pct }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-bar-chart" message="No marks entered this term yet." only %}
+    {% endif %}
+  </section>
+
+  <section class="panel lg:col-span-7" aria-labelledby="class-cmp-title">
+    <header class="panel-header">
+      <div>
+        <h2 class="panel-title" id="class-cmp-title">Classes compared</h2>
+        <p class="panel-meta">Average of pupils with a complete subject; the line marks the pass mark ({{ pass_mark|floatformat:"-1" }})</p>
+      </div>
+    </header>
+    {% if classes %}
+    <ul class="divide-y divide-hairline">
+      {% for row in classes %}
+      <li class="panel-row grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto_auto]">
+        <a class="truncate font-semibold hover:underline" href="{{ row.school_class.get_absolute_url }}#scores">{{ row.school_class.name }}</a>
+        <div class="relative" role="img" aria-label="{{ row.school_class.name }}: average {{ row.outcome.average|default_if_none:'not yet available' }}{% if row.outcome.pass_rate is not None %}, {{ row.outcome.pass_rate }}% passing{% endif %}">
+          <div class="bar-track">{% if row.outcome.average is not None %}<div class="bar-fill {{ row.outcome.grade|grade_class }}" style="width: {{ row.outcome.average|floatformat:0 }}%"></div>{% endif %}</div>
+          <span class="absolute -top-1 -bottom-1 w-px bg-base-content/40" style="left: {{ pass_mark|floatformat:0 }}%" aria-hidden="true"></span>
+        </div>
+        <span class="flex items-center justify-end text-sm">{% include "dashboard/_average.html" with outcome=row.outcome only %}</span>
+        <span class="col-span-3 text-xs text-muted sm:col-span-1 sm:w-44 sm:text-right">
+          {% if row.outcome.scored %}<span class="figure">{{ row.outcome.scored }}</span>/<span class="figure">{{ row.pupils }}</span> complete · <span class="figure">{{ row.outcome.pass_rate }}%</span> pass{% else %}<span class="figure">{{ row.pupils }}</span> pupil{{ row.pupils|pluralize }}{% endif %}
+          <span class="block"><span class="figure">{{ row.outcome.entry_label }}</span> of marks in{% if row.outcome.in_progress %} · <span class="figure">{{ row.outcome.in_progress }}</span> in progress{% endif %}</span>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-grid-3x3-gap" message="No active classes." only %}
+    {% endif %}
+  </section>
+</div>
+
+{# ---- Subjects ---- #}
+<section class="panel mb-6 scroll-mt-24" id="subjects" aria-labelledby="subjects-title">
+  <header class="panel-header">
+    <div>
+      <h2 class="panel-title" id="subjects-title">Subjects</h2>
+      <p class="panel-meta">Across every class that offers them. Select a column to sort; the weakest come first.</p>
+    </div>
+    <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true">
+      <span class="inline-flex items-center gap-1.5"><i class="swatch stack-good"></i>A–B</span>
+      <span class="inline-flex items-center gap-1.5"><i class="swatch stack-mid"></i>C–D</span>
+      <span class="inline-flex items-center gap-1.5"><i class="swatch stack-low"></i>E–F</span>
+    </p>
+  </header>
+  {% if subjects %}
+  <div class="overflow-x-auto">
+    <table class="table data-table">
+      <thead>
+        <tr>
+          {% include "dashboard/_sort_th.html" with label="Subject" key="name" current=subject_sort links=subject_links anchor="subjects" only %}
+          <th scope="col" class="text-right">Set up</th>
+          {% include "dashboard/_sort_th.html" with label="Teaching" key="coverage" current=subject_sort links=subject_links anchor="subjects" dir="descending" only %}
+          {% include "dashboard/_sort_th.html" with label="Marks entered" key="entry" current=subject_sort links=subject_links anchor="subjects" only %}
+          {% include "dashboard/_sort_th.html" with label="Average" key="average" current=subject_sort links=subject_links anchor="subjects" only %}
+          {% include "dashboard/_sort_th.html" with label="Pass rate" key="pass" current=subject_sort links=subject_links anchor="subjects" only %}
+          <th scope="col" class="min-w-40">Grade mix</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in subjects %}
+        <tr>
+          <th scope="row" class="font-semibold">{{ r.name }}</th>
+          <td class="figure text-right whitespace-nowrap">{{ r.set_up }}<span class="text-muted">/{{ r.classes }}</span></td>
+          <td class="whitespace-nowrap">
+            <span class="figure">{{ r.teachers }}</span> <span class="text-muted">teacher{{ r.teachers|pluralize }}</span>
+            {% if r.uncovered %}<span class="badge badge-soft badge-error badge-sm ml-1 font-medium" title="No teacher in {{ r.uncovered|join:', ' }}"><span class="figure">{{ r.uncovered|length }}</span> uncovered<span class="sr-only">: {{ r.uncovered|join:", " }}</span></span>{% endif %}
+          </td>
+          <td>
+            <div class="flex min-w-32 items-center gap-2">
+              <div class="bar-track flex-1" aria-hidden="true"><div class="bar-fill" style="width: {{ r.outcome.entry_percent }}%"></div></div>
+              <span class="figure w-10 text-right">{{ r.outcome.entry_label }}</span>
+            </div>
+          </td>
+          <td>{% include "dashboard/_average.html" with outcome=r.outcome only %}</td>
+          <td class="figure">{% if r.outcome.pass_rate is None %}<span class="text-muted">—</span>{% else %}{{ r.outcome.pass_rate }}%{% endif %}</td>
+          <td>
+            {% if r.outcome.scored %}
+            <div class="stack-bar" role="img" aria-label="{% for m in r.outcome.mix %}{{ m.label }} {{ m.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+              {% for m in r.outcome.mix %}<span class="stack-{{ m.key }}" style="width: {{ m.pct }}%"></span>{% endfor %}
+            </div>
+            {% endif %}
+            <span class="mt-1 block text-xs whitespace-nowrap text-muted">{% if r.outcome.scored or r.outcome.in_progress %}<span class="figure">{{ r.outcome.scored }}</span> complete{% if r.outcome.in_progress %} · <span class="figure">{{ r.outcome.in_progress }}</span> in progress{% endif %}{% else %}No marks yet{% endif %}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {% url 'academics:subject_list' as subjects_url %}
+  {% include "components/empty_state.html" with icon="bi-journal-text" message="No subjects are offered this term." cta_url=subjects_url cta_label="Manage subjects" cta_style="outline" only %}
+  {% endif %}
+</section>
+
+{# ---- Staff ---- #}
+<section class="panel scroll-mt-24" id="staff" aria-labelledby="staff-title">
+  <header class="panel-header">
+    <div>
+      <h2 class="panel-title" id="staff-title">Staff</h2>
+      <p class="panel-meta">What each person teaches in {{ CURRENT_SESSION }} and how its marks are going. Class teachers cover every subject in their class.</p>
+    </div>
+  </header>
+  {% if staff %}
+  <div class="overflow-x-auto">
+    <table class="table data-table">
+      <thead>
+        <tr>
+          {% include "dashboard/_sort_th.html" with label="Staff member" key="name" current=staff_sort links=staff_links anchor="staff" only %}
+          <th scope="col">Classes</th>
+          {% include "dashboard/_sort_th.html" with label="Load" key="load" current=staff_sort links=staff_links anchor="staff" dir="descending" only %}
+          {% include "dashboard/_sort_th.html" with label="Marks in their subjects" key="entry" current=staff_sort links=staff_links anchor="staff" only %}
+          {% include "dashboard/_sort_th.html" with label="Typed in · 30 days" key="recent" current=staff_sort links=staff_links anchor="staff" dir="descending" only %}
+          {% include "dashboard/_sort_th.html" with label="Average" key="average" current=staff_sort links=staff_links anchor="staff" only %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in staff %}
+        {% with tone=r.status.0 label=r.status.1 %}
+        <tr>
+          <th scope="row" class="min-w-44 font-normal">
+            {% if r.profile_uuid %}<a class="font-semibold hover:underline" href="{% url 'staff_detail' r.profile_uuid %}">{{ r.name }}</a>{% else %}<span class="font-semibold">{{ r.name }}</span>{% endif %}
+            <span class="block truncate text-xs text-muted">{{ r.email }}</span>
+          </th>
+          <td class="min-w-40">
+            {% if r.classes %}
+            <span class="flex flex-wrap gap-1">{% for c in r.classes %}<span class="chip{% if c in r.class_teacher_of %} chip-strong{% endif %}"{% if c in r.class_teacher_of %} title="Class teacher"{% endif %}>{{ c.name }}{% if c in r.class_teacher_of %}<span class="sr-only"> (class teacher)</span>{% endif %}</span>{% endfor %}</span>
+            {% else %}<span class="text-muted">Not assigned</span>{% endif %}
+          </td>
+          <td class="whitespace-nowrap"><span class="figure">{{ r.subjects }}</span> <span class="text-muted">subject{{ r.subjects|pluralize }}</span><span class="block text-xs text-muted"><span class="figure">{{ r.pupils }}</span> pupil{{ r.pupils|pluralize }}</span></td>
+          <td>
+            {% if r.subjects %}
+            <div class="flex min-w-36 items-center gap-2">
+              <div class="bar-track flex-1" aria-hidden="true"><div class="bar-fill" style="width: {{ r.outcome.entry_percent }}%"></div></div>
+              <span class="figure w-10 text-right">{{ r.outcome.entry_label }}</span>
+            </div>
+            {% endif %}
+            <span class="badge badge-soft badge-sm mt-1 font-medium {% if tone == 'error' %}badge-error{% elif tone == 'warning' %}badge-warning{% elif tone == 'success' %}badge-success{% elif tone == 'info' %}badge-info{% else %}badge-ghost{% endif %}">{{ label }}</span>
+          </td>
+          <td class="whitespace-nowrap">
+            <span class="figure">{{ r.entered_term|intcomma }}</span> <span class="text-muted">· {{ r.entered_recent|intcomma }}</span>
+            <span class="block text-xs text-muted">{% if r.last_entry %}Last {{ r.last_entry|naturaltime }}{% else %}Nothing typed in this term{% endif %}</span>
+          </td>
+          <td>{% include "dashboard/_average.html" with outcome=r.outcome only %}</td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="border-t border-hairline px-4 py-2.5 text-xs text-muted sm:px-6">"Typed in" counts marks this person entered this term (and in the last 30 days); a class teacher's subjects may be entered by subject teachers. Averages are of complete subject totals in what they teach.</p>
+  {% else %}
+  {% url 'staff_create' as staff_create_url %}
+  {% include "components/empty_state.html" with icon="bi-person-badge" message="No active staff accounts yet." cta_url=staff_create_url cta_label="Add staff" only %}
+  {% endif %}
+</section>
+{% endblock %}
