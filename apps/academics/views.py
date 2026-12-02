@@ -177,7 +177,9 @@ def subject_edit(request, uuid):
     form = SubjectForm(request.POST or None, instance=subject)
     locked = [
         str(cs.school_class.uuid)
-        for cs in subject.class_subjects.select_related("school_class").annotate(n=Count("schemes"))
+        for cs in subject.class_subjects.select_related("school_class").annotate(
+            n=Count("schemes__components__scores", distinct=True)
+        )
         if cs.n
     ]
     if request.method == "POST" and form.is_valid():

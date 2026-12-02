@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import ClassSubject, SchoolClass, Subject
+from .services import ensure_assessments
 
 
 @admin.register(SchoolClass)
@@ -22,3 +23,7 @@ class ClassSubjectAdmin(admin.ModelAdmin):
     list_filter = ("school_class",)
     list_select_related = ("school_class", "subject")
     readonly_fields = ("uuid", "created_at", "updated_at")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        ensure_assessments([obj])  # same as assigning in Settings → Subjects

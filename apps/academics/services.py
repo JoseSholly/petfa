@@ -2,11 +2,33 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 
+from apps.assessments.models import StudentScore
+
 from .models import ClassSubject, SchoolClass, Subject
 
 
+def _delete_unscored_assessments(class_subjects) -> None:
+    """Remove the assessments of class-subjects that are being unassigned. Callers have already
+    checked that none has scores, so nothing is lost."""
+    from apps.assessments.models import AssessmentScheme
+
+    AssessmentScheme.objects.filter(class_subject__in=class_subjects).delete()
+
+
+def ensure_assessments(class_subjects) -> int:
+    """Set up the school-default assessment (current session and term) for newly assigned subjects."""
+    from apps.assessments.services import AssessmentSchemeService
+
+    return AssessmentSchemeService().ensure_defaults(class_subjects)
+
+
 class SubjectAllocationService:
-    """Creates subjects and controls which classes offer them."""
+    """Creates subjects and controls which classes offer them.
+
+    Every way of assigning a subject to a class also sets up its assessment from the school default
+    (Settings → General), so a score sheet is ready straight away. Switched-off subjects get none until
+    they're switched back on.
+    """
 
     @transaction.atomic
     def create_subject(self, name: str, code: str = "", classes=()) -> Subject:
@@ -20,8 +42,9 @@ class SubjectAllocationService:
     def update_subject(self, subject: Subject, name: str, code: str, active: bool, classes) -> Subject:
         """Rename, (de)activate and set the classes that offer a subject in one step.
 
-        A class can only be removed while it has no assessments for this subject,
-        so recorded scores are never orphaned.
+        A class can only be removed while no scores are recorded for this subject in it, so scores
+        are never lost. An assessment with no scores goes with the class (assigning a subject sets
+        one up automatically, so having an assessment alone must not block removal).
         """
         subject.name, subject.code, subject.active = name.strip(), (code or "").strip().upper(), active
         subject.full_clean()
@@ -29,24 +52,32 @@ class SubjectAllocationService:
         wanted = {c.id: c for c in classes}
         current = {
             cs.school_class_id: cs
-            for cs in subject.class_subjects.select_related("school_class").annotate(scheme_count=Count("schemes"))
+            for cs in subject.class_subjects.select_related("school_class").annotate(
+                score_count=Count("schemes__components__scores", distinct=True)
+            )
         }
-        blocked = [cs.school_class.name for cid, cs in current.items() if cid not in wanted and cs.scheme_count]
+        blocked = [cs.school_class.name for cid, cs in current.items() if cid not in wanted and cs.score_count]
         if blocked:
             raise ValidationError(
-                f"{subject.name} has assessments in {', '.join(blocked)}, so it can't be removed from "
-                f"{'that class' if len(blocked) == 1 else 'those classes'}. Deactivate the subject instead."
+                f"{subject.name} has scores recorded in {', '.join(blocked)}, so it can't be removed from "
+                f"{'that class' if len(blocked) == 1 else 'those classes'}. Switch the subject off instead."
             )
-        ClassSubject.objects.filter(subject=subject).exclude(school_class_id__in=wanted).delete()
+        removing = ClassSubject.objects.filter(subject=subject).exclude(school_class_id__in=wanted)
+        _delete_unscored_assessments(removing)
+        removing.delete()
         ClassSubject.objects.bulk_create(
             [ClassSubject(school_class=c, subject=subject) for cid, c in wanted.items() if cid not in current]
         )
+        if subject.active:  # new classes, and every class again if the subject was just switched back on
+            ensure_assessments(ClassSubject.objects.filter(subject=subject))
         return subject
 
     def assign(self, school_class: SchoolClass, subject: Subject) -> ClassSubject:
         if ClassSubject.objects.filter(school_class=school_class, subject=subject).exists():
             raise ValidationError(f"{subject} is already assigned to {school_class}.")
-        return ClassSubject.objects.create(school_class=school_class, subject=subject)
+        class_subject = ClassSubject.objects.create(school_class=school_class, subject=subject)
+        ensure_assessments([class_subject])
+        return class_subject
 
     @transaction.atomic
     def assign_many(self, subject: Subject, classes) -> list[ClassSubject]:
@@ -59,6 +90,7 @@ class SubjectAllocationService:
         )
         new = [ClassSubject(school_class=c, subject=subject) for c in classes if c.id not in existing]
         ClassSubject.objects.bulk_create(new)
+        ensure_assessments(ClassSubject.objects.filter(subject=subject, school_class__in=classes))
         return new
 
     @transaction.atomic
@@ -72,14 +104,16 @@ class SubjectAllocationService:
         )
         new = [ClassSubject(school_class=school_class, subject=s) for s in subjects if s.id not in existing]
         ClassSubject.objects.bulk_create(new)
+        ensure_assessments(ClassSubject.objects.filter(school_class=school_class, subject__in=subjects))
         return new
 
     def unassign(self, class_subject: ClassSubject) -> None:
-        if class_subject.schemes.exists():
+        if StudentScore.objects.filter(component__scheme__class_subject=class_subject).exists():
             raise ValidationError(
                 f"{class_subject.subject} cannot be removed from {class_subject.school_class} "
-                "because assessments have been set up for it."
+                "because scores have been recorded for it."
             )
+        _delete_unscored_assessments(ClassSubject.objects.filter(pk=class_subject.pk))
         class_subject.delete()
 
 
@@ -114,7 +148,9 @@ class ClassService:
         return SchoolClass.objects.prefetch_related(
             Prefetch(
                 "class_subjects",
-                queryset=ClassSubject.objects.select_related("subject").annotate(scheme_count=Count("schemes")),
+                queryset=ClassSubject.objects.select_related("subject").annotate(
+                    score_count=Count("schemes__components__scores", distinct=True)
+                ),
             ),
             Prefetch("students", queryset=Student.objects.filter(active=True), to_attr="active_students"),
         )
@@ -131,7 +167,7 @@ class ClassService:
             Prefetch(
                 "class_subjects",
                 queryset=ClassSubject.objects.select_related("school_class")
-                .annotate(scheme_count=Count("schemes"))
+                .annotate(score_count=Count("schemes__components__scores", distinct=True))
                 .order_by("school_class__level_order"),
             )
         ).order_by("-active", "name")

@@ -120,7 +120,9 @@ def test_subject_allocation(primary3, primary2):
     assert ClassSubject.objects.filter(subject=subject).count() == 2
 
 
-def test_cannot_unassign_subject_with_schemes(scheme, maths):
+def test_cannot_unassign_subject_with_scores(scheme, maths, primary3, make_students):
+    pupil = make_students(primary3, 1)[0]
+    ScoreEntryService(scheme).save({(pupil, scheme.components.first()): Decimal(5)})
     with pytest.raises(ValidationError):
         SubjectAllocationService().unassign(maths)
     other = ClassSubject.objects.create(school_class=maths.school_class, subject=Subject.objects.create(name="Art"))
