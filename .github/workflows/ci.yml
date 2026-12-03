@@ -12,6 +12,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Settings require a SECRET_KEY; this one is only for CI runs.
+  SECRET_KEY: ci-only-not-a-real-secret
+
 jobs:
   lint:
     name: Lint & format (ruff)
@@ -56,5 +60,42 @@ jobs:
       - name: No missing migrations
         run: uv run python manage.py makemigrations --check --dry-run
 
+      - name: Production settings pass the deploy checks
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DATABASE_URL: sqlite:///ci.db
+          SECRET_KEY: ci-only-deploy-check-${{ github.run_id }}-0123456789abcdefghijklmnopqrstuvwxyz
+        run: uv run python manage.py check --deploy --fail-level WARNING
+
       - name: Run tests
         run: uv run pytest
+
+  docker:
+    name: Build & push image (Docker Hub)
+    needs: [lint, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Short commit hash
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            josesholly/petfa:latest
+            josesholly/petfa:sha-${{ steps.sha.outputs.short }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

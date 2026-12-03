@@ -5,9 +5,14 @@ description = "Primary school student records and assessment system (Django)"
 requires-python = ">=3.13"
 dependencies = [
     "argon2-cffi>=25.1.0",
+    "dj-database-url>=3.1.2",
     "django>=5.2,<5.3",
     "django-jazzmin>=3.0.5",
     "django-widget-tweaks>=1.6.0",
+    "gunicorn>=27.0.1",
+    "psycopg2-binary>=2.9.13",
+    "python-decouple>=3.8",
+    "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]
@@ -19,7 +24,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings"
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
 addopts = "-q"
@@ -38,6 +43,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "*/migrations/*" = ["E501"]
+"config/settings/*" = ["F403", "F405"]  # dev.py / prod.py extend common.py with `import *`
 
 [tool.ruff.format]
 quote-style = "double"

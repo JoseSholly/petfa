@@ -52,6 +52,18 @@ uv sync
 
 `uv sync` creates a virtual environment in `.venv`. It installs Python 3.13 if needed and the locked dependencies from `uv.lock`, including Django and `argon2-cffi` (used to hash passwords).
 
+Then create your local settings file. The app reads its secret key from `.env`, which is never committed:
+
+```bash
+cp .env.example .env
+```
+
+```bash
+uv run python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
+```
+
+Paste the printed value after `SECRET_KEY=` in `.env`. The other values in `.env.example` are for production and can stay empty locally.
+
 ### 3. Create the database and the first Admin
 
 ```bash
@@ -104,25 +116,76 @@ uv run python manage.py migrate
 
 Existing passwords keep working after the switch to Argon2. Each one is re-hashed with Argon2 the next time that person signs in.
 
-### Running it for the school (production)
+After upgrading, set the **current session and term** in **Settings → General** (or leave them on *From the date*), and check the **assessment default**.
 
-Set these environment variables on the server before starting the app:
+If your copy predates `config/settings/`, create `.env` with a `SECRET_KEY` as in step 2. The app won't start without it.
+
+### Settings
+
+Settings live in `config/settings/`:
+
+- `common.py`: shared by every environment. Secrets and hosts come from environment variables or `.env` (read by `python-decouple`).
+- `dev.py`: the default for `manage.py`, `runserver` and tests. Debug on, SQLite (`db.sqlite3`).
+- `prod.py`: used by the Docker image. Debug off, an external Postgres from `DATABASE_URL`, static files served by WhiteNoise, HTTPS redirect, secure cookies and HSTS.
+
+Pick one with `DJANGO_SETTINGS_MODULE`, set in `.env` or the environment (default `config.settings.dev`). The environment wins over `.env`.
+
+### Deploying (Docker + Railway)
+
+The app ships as a Docker image, `josesholly/petfa`. It runs on Railway with **Deploy an image from a Docker registry**, using a Postgres database hosted elsewhere (for example Neon or Supabase). When the container starts, it applies migrations and then starts `gunicorn`.
+
+**Production variables:**
 
 | Variable | Value |
 |---|---|
-| `DJANGO_SECRET_KEY` | A long random secret. Never use the development default. |
-| `DJANGO_DEBUG` | `0` |
-| `DJANGO_ALLOWED_HOSTS` | The site's host name(s), comma-separated, e.g. `records.school.ng` |
-| `DJANGO_HTTPS` | `1` when served over HTTPS (turns on the HTTPS redirect and HSTS) |
-| `SCHOOL_NAME` | The school's name as shown in the app, e.g. `PETFA` |
+| `DJANGO_SETTINGS_MODULE` | `config.settings.prod` (the image already sets this; setting it in Railway too makes it explicit). |
+| `SECRET_KEY` | A long random secret, different from your local one. |
+| `DATABASE_URL` | The Postgres URL, e.g. `postgres://user:password@host:5432/petfa?sslmode=require` |
+| `ALLOWED_HOSTS` | The site's host name(s), comma-separated, e.g. `petfa.up.railway.app` |
+| `CSRF_TRUSTED_ORIGINS` | The same hosts with `https://`, e.g. `https://petfa.up.railway.app` |
+| `SCHOOL_NAME` | The school's name as shown in the app (default `PETFA`) |
+| `SECURE_SSL_REDIRECT` | Leave unset (default `True`). Set `False` only to run the image over plain HTTP for a local test. |
+| `WEB_CONCURRENCY` | Optional. Number of gunicorn workers (default 3). |
 
-Then collect the static files once per deploy, and serve the app with a production server rather than `runserver`:
+**Build and push the image by hand:**
 
 ```bash
-uv run python manage.py collectstatic --noinput
+docker build --platform linux/amd64 -t josesholly/petfa:latest .
 ```
 
-After upgrading, set the **current session and term** in **Settings → General** (or leave them on *From the date*), and check the **assessment default**.
+```bash
+docker push josesholly/petfa:latest
+```
+
+**Or let GitHub Actions do it.** After lint and tests pass on `main`, CI pushes `josesholly/petfa:latest` and `josesholly/petfa:sha-<commit>`. Add these repository secrets in GitHub (Settings → Secrets and variables → Actions):
+
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_TOKEN`: a Docker Hub access token (Account settings → Personal access tokens) with read and write access.
+
+The image contains the app's source code. If the Docker Hub repository is public, anyone can pull it. Make the repository private and add the registry credentials to the Railway service.
+
+**Set up Railway (once):**
+
+1. Create a service with **Deploy an image from a Docker registry**, image `josesholly/petfa:latest`.
+2. Add the production variables above.
+3. Under Networking, generate a domain. Put that host in `ALLOWED_HOSTS`, and `https://` plus the host in `CSRF_TRUSTED_ORIGINS`.
+4. Deploy. The logs show the migrations, then gunicorn listening on Railway's `PORT`.
+
+After each new image is pushed, redeploy the service in Railway to pick it up.
+
+**First-time data in the production database.** Run these once against the external database: create the first Admin, load the subjects, and import the pupils. Either run them from your own computer with the production settings:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.prod DATABASE_URL="postgres://..." SECRET_KEY="..." SECURE_SSL_REDIRECT=False   uv run python manage.py create_admin --email head@school.ng --name "Head Teacher"
+```
+
+Or run them through the image, with the production variables in a file such as `.env.prod` (never committed):
+
+```bash
+docker run --rm --env-file .env.prod josesholly/petfa:latest python manage.py create_admin --email head@school.ng --name "Head Teacher"
+```
+
+Use the same pattern for `seed_subjects`, and for `import_students <file.csv> --dry-run`. For the import through the image, mount the CSV with `-v "$PWD/responses.csv:/data/responses.csv"` and pass `/data/responses.csv`.
 
 ## Report cards
 
@@ -180,7 +243,7 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
 - **Tests that guard it:**
   - `tests/test_access_matrix.py` requests every URL as anonymous, Admin, class teacher, subject teacher, unassigned staff and deactivated user, and checks the result against each view's rule.
   - Other tests swap in UUIDs from other classes, and check that no out-of-scope pupil data appears in any page.
-- **HTTPS:** set `DJANGO_HTTPS=1` in production to turn on the HTTPS redirect and HSTS.
+- **HTTPS:** production settings (`config/settings/prod.py`) redirect to HTTPS and send HSTS. They trust Railway's `X-Forwarded-Proto` header and mark cookies secure.
 - **Passwords** are hashed with **Argon2** (`argon2-cffi`). Older PBKDF2 hashes still work and are re-hashed with Argon2 the next time each person signs in. The test suite uses a fast hasher instead, for tests only.
 
 ## Tests
@@ -234,7 +297,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 - a check that `static/css/app.css` matches its sources
 - Django's system checks
 - a check that no migrations are missing
+- Django's deploy checks against the production settings
 - the full test suite
+
+On a push to `main`, once those pass, it builds the Docker image and pushes it to Docker Hub (see *Deploying*).
 
 ## Demo journey
 

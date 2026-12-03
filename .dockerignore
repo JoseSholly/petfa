@@ -1,0 +1,24 @@
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.venv
+**/venv
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+.git
+.gitignore
+.github
+**/.env
+**/*.env
+**/staticfiles
+**/media
+**/*.log
+**/.vscode
+**/.idea
+.claude
+README.md
+tests
+# The local database and its backups never go into the image.
+**/*.sqlite3
+**/*.sqlite3-journal

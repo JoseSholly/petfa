@@ -1,17 +1,23 @@
-"""Django settings for the petfa primary school assessment system."""
+"""
+Settings shared by every environment of the PETFA school records system. Environment-specific
+values live in dev.py and prod.py; secrets and hosts come from environment variables or a
+.env file (read by python-decouple).
+"""
 
-import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from decouple import Csv, config
 
-# Local development defaults. Override with environment variables when deploying.
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-dev-only-change-me-petfa-local",
-)
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
+# Project root (the folder containing manage.py).
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+SECRET_KEY = config("SECRET_KEY")
+
+
+def env_list(name: str, default: str = "") -> list[str]:
+    """Comma-separated env var -> list, ignoring blank entries."""
+    return [value for value in config(name, default=default, cast=Csv()) if value]
+
 
 INSTALLED_APPS = [
     "jazzmin",  # must come before django.contrib.admin
@@ -33,6 +39,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "apps.core.middleware.SchoolSettingsMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -66,13 +73,9 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
+# DATABASES is set in dev.py (SQLite) and prod.py (DATABASE_URL).
 
 # Argon2 for new and changed passwords. The others stay so existing hashes still verify;
 # Django re-hashes them with Argon2 the next time each person signs in.
@@ -119,13 +122,7 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
-SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
-# Set DJANGO_HTTPS=1 when the site is served over HTTPS (redirect + HSTS).
-if os.environ.get("DJANGO_HTTPS") == "1":
-    SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 LOGGING = {
     "version": 1,
@@ -135,7 +132,7 @@ LOGGING = {
 }
 
 # School branding shown in the UI
-SCHOOL_NAME = os.environ.get("SCHOOL_NAME", "PETFA")
+SCHOOL_NAME = config("SCHOOL_NAME", default="PETFA")
 
 
 # ---------------------------------------------------------------------------

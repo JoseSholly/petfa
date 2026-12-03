@@ -2,6 +2,8 @@
 
 Server-rendered Django 5.2 app for a primary school. See README.md for setup, domain rules and architecture.
 
+Settings live in `config/settings/{common,dev,prod}.py` (python-decouple). `dev` is the default and uses SQLite; local runs need a `.env` with `SECRET_KEY` and `DJANGO_SETTINGS_MODULE` (copy `.env.example`). `prod` is used by the Docker image and reads `DATABASE_URL`.
+
 ## Commands
 
 - Tests: `uv run pytest`
