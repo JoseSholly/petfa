@@ -39,6 +39,7 @@ class StudentForm(StyledFormMixin, forms.ModelForm):
             "date_of_birth",
             "guardian_name",
             "guardian_phone",
+            "guardian_address",
             "active",
         ]
         labels = {"admission_number": "Admission number (optional)"}
@@ -47,6 +48,7 @@ class StudentForm(StyledFormMixin, forms.ModelForm):
             "guardian_phone": forms.TextInput(
                 attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "0803 000 0000"}
             ),
+            "guardian_address": forms.Textarea(attrs={"rows": 2, "autocomplete": "street-address"}),
             "first_name": forms.TextInput(attrs={"autocomplete": "off"}),
             "last_name": forms.TextInput(attrs={"autocomplete": "off"}),
         }

@@ -41,6 +41,7 @@
     <div><dt>Date of birth</dt><dd>{{ student.date_of_birth|date:"j M Y"|default:"—" }}</dd></div>
     <div><dt>Parent / guardian</dt><dd>{{ student.guardian_name|default:"—" }}</dd></div>
     <div><dt>Phone</dt><dd>{% if student.guardian_phone %}<a href="tel:{{ student.guardian_phone }}" class="link">{{ student.guardian_phone }}</a>{% else %}—{% endif %}</dd></div>
+    <div><dt>Address</dt><dd class="whitespace-pre-line">{{ student.guardian_address|default:"—" }}</dd></div>
   </dl>
 </section>
 

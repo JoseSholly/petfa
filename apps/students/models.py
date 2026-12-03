@@ -52,6 +52,7 @@ class Student(BaseModel):
     school_class = models.ForeignKey(SchoolClass, on_delete=models.PROTECT, related_name="students")
     guardian_name = models.CharField("parent/guardian name", max_length=120, blank=True)
     guardian_phone = models.CharField("parent/guardian phone", max_length=20, blank=True)
+    guardian_address = models.TextField("parent/guardian address", blank=True)
     active = models.BooleanField("currently enrolled", default=True)
     graduated_session = models.CharField(
         max_length=9,

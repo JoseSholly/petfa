@@ -29,6 +29,7 @@ class StudentService:
         "school_class",
         "guardian_name",
         "guardian_phone",
+        "guardian_address",
         "active",
     )
     ID_RETRIES = 3
