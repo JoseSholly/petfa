@@ -21,13 +21,14 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.academics.models import SchoolClass
 from apps.accounts.services import AuditService
-from apps.students.models import Student
-from apps.students.services import StudentService, current_admission_year
+from apps.students.ids import StudentId, next_sequence
+from apps.students.models import Enrollment, Student
+from apps.students.services import StudentService, current_admission_year, current_session
 
 # CSV header (compared trimmed and ignoring case) -> our key. Timestamp and Email Address are not read.
 COLUMNS = {
@@ -56,6 +57,8 @@ DATE_RE = re.compile(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$")
 ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
 YEAR_RE = re.compile(r"(19|20)\d{2}")
 MAX_PHONE = Student._meta.get_field("guardian_phone").max_length
+PROGRESS_EVERY = 20  # print a progress line every this many rows
+SAVE_BATCH = 50  # pupils per insert
 
 
 def clean(value) -> str:
@@ -245,20 +248,44 @@ class Command(BaseCommand):
     # ----- Importing -----
 
     def run(self, rows, classes, date_order: str) -> Report:
+        """Check every row in memory, then save the new pupils in a few batched inserts.
+
+        Everything the checks need (existing names, admission numbers and student IDs) is loaded in one
+        query first, so the import makes a handful of round trips instead of ~15 per pupil. That matters
+        against a remote database, where each round trip can take a few hundred milliseconds.
+        """
         report = Report()
-        service = StudentService()
-        seen_numbers: dict[str, int] = {}  # admission number -> first row in the file that used it
+        session = current_session()
         default_year = current_admission_year()
+
+        self.progress("Loading pupils already in the app...")
+        existing = Student.objects.values_list(
+            "student_id", "admission_number", "first_name", "last_name", "other_names", "date_of_birth"
+        )
+        known_pupils: set[tuple[str, str, date | None]] = set()  # (first, last, date of birth), case-folded
+        number_owner: dict[str, tuple[str, str, str]] = {}  # admission number -> (first, last, full name)
+        issued_ids: list[str] = []
+        for student_id, adm, first, last, other, dob in existing:
+            issued_ids.append(student_id)
+            known_pupils.add((first.casefold(), last.casefold(), dob))
+            if adm:
+                full = " ".join(p for p in [first, other, last] if p)
+                number_owner[adm.upper()] = (first.casefold(), last.casefold(), full)
+        next_seq: dict[int, int] = {}  # admission year -> next free sequence for its student IDs
+
+        seen_numbers: dict[str, int] = {}  # admission number -> first row in the file that used it
         # Renumbered pupils go after the highest number in the app or the file, so they clash with nothing.
-        used = [*Student.objects.values_list("admission_number", flat=True)]
-        used += [parse_admission_number(r.get("admission_number")) for _, r in rows]
+        used = list(number_owner) + [parse_admission_number(r.get("admission_number")) for _, r in rows]
         next_number = max((int(n) for n in used if n.isdigit()), default=0) + 1
 
         # Pupils with an admission number (they have paperwork) go first, in file order, so they take
         # the earlier student IDs; pupils without one follow.
         rows = sorted(rows, key=lambda item: not parse_admission_number(item[1].get("admission_number")))
 
-        for number, row in rows:
+        to_save: list[tuple[Student, str]] = []  # (pupil, report label)
+        for position, (number, row) in enumerate(rows, start=1):
+            if position % PROGRESS_EVERY == 0:
+                self.progress(f"Checked {position}/{len(rows)} rows...")
             first, last = title_name(row.get("first_name")), title_name(row.get("last_name"))
             label = f"Row {number} ({' '.join(p for p in [first, last] if p) or 'no name'})"
             notes: list[str] = []
@@ -297,18 +324,13 @@ class Command(BaseCommand):
                 notes.append(f"admission session '{year_raw}' not understood; used {default_year}/{default_year + 1}")
             year = year or default_year
 
-            same_pupil = Student.objects.filter(first_name__iexact=first, last_name__iexact=last, date_of_birth=dob)
+            pupil_key = (first.casefold(), last.casefold(), dob)
             admission_number = parse_admission_number(row.get("admission_number"))
-            owner = (
-                Student.objects.filter(admission_number__iexact=admission_number).first() if admission_number else None
-            )
-            if owner is not None and (owner.first_name.casefold(), owner.last_name.casefold()) == (
-                first.casefold(),
-                last.casefold(),
-            ):
+            owner = number_owner.get(admission_number) if admission_number else None
+            if owner is not None and owner[:2] == pupil_key[:2]:
                 report.skipped.append(f"{label}: already imported (admission number {admission_number})")
                 continue
-            if same_pupil.exists():
+            if pupil_key in known_pupils:
                 report.skipped.append(f"{label}: already imported (same name and date of birth)")
                 continue
             if owner is not None:
@@ -316,42 +338,70 @@ class Command(BaseCommand):
                 if admission_number in seen_numbers:
                     clash = f"also used on row {seen_numbers[admission_number]}"
                 else:
-                    clash = f"already belongs to {owner.full_name}"
+                    clash = f"already belongs to {owner[2]}"
                 new_number = str(next_number)
                 next_number += 1
                 notes.append(f"admission number {admission_number} {clash}; given {new_number}")
                 admission_number = new_number
-            if admission_number:
-                seen_numbers.setdefault(admission_number, number)
 
-            data = {
-                "first_name": first,
-                "last_name": last,
-                "other_names": title_name(row.get("other_names")),
-                "gender": gender,
-                "date_of_birth": dob,
-                "school_class": school_class,
-                "guardian_name": title_name(row.get("guardian_name")),
-                "guardian_phone": phone,
-                "guardian_address": clean(row.get("guardian_address")),
-                "admission_number": admission_number,
-                "admission_year": year,
-            }
+            if year not in next_seq:
+                next_seq[year] = next_sequence(issued_ids, year)
+            student = Student(
+                student_id=str(StudentId(year, next_seq[year])),
+                admission_year=year,
+                admission_number=admission_number,
+                first_name=first,
+                last_name=last,
+                other_names=title_name(row.get("other_names")),
+                gender=gender,
+                date_of_birth=dob,
+                school_class=school_class,
+                guardian_name=title_name(row.get("guardian_name")),
+                guardian_phone=phone,
+                guardian_address=clean(row.get("guardian_address")),
+            )
             try:
-                with transaction.atomic():
-                    student = service.register(data)
+                # Field checks only (lengths, choices). Uniqueness was checked above, in memory, and the
+                # class came from the database, so nothing here needs a query.
+                student.full_clean(exclude=["school_class"], validate_unique=False, validate_constraints=False)
             except ValidationError as exc:
-                if hasattr(exc, "error_dict"):
-                    details = "; ".join(f"{k}: {' '.join(v)}" for k, v in exc.message_dict.items())
-                else:
-                    details = " ".join(exc.messages)
+                details = "; ".join(f"{k}: {' '.join(v)}" for k, v in exc.message_dict.items())
                 report.skipped.append(f"{label}: {details}")
                 continue
 
+            next_seq[year] += 1
+            known_pupils.add(pupil_key)
+            if admission_number:
+                seen_numbers.setdefault(admission_number, number)
+                number_owner[admission_number] = (*pupil_key[:2], student.full_name)
+            to_save.append((student, label))
             report.imported.append(f"{label} → {student.student_id}, {school_class.name}")
             if notes:
                 report.warnings.append(f"{label}: {'; '.join(notes)}")
+
+        self.save(to_save, session)
         return report
+
+    def save(self, to_save: list[tuple[Student, str]], session: str) -> None:
+        """Insert the pupils and their current-session enrollments in batches, reporting progress."""
+        total = len(to_save)
+        for start in range(0, total, SAVE_BATCH):
+            batch = [student for student, _ in to_save[start : start + SAVE_BATCH]]
+            try:
+                created = Student.objects.bulk_create(batch)
+            except IntegrityError as exc:
+                raise CommandError(
+                    "A pupil was added or changed in the app while importing (student ID or admission number "
+                    "now taken). Nothing was saved; run the import again."
+                ) from exc
+            Enrollment.objects.bulk_create(
+                Enrollment(student=s, school_class=s.school_class, academic_year=session) for s in created
+            )
+            self.progress(f"Saved {min(start + SAVE_BATCH, total)}/{total} pupils...")
+
+    def progress(self, message: str) -> None:
+        self.stdout.write(message)
+        self.stdout.flush()
 
     # ----- Output -----
 

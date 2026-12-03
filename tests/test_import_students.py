@@ -304,3 +304,22 @@ def test_student_form_saves_and_shows_guardian_address(auth_client, primary3):
     student = Student.objects.get(first_name="Ada")
     assert student.guardian_address == "12 Market Road, Paipe"
     assert "12 Market Road, Paipe" in auth_client.get(student.get_absolute_url()).content.decode()
+
+
+def test_progress_lines_are_printed(tmp_path):
+    rows = [row(first=f"Pupil{i}", adm=str(i)) for i in range(1, 46)]
+    out = run(write_csv(tmp_path, rows))
+    assert "Checked 20/45 rows" in out and "Checked 40/45 rows" in out
+    assert "Saved 45/45 pupils" in out
+    assert Student.objects.count() == 45 and Enrollment.objects.count() == 45
+
+
+def test_query_count_does_not_grow_with_the_number_of_pupils(tmp_path, django_assert_max_num_queries):
+    """Checks happen in memory and inserts are batched, so a remote database isn't hit once per row."""
+    rows = [row(first=f"Pupil{i}", adm=str(i) if i % 3 else "") for i in range(1, 121)]
+    path = write_csv(tmp_path, rows)
+    with django_assert_max_num_queries(20):
+        run(path)
+    assert Student.objects.count() == 120
+    ids = sorted(Student.objects.values_list("student_id", flat=True))
+    assert ids[0] == "PET/2025/0001" and ids[-1] == "PET/2025/0120"
