@@ -1,5 +1,5 @@
 {% comment %}
-Public footer (landing, sign-in): a giant school wordmark that fades into the dark, then the credit lines.
+Public footer (landing, sign-in): a giant school wordmark that fades into the dark, then the copyright and links.
   {% include "components/site_footer.html" %}
 {% endcomment %}
 <footer class="overflow-hidden bg-[#0e0f0d] text-[#f1f2ec]" aria-labelledby="footer-title">
@@ -9,7 +9,6 @@ Public footer (landing, sign-in): a giant school wordmark that fades into the da
     <div class="h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" aria-hidden="true"></div>
   </div>
   <div class="mx-auto flex max-w-6xl flex-col items-center gap-4 px-5 pt-12 pb-14 text-center sm:pt-14 sm:pb-16">
-    <p class="flex items-center gap-2 text-lg font-medium sm:text-xl">Made with <i class="bi bi-heart-fill text-[#f1f2ec]" aria-hidden="true"></i><span class="sr-only">love</span> in Africa</p>
     <p class="text-[0.9375rem] text-[#a9ada2]">© {% now "Y" %} {{ SCHOOL_NAME }}. All rights reserved.</p>
     <nav class="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-[#a9ada2]" aria-label="Footer">
       <a class="rounded-sm transition-colors duration-150 hover:text-white" href="{% url 'landing' %}#features">What it does</a>
