@@ -12,7 +12,7 @@
     <div class="flex min-w-0 items-center gap-4">
       <span class="initials initials-lg" aria-hidden="true">{{ row.name|slice:":1"|upper }}</span>
       <div class="min-w-0">
-        <h2 class="truncate font-serif text-xl font-semibold tracking-tight" id="who-title">{{ row.name }}</h2>
+        <h2 class="truncate text-xl font-semibold tracking-tight" id="who-title">{{ row.name }}</h2>
         <span class="block truncate text-sm text-muted">{{ row.user.email }}</span>
         <div class="mt-1.5 flex flex-wrap gap-1.5">{% include "accounts/_role_badge.html" %}</div>
       </div>

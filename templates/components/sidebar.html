@@ -1,14 +1,10 @@
 {% load ui %}
-<a class="flex h-16 shrink-0 items-center gap-3 border-b border-hairline px-4 transition-colors duration-150 hover:bg-base-200" href="{% url 'dashboard' %}" aria-label="{{ SCHOOL_NAME }} dashboard">
+<a class="m-3 mb-0 flex h-14 shrink-0 items-center gap-3 rounded-field px-2 transition-colors duration-150 hover:bg-side-active active:bg-white/15" href="{% url 'dashboard' %}" aria-label="{{ SCHOOL_NAME }} dashboard">
   <span class="brand-mark" aria-hidden="true">PET</span>
-  <span class="min-w-0">
-    <span class="eyebrow block">School</span>
-    <span class="block truncate leading-tight font-semibold">{{ SCHOOL_NAME }}</span>
-  </span>
-  <span class="ml-auto text-right text-xs leading-snug text-muted">{{ CURRENT_SESSION }}<br>{{ CURRENT_TERM_LABEL }}</span>
+  <span class="block min-w-0 truncate leading-tight font-semibold tracking-tight">{{ SCHOOL_NAME }}</span>
 </a>
 
-<nav aria-label="Main" class="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+<nav aria-label="Main" class="flex-1 space-y-5 overflow-y-auto px-3 py-4">
   <div>
     <span class="eyebrow block px-2.5 pb-2" id="nav-overview">Overview</span>
     <ul class="space-y-0.5" aria-labelledby="nav-overview">
@@ -36,7 +32,7 @@
   {% endif %}
 </nav>
 
-<div class="border-t border-hairline px-3 py-4">
+<div class="border-t border-white/10 px-3 py-4">
   <span class="eyebrow block px-2.5 pb-2" id="nav-manage">{% if access.is_admin %}Manage{% else %}Account{% endif %}</span>
   <ul class="space-y-0.5" aria-labelledby="nav-manage">
     {% if access.is_admin %}
@@ -53,4 +49,5 @@
       </form>
     </li>
   </ul>
+  <p class="mx-1 mt-4 rounded-field border border-white/10 px-3 py-2.5 text-xs leading-snug text-side-muted"><span class="block font-semibold text-side-ink">{{ CURRENT_TERM_LABEL }}</span>{{ CURRENT_SESSION }} session</p>
 </div>

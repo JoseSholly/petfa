@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-labelledby="t">
+  <title id="t">A pupil in school uniform reading a book in a classroom</title>
+  <defs>
+    <filter id="blur-far" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="blur-near" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe6d2"/><stop offset="1" stop-color="#c5d1b3"/></linearGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbe9" stop-opacity=".9"/><stop offset="1" stop-color="#fffbe9" stop-opacity="0"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4a2c"/><stop offset="1" stop-color="#5e3820"/></linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eceee6"/></linearGradient>
+    <linearGradient id="pinafore" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f7a1c"/><stop offset="1" stop-color="#3a5d12"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#1b1d19" stop-opacity="0"/><stop offset="1" stop-color="#1b1d19" stop-opacity=".55"/></linearGradient>
+  </defs>
+
+  <!-- Classroom, out of focus -->
+  <rect width="800" height="1000" fill="url(#wall)"/>
+  <g filter="url(#blur-far)">
+    <rect x="-40" y="120" width="420" height="300" rx="10" fill="#2f4a2a"/>
+    <rect x="-20" y="140" width="380" height="260" rx="6" fill="#3d5c35"/>
+    <path d="M30 210h140M30 250h210M30 290h120" stroke="#e8f0dc" stroke-width="10" stroke-linecap="round" opacity=".55"/>
+    <rect x="520" y="70" width="230" height="330" rx="8" fill="#f8f6e8"/>
+    <rect x="535" y="85" width="95" height="300" fill="#fffdf1"/><rect x="640" y="85" width="95" height="300" fill="#fffdf1"/>
+    <rect x="470" y="470" width="360" height="26" fill="#8a6a45"/>
+    <rect x="490" y="420" width="34" height="50" fill="#c0504d"/><rect x="528" y="410" width="28" height="60" fill="#e0b84c"/><rect x="560" y="425" width="40" height="45" fill="#3e6e9e"/><rect x="604" y="414" width="26" height="56" fill="#6b9f3a"/><rect x="634" y="430" width="36" height="40" fill="#d98a3a"/>
+    <circle cx="120" cy="560" r="60" fill="#f2e7c4" opacity=".7"/>
+    <rect x="-60" y="640" width="460" height="40" rx="10" fill="#9b7a52"/>
+  </g>
+  <rect width="800" height="1000" fill="url(#light)"/>
+  <g filter="url(#blur-near)" opacity=".55">
+    <circle cx="690" cy="560" r="46" fill="#fffbe9"/><circle cx="90" cy="90" r="34" fill="#fffbe9"/><circle cx="740" cy="200" r="22" fill="#fffbe9"/>
+  </g>
+
+  <!-- Desk in front -->
+  <rect x="0" y="830" width="800" height="170" fill="#a27c50"/>
+  <rect x="0" y="830" width="800" height="16" fill="#b98f5f"/>
+
+  <!-- Pupil -->
+  <g filter="url(#soft)">
+    <!-- back and shoulders -->
+    <path d="M230 1000 C230 780 280 660 400 655 C520 660 570 780 570 1000Z" fill="url(#shirt)"/>
+    <path d="M300 1000 C300 820 330 740 400 735 C470 740 500 820 500 1000Z" fill="url(#pinafore)"/>
+    <path d="M330 730 L400 790 L470 730" fill="none" stroke="#dfe3d6" stroke-width="10" stroke-linejoin="round"/>
+    <!-- neck and head -->
+    <rect x="372" y="560" width="56" height="110" rx="26" fill="url(#skin)"/>
+    <ellipse cx="400" cy="500" rx="104" ry="116" fill="url(#skin)"/>
+    <ellipse cx="298" cy="512" rx="16" ry="24" fill="#6a3f24"/><ellipse cx="502" cy="512" rx="16" ry="24" fill="#6a3f24"/>
+    <!-- hair: neat puffs -->
+    <path d="M296 470 C290 380 340 350 400 350 C460 350 510 380 504 470 C490 420 450 405 400 405 C350 405 310 420 296 470Z" fill="#1d1410"/>
+    <circle cx="318" cy="368" r="46" fill="#1d1410"/><circle cx="482" cy="368" r="46" fill="#1d1410"/>
+    <circle cx="318" cy="368" r="10" fill="#8dbe45"/><circle cx="482" cy="368" r="10" fill="#8dbe45"/>
+    <!-- face, eyes down on the page -->
+    <path d="M352 505 q14 10 28 0" stroke="#2a1a10" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M420 505 q14 10 28 0" stroke="#2a1a10" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M340 482 q20 -10 40 -2M420 480 q20 -8 40 2" stroke="#2a1a10" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>
+    <path d="M394 520 q6 22 -4 30" stroke="#4d2d18" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>
+    <path d="M378 572 q22 14 44 0" stroke="#3a2214" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="345" cy="545" rx="18" ry="10" fill="#c26a5a" opacity=".25"/><ellipse cx="455" cy="545" rx="18" ry="10" fill="#c26a5a" opacity=".25"/>
+  </g>
+
+  <!-- Open book held up, with hands -->
+  <g>
+    <path d="M190 850 L400 800 L400 950 L180 990Z" fill="#2f5a1e"/>
+    <path d="M610 850 L400 800 L400 950 L620 990Z" fill="#2f5a1e"/>
+    <path d="M205 840 L400 790 L400 938 L198 975Z" fill="#fffdf6"/>
+    <path d="M595 840 L400 790 L400 938 L602 975Z" fill="#f6f3e8"/>
+    <path d="M235 860 l135 -32M235 885 l135 -32M235 910 l110 -26M240 935 l130 -31" stroke="#c9ccbf" stroke-width="6" stroke-linecap="round"/>
+    <path d="M430 828 l135 32M430 853 l135 32M430 878 l120 29" stroke="#c9ccbf" stroke-width="6" stroke-linecap="round"/>
+    <rect x="452" y="900" width="90" height="56" rx="6" transform="rotate(13 497 928)" fill="#cfe3ae"/>
+    <path d="M400 790 L400 940" stroke="#dcdccf" stroke-width="4"/>
+    <ellipse cx="190" cy="930" rx="38" ry="48" fill="url(#skin)"/>
+    <ellipse cx="610" cy="930" rx="38" ry="48" fill="url(#skin)"/>
+  </g>
+
+  <rect width="800" height="1000" fill="url(#shade)"/>
+</svg>

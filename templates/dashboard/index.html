@@ -4,8 +4,8 @@
 {% block content %}
 <header class="page-header">
   <div>
-    <p class="eyebrow mb-1">Overview · {{ CURRENT_TERM_LABEL }} · {{ CURRENT_SESSION }}</p>
-    <h1 class="page-title">Dashboard</h1>
+    <p class="eyebrow mb-1">{{ CURRENT_TERM_LABEL }} · {{ CURRENT_SESSION }}</p>
+    <h1 class="page-title">Welcome back{% with name=user.get_full_name %}{% if name %}, {{ name }}{% endif %}{% endwith %}</h1>
   </div>
   <div class="page-actions">
     {% if can.setup_assessments %}<a href="{% url 'assessments:create' %}" class="btn btn-subtle"><i class="bi bi-sliders" aria-hidden="true"></i>Set up assessment{% if pipeline.not_set_up %}<span class="badge badge-soft badge-warning badge-sm figure" title="Subjects with no assessment this term">{{ pipeline.not_set_up }}<span class="sr-only"> subjects not set up</span></span>{% endif %}</a>{% endif %}
@@ -13,94 +13,31 @@
   </div>
 </header>
 
-{# ---- Action required: first, because it is what to do today ---- #}
-<section class="panel mb-6" aria-labelledby="actions-title">
-  <header class="panel-header py-3">
-    <h2 class="panel-title flex items-center gap-2" id="actions-title"><i class="bi bi-flag{% if actions %} text-error{% else %} text-success{% endif %}" aria-hidden="true"></i>Action required{% if actions %}<span class="badge badge-soft badge-error badge-sm figure">{{ actions|length }}</span>{% endif %}</h2>
-    {% if access.is_admin %}<a class="link link-hover text-sm font-medium" href="{% url 'analytics' %}">Staff and subject analytics<i class="bi bi-arrow-right ml-1" aria-hidden="true"></i></a>{% endif %}
+{# ---- What needs doing today ---- #}
+<section class="panel mb-4" aria-labelledby="actions-title">
+  <header class="panel-header py-3.5">
+    <h2 class="panel-title flex items-center gap-2" id="actions-title"><i class="bi bi-flag{% if actions %} text-error{% else %} text-accent-strong{% endif %}" aria-hidden="true"></i>Action required{% if actions %}<span class="badge badge-soft badge-error badge-sm figure">{{ actions|length }}</span>{% endif %}</h2>
+    {% if access.is_admin %}<a class="btn btn-ghost btn-sm" href="{% url 'analytics' %}">Staff and subject analytics<i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
   </header>
   {% if actions %}
   {% include "dashboard/_actions.html" with items=actions columns=True only %}
   {% else %}
-  <p class="panel-row flex items-center gap-2 text-sm text-muted"><i class="bi bi-check2-circle text-success" aria-hidden="true"></i>Nothing needs attention this term: every class is staffed and every assessment has scores.</p>
+  <p class="panel-row flex items-center gap-2 text-sm text-muted"><i class="bi bi-check2-circle text-accent-strong" aria-hidden="true"></i>Nothing needs attention this term: every class is staffed and every assessment has scores.</p>
   {% endif %}
 </section>
 
-{# ---- Key figures ---- #}
-<section class="panel mb-6" aria-label="Key figures this term">
-  <div class="kpi-grid lg:grid-cols-3 xl:grid-cols-3">
-    <div class="kpi">
-      <p class="kpi-label">{% if access.is_admin %}Active students{% else %}My students{% endif %}</p>
-      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ students|intcomma }}</span><span class="text-sm text-muted">across {{ classes|length }} class{{ classes|length|pluralize:"es" }}</span></p>
-      <p class="kpi-foot">
-        {% if new_students %}<span class="badge badge-soft badge-success badge-sm font-medium"><i class="bi bi-arrow-up-right" aria-hidden="true"></i><span class="figure">+{{ new_students }}</span> in the last 30 days</span>
-        {% else %}<span>No new registrations in 30 days</span>{% endif %}
-      </p>
-    </div>
-
-    <a class="kpi" href="{% url 'assessments:list' %}">
-      <p class="kpi-label">Marks entered</p>
-      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ overview.entry_label }}</span><span class="text-sm text-muted figure">{{ overview.entered|intcomma }} / {{ overview.expected|intcomma }} marks</span></p>
-      <div class="bar-track mt-1" role="img" aria-label="{{ overview.entry_label }} of expected marks entered"><div class="bar-fill" style="width: {{ overview.entry_percent }}%"></div></div>
-      <p class="kpi-foot"><span><span class="figure font-semibold text-base-content">{{ pipeline.scored }}</span>/<span class="figure">{{ pipeline.total }}</span> subjects have scores · <span class="figure font-semibold text-base-content">{{ pipeline.not_set_up }}</span> not set up</span></p>
-    </a>
-
-    {% if access.is_admin %}<a class="kpi" href="{% url 'analytics' %}">{% else %}<div class="kpi">{% endif %}
-      <p class="kpi-label">Term average</p>
-      <p class="flex flex-wrap items-center gap-x-2.5">
-        <span class="kpi-value">{{ overview.average|default_if_none:"—" }}</span>
-        {% if overview.grade %}<span class="grade {{ overview.grade|grade_class }}" title="{{ overview.grade.remark }}">{{ overview.grade.grade }}</span><span class="text-sm text-muted">{{ overview.grade.remark }}</span>{% else %}<span class="text-sm text-muted">{% if overview.in_progress %}No complete results yet{% else %}No marks yet{% endif %}</span>{% endif %}
-      </p>
-      <p class="kpi-foot"><span>{% if overview.pass_rate is not None %}<span class="figure font-semibold text-base-content">{{ overview.pass_rate }}%</span> of <span class="figure">{{ overview.scored }}</span> pupils with complete results at or above {{ pass_mark|floatformat:"-1" }}{% else %}Shown once a pupil has every mark in a subject{% endif %}{% if overview.in_progress %} · <span class="figure">{{ overview.in_progress }}</span> in progress{% endif %}</span></p>
-    {% if access.is_admin %}</a>{% else %}</div>{% endif %}
-
-    <div class="kpi">
-      <p class="kpi-label">Below the pass mark</p>
-      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ overview.below_pass }}</span><span class="text-sm text-muted">pupil{{ overview.below_pass|pluralize }} under {{ pass_mark|floatformat:"-1" }}</span></p>
-      <p class="kpi-foot">{% if overview.below_pass %}<span class="badge badge-soft badge-warning badge-sm font-medium"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Check the class pages' watch lists</span>{% else %}<span>Nobody is below the pass mark so far</span>{% endif %}</p>
-    </div>
-
-    <div class="kpi">
-      <p class="kpi-label">Scores entered · 30 days</p>
-      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ activity.total|intcomma }}</span><span class="text-sm text-muted">score{{ activity.total|pluralize }}</span></p>
-      <p class="kpi-foot">
-        {% with change=activity.change_pct %}
-        {% if change is None %}<span>None in the previous 30 days</span>
-        {% elif change >= 0 %}<span class="badge badge-soft badge-success badge-sm font-medium"><i class="bi bi-arrow-up-right" aria-hidden="true"></i><span class="figure">+{{ change }}%</span> on the previous 30 days</span>
-        {% else %}<span class="badge badge-soft badge-warning badge-sm font-medium"><i class="bi bi-arrow-down-right" aria-hidden="true"></i><span class="figure">{{ change }}%</span> on the previous 30 days</span>{% endif %}
-        {% endwith %}
-      </p>
-    </div>
-
-    {% if access.is_admin %}
-    <a class="kpi" href="{% url 'academics:class_list' %}">
-      <p class="kpi-label">Staffing coverage</p>
-      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ staffed_pct }}%</span><span class="text-sm text-muted figure">{{ staffed }} / {{ classes|length }} classes</span></p>
-      <p class="kpi-foot">
-        {% if unstaffed_count %}<span class="badge badge-soft badge-error badge-sm font-medium"><i class="bi bi-person-x" aria-hidden="true"></i><span class="figure">{{ unstaffed_count }}</span> class{{ unstaffed_count|pluralize:"es" }} without staff</span><span class="font-medium text-base-content">Assign<i class="bi bi-arrow-right ml-1" aria-hidden="true"></i></span>
-        {% else %}<span>Every class has staff for {{ CURRENT_SESSION }}</span>{% endif %}
-      </p>
-    </a>
-    {% else %}
-    <div class="kpi">
-      <p class="kpi-label">My subjects</p>
-      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ pipeline.total }}</span><span class="text-sm text-muted">this term</span></p>
-      <p class="kpi-foot">{% if pipeline.not_set_up %}<span><span class="figure font-semibold text-base-content">{{ pipeline.not_set_up }}</span> not started yet</span>{% else %}<span>Every subject has a score sheet</span>{% endif %}</p>
-    </div>
-    {% endif %}
-  </div>
-</section>
-
-{# ---- Activity and the assessment pipeline ---- #}
-<div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-  <section class="panel flex flex-col lg:col-span-7" aria-labelledby="activity-title">
-    <header class="panel-header">
+{# ---- Row 1: scores entered (hero chart) beside the headline figures ---- #}
+<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+  <section class="panel flex flex-col lg:col-span-8" aria-labelledby="activity-title">
+    <header class="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6">
       <div>
-        <h2 class="panel-title" id="activity-title">Scores entered</h2>
-        <p class="panel-meta">Running total over the last {{ activity.days }} days, against the {{ activity.days }} days before</p>
+        <p class="stat-hero">{{ activity.total|intcomma }}</p>
+        <h2 class="mt-2 text-sm text-muted" id="activity-title">Scores entered in the last {{ activity.days }} days
+          {% with change=activity.change_pct %}{% if change is not None %}<span class="delta ml-1.5{% if change < 0 %} delta-down{% endif %}"><i class="bi {% if change >= 0 %}bi-arrow-up-right{% else %}bi-arrow-down-right{% endif %}" aria-hidden="true"></i><span class="figure">{% if change >= 0 %}+{% endif %}{{ change }}%</span> on the {{ activity.days }} days before</span>{% endif %}{% endwith %}
+        </h2>
       </div>
     </header>
-    <figure class="panel-chart" id="activity-chart" data-mode="line">
+    <figure class="panel-chart pt-2" id="activity-chart" data-mode="bar">
       <figcaption class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.8125rem]">
         <span class="inline-flex items-center gap-1.5 font-medium"><i class="swatch bg-accent" aria-hidden="true"></i>Last {{ activity.days }} days <span class="figure text-muted">{{ activity.total|intcomma }}</span></span>
         <span class="inline-flex items-center gap-1.5 text-muted"><i class="swatch-dashed" aria-hidden="true"></i>Previous {{ activity.days }} days <span class="figure">{{ activity.prior_total|intcomma }}</span></span>
@@ -120,7 +57,7 @@
           <path d="{{ c.line_path }}" fill="none" stroke="var(--color-accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
         </g>
         <g class="chart-bar-mode">
-          {% for x, y, w, h in c.bars %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="2" fill="var(--color-accent)" opacity=".85"/>{% endfor %}
+          {% for x, y, w, h in c.bars %}<rect class="bar-grow" style="--i: {{ forloop.counter0 }}" x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="3" fill="{% if forloop.last %}var(--color-accent-strong){% else %}#cfe3ae{% endif %}"/>{% endfor %}
         </g>
         <path d="{{ activity.prior_chart.line_path }}" fill="none" stroke="var(--color-secondary)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
         <line class="chart-cursor" x1="0" x2="0" y1="0" y2="{{ c.height }}" stroke="var(--color-base-300)" vector-effect="non-scaling-stroke" visibility="hidden"/>
@@ -128,7 +65,7 @@
       <div class="mt-1.5 flex justify-between text-xs text-muted" aria-hidden="true">
         <span>{{ c.points.0.label }}</span><span>{% with last=c.points|last %}{{ last.label }}{% endwith %}</span>
       </div>
-      <span class="chart-dot" aria-hidden="true"></span>
+      <span class="chart-dot" aria-hidden="true" hidden></span>
       {% with last=c.points|last %}
       <div class="chart-tooltip" role="status" aria-live="polite">
         <strong data-tip-label>{{ last.label }}</strong>
@@ -142,13 +79,57 @@
     <footer class="panel-footer">
       <span class="text-sm text-muted">{% if activity.total %}<strong class="figure text-base-content">{{ activity.total|intcomma }}</strong> score{{ activity.total|pluralize }} entered since {{ activity.chart.points.0.label }}{% else %}No scores entered in the last {{ activity.days }} days{% endif %}</span>
       <div class="join rounded-full bg-base-300/50 p-0.5" role="group" aria-label="Chart type">
-        <button type="button" class="join-item btn btn-ghost btn-sm min-w-11 rounded-full! border-0 text-muted aria-pressed:bg-base-100 aria-pressed:text-base-content aria-pressed:shadow-sm" data-chart-mode="line" aria-pressed="true"><i class="bi bi-graph-up" aria-hidden="true"></i><span class="sr-only">Line chart</span></button>
-        <button type="button" class="join-item btn btn-ghost btn-sm min-w-11 rounded-full! border-0 text-muted aria-pressed:bg-base-100 aria-pressed:text-base-content aria-pressed:shadow-sm" data-chart-mode="bar" aria-pressed="false"><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="sr-only">Bar chart</span></button>
+        <button type="button" class="join-item btn btn-ghost btn-sm min-w-11 rounded-full! border-0 text-muted aria-pressed:bg-base-100 aria-pressed:text-base-content aria-pressed:shadow-sm" data-chart-mode="line" aria-pressed="false"><i class="bi bi-graph-up" aria-hidden="true"></i><span class="sr-only">Line chart</span></button>
+        <button type="button" class="join-item btn btn-ghost btn-sm min-w-11 rounded-full! border-0 text-muted aria-pressed:bg-base-100 aria-pressed:text-base-content aria-pressed:shadow-sm" data-chart-mode="bar" aria-pressed="true"><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="sr-only">Bar chart</span></button>
       </div>
     </footer>
   </section>
 
-  <section class="panel flex flex-col lg:col-span-5" aria-labelledby="pipeline-title">
+  <section class="panel flex flex-col divide-y divide-hairline lg:col-span-4" aria-label="Key figures this term">
+    <div class="stat-tile">
+      <p class="text-sm text-muted">{% if access.is_admin %}Active students{% else %}My students{% endif %}</p>
+      <p class="flex flex-wrap items-baseline gap-x-2"><span class="stat-value">{{ students|intcomma }}</span><span class="text-sm text-muted">in {{ classes|length }} class{{ classes|length|pluralize:"es" }}</span></p>
+      {% if new_students %}<p class="delta"><i class="bi bi-arrow-up-right" aria-hidden="true"></i><span class="figure">+{{ new_students }}</span> in the last 30 days</p>{% else %}<p class="text-[0.8125rem] text-muted">No new registrations in 30 days</p>{% endif %}
+    </div>
+    {% if access.is_admin %}<a class="stat-tile" href="{% url 'analytics' %}">{% else %}<div class="stat-tile">{% endif %}
+      <p class="text-sm text-muted">Term average</p>
+      <p class="flex flex-wrap items-center gap-x-2.5"><span class="stat-value">{{ overview.average|default_if_none:"—" }}</span>{% if overview.grade %}<span class="grade {{ overview.grade|grade_class }}" title="{{ overview.grade.remark }}">{{ overview.grade.grade }}</span><span class="text-sm text-muted">{{ overview.grade.remark }}</span>{% endif %}</p>
+      <p class="text-[0.8125rem] text-muted">{% if overview.grade %}From complete results{% if overview.in_progress %} · <span class="figure">{{ overview.in_progress }}</span> in progress{% endif %}{% elif overview.in_progress %}No complete results yet{% else %}No marks yet{% endif %}</p>
+    {% if access.is_admin %}</a>{% else %}</div>{% endif %}
+    <div class="stat-tile">
+      <p class="text-sm text-muted">Below the pass mark</p>
+      <p class="flex flex-wrap items-baseline gap-x-2"><span class="stat-value">{{ overview.below_pass }}</span><span class="text-sm text-muted">pupil{{ overview.below_pass|pluralize }} under {{ pass_mark|floatformat:"-1" }}</span></p>
+      {% if overview.below_pass %}<p class="delta delta-down"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Check the class watch lists</p>{% else %}<p class="text-[0.8125rem] text-muted">Nobody is below the pass mark so far</p>{% endif %}
+    </div>
+  </section>
+</div>
+
+{# ---- Row 2: marks entered, pass rate, the assessment pipeline ---- #}
+<div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+  <a class="panel flex flex-col transition-shadow duration-150 hover:shadow-[0_1px_2px_rgb(25_26_23/0.05),0_18px_40px_-18px_rgb(25_26_23/0.25)] active:shadow-(--shadow-panel) lg:col-span-4" href="{% url 'assessments:list' %}" aria-labelledby="marks-title">
+    <div class="flex items-start justify-between gap-3 px-5 pt-5 sm:px-6">
+      <div><h2 class="panel-title" id="marks-title">Marks entered</h2><p class="panel-meta">Every test and exam mark expected this term</p></div>
+      <span class="chip shrink-0"><span class="figure">{{ pipeline.scored }}/{{ pipeline.total }}</span> subjects</span>
+    </div>
+    <div class="mt-auto px-5 pt-6 pb-5 sm:px-6">
+      <p class="flex items-baseline justify-between gap-3"><span class="stat-value">{{ overview.entry_label }}</span><span class="figure text-sm text-muted">{{ overview.entered|intcomma }} / {{ overview.expected|intcomma }}</span></p>
+      <div class="mt-3 h-3.5 overflow-hidden rounded-full bg-base-200" role="img" aria-label="{{ overview.entry_label }} of expected marks entered"><div class="bar-fill fill-sage-stripe" style="width: {{ overview.entry_percent }}%"></div></div>
+      <p class="mt-2.5 flex justify-between gap-3 text-[0.8125rem] text-muted"><span><span class="figure font-semibold text-base-content">{{ pipeline.scored }}</span> with scores</span><span><span class="figure font-semibold text-base-content">{{ pipeline.not_set_up }}</span> not set up</span></p>
+    </div>
+  </a>
+
+  <section class="panel flex flex-col lg:col-span-3" aria-labelledby="pass-title">
+    <div class="px-5 pt-5 sm:px-6"><h2 class="panel-title" id="pass-title">Pass rate</h2><p class="panel-meta">Complete results at or above {{ pass_mark|floatformat:"-1" }}</p></div>
+    <div class="relative mx-auto mt-auto w-full max-w-[14rem] px-5 pt-4 pb-5">
+      <svg viewBox="0 0 200 112" class="block w-full" role="img" aria-label="{% if overview.pass_rate is not None %}Pass rate {{ overview.pass_rate }} percent{% else %}No complete results yet{% endif %}">
+        <path d="M16 100a84 84 0 0 1 168 0" fill="none" class="stroke-base-200" stroke-width="18" stroke-linecap="round"/>
+        {% if overview.pass_rate %}<path class="gauge-arc" d="M16 100a84 84 0 0 1 168 0" fill="none" stroke="var(--color-accent)" stroke-width="18" stroke-linecap="round" pathLength="100" stroke-dasharray="{{ overview.pass_rate }} 100"/>{% endif %}
+      </svg>
+      <p class="absolute inset-x-0 bottom-5 text-center"><span class="figure block text-[1.625rem] leading-none font-semibold tracking-tight">{% if overview.pass_rate is not None %}{{ overview.pass_rate }}%{% else %}—{% endif %}</span><span class="text-xs text-muted">{% if overview.pass_rate is not None %}of <span class="figure">{{ overview.scored }}</span> pupils{% else %}No complete results{% endif %}</span></p>
+    </div>
+  </section>
+
+  <section class="panel flex flex-col md:col-span-2 lg:col-span-5" aria-labelledby="pipeline-title">
     <header class="panel-header">
       <div>
         <h2 class="panel-title" id="pipeline-title">Assessments this term</h2>
@@ -156,13 +137,13 @@
       </div>
     </header>
     {% if pipeline.total %}
-    <div class="panel-body flex flex-1 flex-col items-center gap-6 sm:flex-row lg:flex-col xl:flex-row">
-      <div class="relative size-36 shrink-0">
-        <svg class="size-36 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
+    <div class="panel-body flex flex-1 flex-col items-center gap-6 sm:flex-row">
+      <div class="relative size-32 shrink-0">
+        <svg class="size-32 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
           <circle cx="60" cy="60" r="46" fill="none" class="stroke-base-200" stroke-width="14"/>
           {% for stage in pipeline.stages %}{% if stage.count %}
           <circle cx="60" cy="60" r="46" fill="none" stroke-width="14" stroke-dasharray="{{ stage.dash }} 289.03" stroke-dashoffset="{{ stage.offset }}"
-                  class="{% if stage.key == 'scored' %}stroke-success{% elif stage.key == 'awaiting' %}stroke-amber-500{% else %}stroke-stone-300{% endif %}"/>
+                  class="{% if stage.key == 'scored' %}stroke-accent-strong{% elif stage.key == 'awaiting' %}stroke-[#f0cf7c]{% else %}stroke-base-300{% endif %}"/>
           {% endif %}{% endfor %}
         </svg>
         <p class="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -175,7 +156,7 @@
         <li>
           <a class="-mx-2 flex min-h-11 items-center gap-2.5 rounded-field px-2 transition-colors duration-150 hover:bg-base-200 active:bg-base-300/60"
              href="{% if stage.key == 'awaiting' and can.enter_scores %}{% url 'assessments:enter_scores' %}{% elif stage.key == 'not_set_up' %}{% url 'academics:class_list' %}{% else %}{% url 'assessments:list' %}{% endif %}">
-            <i class="swatch {% if stage.key == 'scored' %}bg-success{% elif stage.key == 'awaiting' %}bg-amber-500{% else %}bg-stone-300{% endif %}" aria-hidden="true"></i>
+            <i class="swatch {% if stage.key == 'scored' %}stack-scored{% elif stage.key == 'awaiting' %}stack-awaiting{% else %}stack-empty{% endif %}" aria-hidden="true"></i>
             <span class="min-w-0 flex-1 truncate font-medium">{{ stage.label }}</span>
             <span class="figure font-semibold">{{ stage.count }}</span>
             <span class="figure w-11 text-right text-muted">{{ stage.pct }}%</span>
@@ -190,9 +171,37 @@
   </section>
 </div>
 
+{% if access.is_admin %}
+<section class="panel mb-4" aria-label="Staffing">
+  <div class="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+    {% if access.is_admin %}
+    <a class="stat-tile" href="{% url 'academics:class_list' %}">
+      <p class="text-sm text-muted">Staffing coverage</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="stat-value">{{ staffed_pct }}%</span><span class="text-sm text-muted figure">{{ staffed }} / {{ classes|length }} classes</span></p>
+      <p class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-[0.8125rem] text-muted">
+        {% if unstaffed_count %}<span class="badge badge-soft badge-error badge-sm font-medium"><i class="bi bi-person-x" aria-hidden="true"></i><span class="figure">{{ unstaffed_count }}</span> class{{ unstaffed_count|pluralize:"es" }} without staff</span><span class="font-medium text-base-content">Assign<i class="bi bi-arrow-right ml-1" aria-hidden="true"></i></span>
+        {% else %}<span>Every class has staff for {{ CURRENT_SESSION }}</span>{% endif %}
+      </p>
+    </a>
+    {% else %}
+    <div class="stat-tile">
+      <p class="text-sm text-muted">My subjects</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="stat-value">{{ pipeline.total }}</span><span class="text-sm text-muted">this term</span></p>
+      <p class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-[0.8125rem] text-muted">{% if pipeline.not_set_up %}<span><span class="figure font-semibold text-base-content">{{ pipeline.not_set_up }}</span> not started yet</span>{% else %}<span>Every subject has a score sheet</span>{% endif %}</p>
+    </div>
+    {% endif %}
+    <div class="stat-tile">
+      <p class="text-sm text-muted">Scores entered · 30 days</p>
+      <p class="flex flex-wrap items-baseline gap-x-2"><span class="stat-value">{{ activity.total|intcomma }}</span><span class="text-sm text-muted">score{{ activity.total|pluralize }}</span></p>
+      <p class="text-[0.8125rem] text-muted">{% if activity.prior_total %}<span class="figure">{{ activity.prior_total|intcomma }}</span> in the 30 days before{% else %}None in the previous 30 days{% endif %}</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if not access.is_admin %}
 {# ---- Staff: what I teach, with this term's score sheets ---- #}
-<section class="panel mb-6" aria-labelledby="mine-title">
+<section class="panel mb-4" aria-labelledby="mine-title">
   <header class="panel-header">
     <h2 class="panel-title" id="mine-title">My classes</h2>
     <span class="panel-meta">{{ CURRENT_TERM_LABEL }} · {{ CURRENT_SESSION }}</span>
@@ -204,14 +213,14 @@
       <span class="font-semibold">{{ school_class.name }}</span>
       <span class="flex flex-wrap gap-1.5">
         {% for sheet in sheets %}
-          {% if can.enter_scores %}<a class="btn btn-sm rounded-full font-medium {% if sheet.has_scores %}border-green-300 bg-green-50 text-green-900 hover:bg-green-100{% elif sheet.scheme %}btn-subtle{% else %}btn-dash border-base-300 text-muted hover:text-base-content{% endif %}" href="{{ sheet.url }}">{{ sheet.subject_name }}<span class="sr-only">{% if sheet.scheme %} score sheet{% else %}: not started, opens a new score sheet{% endif %}</span>{% if sheet.has_scores %}<i class="bi bi-check2" aria-label="scores entered"></i>{% elif not sheet.scheme %}<i class="bi bi-plus" aria-hidden="true"></i>{% endif %}</a>
+          {% if can.enter_scores %}<a class="btn btn-sm rounded-full font-medium {% if sheet.has_scores %}border-[#c7dfa5] bg-accent-soft text-accent-ink hover:bg-[#e3efcf]{% elif sheet.scheme %}btn-subtle{% else %}btn-dash border-base-300 text-muted hover:text-base-content{% endif %}" href="{{ sheet.url }}">{{ sheet.subject_name }}<span class="sr-only">{% if sheet.scheme %} score sheet{% else %}: not started, opens a new score sheet{% endif %}</span>{% if sheet.has_scores %}<i class="bi bi-check2" aria-label="scores entered"></i>{% elif not sheet.scheme %}<i class="bi bi-plus" aria-hidden="true"></i>{% endif %}</a>
           {% else %}<span class="chip">{{ sheet.subject_name }}</span>{% endif %}
         {% endfor %}
       </span>
     </li>
     {% endfor %}
   </ul>
-  <p class="border-t border-hairline px-4 py-2.5 text-xs text-muted sm:px-6"><span class="mr-3 inline-flex items-center gap-1"><i class="bi bi-check2 text-green-700" aria-hidden="true"></i>Scores entered</span>{% if any_not_started %}<span class="inline-flex items-center gap-1"><i class="bi bi-plus" aria-hidden="true"></i>Not started: opens a new score sheet ({{ school_defaults_label }})</span>{% endif %}</p>
+  <p class="border-t border-hairline px-4 py-2.5 text-xs text-muted sm:px-6"><span class="mr-3 inline-flex items-center gap-1"><i class="bi bi-check2 text-accent-ink" aria-hidden="true"></i>Scores entered</span>{% if any_not_started %}<span class="inline-flex items-center gap-1"><i class="bi bi-plus" aria-hidden="true"></i>Not started: opens a new score sheet ({{ school_defaults_label }})</span>{% endif %}</p>
   {% elif assignments %}
   <p class="panel-body text-sm text-muted">None of your classes offer any subjects yet. Ask the school administrator.</p>
   {% else %}
@@ -222,7 +231,7 @@
 
 {# ---- Class by class: assessment progress (and staffing, for Admins) ---- #}
 {% if classes %}
-<section class="panel mb-6" aria-labelledby="progress-title" x-data="{ show: 'all' }">
+<section class="panel mb-4" aria-labelledby="progress-title" x-data="{ show: 'all' }">
   <header class="panel-header">
     <div>
       <h2 class="panel-title" id="progress-title">Progress by class</h2>
@@ -273,7 +282,7 @@
 {% endif %}
 
 {# ---- Daily work ---- #}
-<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
   {% if can.enter_scores %}
   <section class="panel" aria-labelledby="enter-title">
     <header class="panel-header">

@@ -8,54 +8,78 @@
   <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
   <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
 </head>
-<body>
-<main class="flex min-h-screen items-center justify-center px-4 py-10" id="main">
-  <div class="w-full max-w-sm">
-    <div class="mb-8 text-center">
-      <a href="{% url 'landing' %}" class="brand-mark mb-5 size-12 rounded-xl text-sm" aria-label="{{ SCHOOL_NAME }} home">PET</a>
-      <p class="eyebrow mb-1.5">School administration</p>
-      <h1 class="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight">{{ SCHOOL_NAME }}</h1>
-      <p class="mt-1.5 text-muted">Sign in with your school email.</p>
+<body class="bg-base-200">
+{# Photo slot: swap login-student.svg for a real photo (e.g. img/login-student.jpg) when the school has one. #}
+{% static 'img/login-student.svg' as hero_img %}
+<main class="relative grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]" id="main">
+  {# Phones and tablets: the picture becomes a soft, blurred backdrop behind the form #}
+  <div class="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden="true">
+    <img src="{{ hero_img }}" alt="" class="size-full scale-110 object-cover object-top blur-md">
+    <div class="absolute inset-0 bg-gradient-to-b from-base-200/30 via-base-200/10 to-side/50"></div>
+  </div>
+
+  {# Wide screens: the picture fills one side, with a quiet caption #}
+  <aside class="relative hidden overflow-hidden lg:m-3 lg:block lg:rounded-box" aria-label="About {{ SCHOOL_NAME }}">
+    <img src="{{ hero_img }}" alt="A pupil in school uniform reading a book in a classroom" class="enter-fade absolute inset-0 size-full object-cover object-top">
+    <div class="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-side/90 via-side/50 to-transparent" aria-hidden="true"></div>
+    <div class="enter-rise absolute inset-x-0 bottom-0 p-10 text-white [--d:2] xl:p-12">
+      <p class="max-w-md text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] xl:text-[2rem]">Every score, every pupil, calmly in one place.</p>
+      <p class="mt-3 max-w-md text-white/80">Records and assessment for {{ SCHOOL_NAME }}, Creche to Basic 6.</p>
     </div>
+  </aside>
 
-    <div class="rounded-box border border-hairline bg-base-100 p-6 sm:p-8">
-      {% for message in messages %}
-      <div class="alert alert-soft {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %} mb-5 py-2.5 text-sm" role="status">{{ message }}</div>
-      {% endfor %}
+  <div class="relative flex flex-col px-4 py-6 sm:px-8">
+    <a href="{% url 'landing' %}" class="flex items-center gap-2.5 self-start rounded-field font-semibold tracking-tight" aria-label="{{ SCHOOL_NAME }} home">
+      <span class="brand-mark" aria-hidden="true">PET</span><span>{{ SCHOOL_NAME }}</span>
+    </a>
 
-      {% if form.errors %}
-      <div class="alert alert-soft alert-error mb-5 items-start py-2.5 text-sm" role="alert">
-        <i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i>
-        <span>{% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Please enter your username and password.{% endif %}</span>
-      </div>
-      {% elif next and next != "/dashboard/" and not user.is_authenticated %}
-      <div class="alert alert-soft alert-info mb-5 py-2.5 text-sm" role="status">Please sign in to continue.</div>
-      {% endif %}
-
-      <form method="post" action="{% url 'login' %}" novalidate class="space-y-5" x-data="{ show: false, busy: false }" @submit="busy = true">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ next }}">
-        <div>
-          <label class="field-label" for="id_username">Email</label>
-          <input class="input input-lg w-full text-base{% if form.errors %} input-error{% endif %}" type="email" name="username" id="id_username"
-                 value="{% firstof form.username.value request.GET.email %}" autocomplete="email" autocapitalize="none" spellcheck="false"
-                 placeholder="you@school.ng" required{% if form.errors %} aria-invalid="true"{% endif %}{% if not request.GET.email %} autofocus{% endif %}>
+    <div class="enter-rise mx-auto my-auto w-full max-w-sm py-10 [--d:1]">
+      <div class="rounded-box bg-base-100/95 p-6 shadow-(--shadow-panel) backdrop-blur-sm sm:p-8 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
+        <div class="mb-7">
+          <p class="eyebrow mb-2">School administration</p>
+          <h1 class="text-[1.875rem] leading-tight font-semibold tracking-[-0.035em]">Welcome back</h1>
+          <p class="mt-1.5 text-muted">Sign in with your school email.</p>
         </div>
-        <div>
-          <label class="field-label" for="id_password">Password</label>
-          <div class="input input-lg w-full pr-1{% if form.errors %} input-error{% endif %}">
-            <input class="grow text-base" :type="show ? 'text' : 'password'" type="password" name="password" id="id_password" autocomplete="current-password" required{% if form.errors %} aria-invalid="true"{% endif %}{% if request.GET.email %} autofocus{% endif %}>
-            <button class="btn btn-ghost btn-sm btn-square" type="button" @click="show = !show" aria-controls="id_password" :aria-pressed="show.toString()" :aria-label="show ? 'Hide password' : 'Show password'" aria-label="Show password">
-              <i class="bi" :class="show ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
-            </button>
+        {% for message in messages %}
+        <div class="alert alert-soft {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %} mb-5 py-2.5 text-sm" role="status">{{ message }}</div>
+        {% endfor %}
+
+        {% if form.errors %}
+        <div class="alert alert-soft alert-error mb-5 items-start py-2.5 text-sm" role="alert">
+          <i class="bi bi-exclamation-octagon mt-0.5" aria-hidden="true"></i>
+          <span>{% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Please enter your username and password.{% endif %}</span>
+        </div>
+        {% elif next and next != "/dashboard/" and not user.is_authenticated %}
+        <div class="alert alert-soft alert-info mb-5 py-2.5 text-sm" role="status">Please sign in to continue.</div>
+        {% endif %}
+
+        <form method="post" action="{% url 'login' %}" novalidate class="space-y-5" x-data="{ show: false, busy: false }" @submit="busy = true">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <div>
+            <label class="field-label" for="id_username">Email</label>
+            <input class="input input-lg w-full text-base{% if form.errors %} input-error{% endif %}" type="email" name="username" id="id_username"
+                   value="{% firstof form.username.value request.GET.email %}" autocomplete="email" autocapitalize="none" spellcheck="false"
+                   placeholder="you@school.ng" required{% if form.errors %} aria-invalid="true"{% endif %}{% if not request.GET.email %} autofocus{% endif %}>
           </div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="busy">
-          <span x-show="busy" x-cloak class="loading loading-spinner loading-sm" aria-hidden="true"></span>Sign in
-        </button>
-      </form>
+          <div>
+            <label class="field-label" for="id_password">Password</label>
+            <div class="input input-lg w-full pr-1{% if form.errors %} input-error{% endif %}">
+              <input class="grow text-base" :type="show ? 'text' : 'password'" type="password" name="password" id="id_password" autocomplete="current-password" required{% if form.errors %} aria-invalid="true"{% endif %}{% if request.GET.email %} autofocus{% endif %}>
+              <button class="btn btn-ghost btn-sm btn-square" type="button" @click="show = !show" aria-controls="id_password" :aria-pressed="show.toString()" :aria-label="show ? 'Hide password' : 'Show password'" aria-label="Show password">
+                <i class="bi" :class="show ? 'bi-eye-slash' : 'bi-eye'" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="busy">
+            <span x-show="busy" x-cloak class="loading loading-spinner loading-sm" aria-hidden="true"></span>Sign in
+          </button>
+        </form>
+      </div>
+      <p class="mt-6 rounded-full text-center text-sm text-base-content lg:text-left lg:text-muted">Forgot your password? Ask the school administrator to reset it.</p>
     </div>
-    <p class="mt-6 text-center text-sm text-muted">Forgot your password? Ask the school administrator to reset it.</p>
+
+    <p class="text-center text-xs text-base-content/85 lg:text-left lg:text-muted">© {% now "Y" %} {{ SCHOOL_NAME }}</p>
   </div>
 </main>
 </body>

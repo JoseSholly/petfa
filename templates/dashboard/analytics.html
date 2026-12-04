@@ -80,7 +80,7 @@
         {% for g in overview.distribution %}
         <div class="flex h-full flex-1 flex-col items-center justify-end gap-1">
           <span class="figure text-xs font-semibold">{{ g.count }}</span>
-          <div class="w-full max-w-12 rounded-t-md {% if g.grade in 'AB' %}stack-good{% elif g.grade in 'CD' %}stack-mid{% else %}stack-low{% endif %}" style="height: {{ g.height }}%"></div>
+          <div class="bar-grow w-full max-w-12 rounded-t-lg rounded-b-sm {% if g.grade in 'AB' %}stack-good{% elif g.grade in 'CD' %}stack-mid{% else %}stack-low{% endif %}" style="--i: {{ forloop.counter0 }}; height: {{ g.height }}%"></div>
         </div>
         {% endfor %}
       </div>

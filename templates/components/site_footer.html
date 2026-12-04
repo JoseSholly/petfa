@@ -1,0 +1,19 @@
+{% comment %}
+Public footer (landing, sign-in): a giant school wordmark that fades into the dark, then the copyright and links.
+  {% include "components/site_footer.html" %}
+{% endcomment %}
+<footer class="overflow-hidden bg-[#0e0f0d] text-[#f1f2ec]" aria-labelledby="footer-title">
+  <h2 class="sr-only" id="footer-title">About {{ SCHOOL_NAME }}</h2>
+  <div class="mx-auto max-w-6xl px-5 pt-16 sm:pt-20">
+    <span class="footer-wordmark" aria-hidden="true">{{ SCHOOL_NAME|upper }}</span>
+    <div class="h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" aria-hidden="true"></div>
+  </div>
+  <div class="mx-auto flex max-w-6xl flex-col items-center gap-4 px-5 pt-12 pb-14 text-center sm:pt-14 sm:pb-16">
+    <p class="text-[0.9375rem] text-[#a9ada2]">© {% now "Y" %} {{ SCHOOL_NAME }}. All rights reserved.</p>
+    <nav class="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-[#a9ada2]" aria-label="Footer">
+      <a class="rounded-sm transition-colors duration-150 hover:text-white" href="{% url 'landing' %}#features">What it does</a>
+      <a class="rounded-sm transition-colors duration-150 hover:text-white" href="{% url 'landing' %}#how-it-works">How a term works</a>
+      <a class="rounded-sm transition-colors duration-150 hover:text-white" href="{% url 'login' %}">Staff sign in</a>
+    </nav>
+  </div>
+</footer>
