@@ -28,7 +28,7 @@
     {% for c in components %}
     <li class="panel-row flex justify-between"><span>{{ c.name }}</span><span class="figure font-semibold">{{ c.max_mark }} marks</span></li>
     {% endfor %}
-    <li class="panel-row flex justify-between bg-green-50 text-green-900"><span class="font-semibold">Total</span><span class="figure font-semibold">{{ scheme.total_max }} / 100</span></li>
+    <li class="panel-row flex justify-between bg-accent-soft text-accent-ink"><span class="font-semibold">Total</span><span class="figure font-semibold">{{ scheme.total_max }} / 100</span></li>
   </ul>
 </section>
 {% else %}

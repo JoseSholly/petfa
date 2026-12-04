@@ -52,6 +52,16 @@
   var summary = document.getElementById("form-errors");
   if (summary) summary.focus();
 
+  // Content swapped in by HTMX (search results, dependent selects, partial lists) fades in softly
+  // instead of popping. Skipped for reduced motion and for elements marked data-no-fade.
+  var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.body.addEventListener("htmx:afterSwap", function (e) {
+    var el = e.detail && e.detail.target;
+    if (calm || !el || !el.animate || el.closest("[data-no-fade]")) return;
+    el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+      { duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  });
+
   // Escape closes the mobile navigation drawer.
   var drawer = document.getElementById("nav-drawer");
   if (drawer) {

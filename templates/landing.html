@@ -1,128 +1,195 @@
 {% load static ui %}<!doctype html>
-<html lang="en" data-theme="petfa" class="scroll-smooth">
+<html lang="en" data-theme="petfa" class="no-js scroll-smooth">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ SCHOOL_NAME }} · Student records &amp; assessment</title>
   <meta name="description" content="PETFA's student records and assessment system: register pupils, set up tests and exams, enter scores for a whole class and see grades instantly.">
-  <link rel="preload" href="{% static 'vendor/fonts/source-serif-4-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'vendor/fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
+  <script>document.documentElement.classList.remove("no-js")</script>
 </head>
-<body class="bg-base-100">
+<body class="bg-base-200">
 <a class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-field focus:bg-base-100 focus:px-4 focus:py-2 focus:shadow" href="#main">Skip to main content</a>
 
-<header class="sticky top-0 z-50 border-b border-hairline bg-base-100/90 backdrop-blur-sm">
-  <div class="mx-auto flex h-16 max-w-6xl items-center gap-8 px-4 sm:px-6">
-    <a class="flex items-center gap-2.5 font-semibold" href="{% url 'landing' %}" aria-label="{{ SCHOOL_NAME }} home">
+<header class="sticky top-0 z-50 transition-[background-color,box-shadow] duration-300 [&.is-scrolled]:bg-base-200/85 [&.is-scrolled]:shadow-[0_1px_0_var(--color-hairline)] [&.is-scrolled]:backdrop-blur-md" data-scroll-header x-data="{ open: false }">
+  <div class="mx-auto flex h-[4.25rem] max-w-6xl items-center gap-8 px-5">
+    <a class="flex items-center gap-2.5 rounded-field font-semibold tracking-tight" href="{% url 'landing' %}" aria-label="{{ SCHOOL_NAME }} home">
       <span class="brand-mark" aria-hidden="true">PET</span><span>{{ SCHOOL_NAME }}</span>
     </a>
-    <nav class="hidden gap-6 text-sm font-medium text-base-content/80 md:flex" aria-label="Page sections">
-      <a class="transition-colors duration-150 hover:text-base-content" href="#features">What it does</a>
-      <a class="transition-colors duration-150 hover:text-base-content" href="#how-it-works">How a term works</a>
+    <nav class="hidden gap-7 text-[0.9375rem] font-medium text-muted md:flex" aria-label="Page sections">
+      <a class="rounded-sm transition-colors duration-150 hover:text-base-content" href="#features">What it does</a>
+      <a class="rounded-sm transition-colors duration-150 hover:text-base-content" href="#how-it-works">How a term works</a>
+      <a class="rounded-sm transition-colors duration-150 hover:text-base-content" href="#results">Results</a>
     </nav>
-    <a class="btn btn-primary btn-sm ml-auto" href="{% url 'login' %}">Staff sign in</a>
+    <a class="btn btn-primary btn-sm ml-auto hidden md:inline-flex" href="{% url 'login' %}">Staff sign in<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    <button type="button" class="btn btn-subtle btn-square ml-auto rounded-xl md:hidden" @click="open = !open" :aria-expanded="open.toString()" aria-expanded="false" aria-controls="lp-menu" aria-label="Menu">
+      <i class="bi text-lg" :class="open ? 'bi-x-lg' : 'bi-list'" aria-hidden="true"></i>
+    </button>
   </div>
+  <nav id="lp-menu" class="mx-5 mb-3 rounded-box bg-base-100 p-2 shadow-(--shadow-panel) md:hidden" x-show="open" x-cloak x-transition.opacity.duration.200ms @click="open = false" aria-label="Menu">
+    <a class="flex min-h-11 items-center rounded-field px-3 font-medium transition-colors duration-150 hover:bg-base-200" href="#features">What it does</a>
+    <a class="flex min-h-11 items-center rounded-field px-3 font-medium transition-colors duration-150 hover:bg-base-200" href="#how-it-works">How a term works</a>
+    <a class="flex min-h-11 items-center rounded-field px-3 font-medium transition-colors duration-150 hover:bg-base-200" href="#results">Results</a>
+    <a class="btn btn-primary mt-1 w-full" href="{% url 'login' %}">Staff sign in</a>
+  </nav>
 </header>
 
 <main id="main">
-  {# ---------------- Hero: copy on the left, the real score sheet on the right ---------------- #}
-  <section class="border-b border-hairline bg-base-200" aria-labelledby="hero-title">
-    <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div class="max-w-xl">
-        <p class="eyebrow mb-4">Creche to Basic 6 · {{ CURRENT_SESSION }}</p>
-        <h1 id="hero-title" class="font-serif text-[2.5rem] leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-[3.5rem]">Every score, every pupil, in one place.</h1>
-        <p class="mt-5 max-w-prose text-lg leading-relaxed text-muted">The records and assessment system for {{ SCHOOL_NAME }}. Register pupils, set up tests and exams, enter a whole class's scores and see grades the moment you save — on a phone or a laptop.</p>
-        <form class="mt-8 flex max-w-md flex-col gap-2 sm:flex-row" method="get" action="{% url 'login' %}">
+  {# ---------------- Hero: copy on the left, a live-looking preview of the app on the right ---------------- #}
+  <section class="relative" aria-labelledby="hero-title">
+    <div class="mx-auto grid max-w-6xl items-center gap-14 px-5 pt-8 pb-20 md:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:pb-24">
+      <div>
+        <p class="reveal inline-flex items-center gap-2 rounded-full bg-base-100 py-1 pr-3 pl-1 text-[0.8125rem] font-medium shadow-[0_1px_2px_rgb(25_26_23/0.05)]"><span class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">{{ CURRENT_TERM_LABEL|default:"This term" }}</span>{{ CURRENT_SESSION }} session · Creche to Basic 6</p>
+        <h1 id="hero-title" class="reveal mt-6 text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.045em] sm:text-[3.4rem] lg:text-[4rem] [--d:1]">Every score, every pupil, <span class="text-accent-strong">calmly</span> in one place.</h1>
+        <p class="reveal mt-5 max-w-[34rem] text-lg leading-relaxed text-muted [--d:2]">The records and assessment system for {{ SCHOOL_NAME }}. Register pupils, set up tests and exams, enter a whole class's scores and print report cards, on a phone or a laptop.</p>
+        <form class="reveal mt-8 flex max-w-md flex-col gap-2 sm:flex-row [--d:3]" method="get" action="{% url 'login' %}">
           <label for="lp-email" class="sr-only">Staff email</label>
-          <input id="lp-email" class="input input-lg w-full text-base" type="email" name="email" placeholder="Your staff email" autocomplete="email" autocapitalize="none">
-          <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
+          <input id="lp-email" class="input input-lg w-full rounded-full border-hairline text-base" type="email" name="email" placeholder="Your staff email" autocomplete="email" autocapitalize="none">
+          <button class="btn btn-primary btn-lg" type="submit">Sign in<i class="bi bi-arrow-right" aria-hidden="true"></i></button>
         </form>
-        <p class="mt-3 text-sm text-muted">Accounts are created by the school administrator.</p>
+        <p class="reveal mt-3 text-sm text-muted [--d:3]">Accounts are created by the school administrator.</p>
+        <dl class="reveal mt-10 grid max-w-md grid-cols-3 gap-4 [--d:4]">
+          <div><dt class="sr-only">Classes</dt><dd class="text-2xl font-semibold tracking-tight" data-count="11">11</dd><dd class="text-[0.8125rem] leading-snug text-muted">classes, Creche to Basic 6</dd></div>
+          <div><dt class="sr-only">Marks per subject</dt><dd class="text-2xl font-semibold tracking-tight" data-count="100">100</dd><dd class="text-[0.8125rem] leading-snug text-muted">marks: your tests plus the exam</dd></div>
+          <div><dt class="sr-only">Report cards</dt><dd class="text-2xl font-semibold tracking-tight">A4</dd><dd class="text-[0.8125rem] leading-snug text-muted">report card for every pupil</dd></div>
+        </dl>
       </div>
 
-      {# Product preview: a static score sheet, drawn with the same components the app uses #}
-      <figure class="m-0 overflow-hidden rounded-box border border-hairline bg-base-100 shadow-[0_24px_48px_-24px_rgb(28_27_25/0.25)]" aria-label="Example score sheet for Basic 3 Mathematics">
-        <figcaption class="flex items-center justify-between gap-4 border-b border-hairline px-5 py-3.5">
+      {# Product preview: illustrative figures, drawn with the same pieces the app uses #}
+      <div class="reveal relative [--d:2]">
+        <figure class="m-0 will-change-transform" data-drift aria-label="Example dashboard with illustrative figures">
+          <div class="panel">
+            <div class="grid grid-cols-3 divide-x divide-hairline border-b border-hairline">
+              <div class="px-4 py-4 sm:px-5"><p class="eyebrow">Pupils</p><p class="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">412</p><p class="delta text-xs"><i class="bi bi-arrow-up-right" aria-hidden="true"></i>+18 this term</p></div>
+              <div class="px-4 py-4 sm:px-5"><p class="eyebrow">Marks in</p><p class="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">78%</p><p class="text-xs text-muted">2,914 of 3,736</p></div>
+              <div class="px-4 py-4 sm:px-5"><p class="eyebrow">Average</p><p class="mt-1 flex items-center gap-1.5 text-xl font-semibold tracking-tight sm:text-2xl">68.4 <span class="grade grade-good text-xs">B</span></p><p class="delta text-xs"><i class="bi bi-arrow-up-right" aria-hidden="true"></i>+2.1</p></div>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-5 pt-4"><div><p class="font-semibold">Scores entered</p><p class="text-[0.8125rem] text-muted">Per week, first term</p></div><span class="chip">Example</span></div>
+            <div class="grid grid-cols-[1.75rem_1fr] gap-2 px-5 pt-5 pb-5" aria-hidden="true">
+              <div class="flex h-44 flex-col justify-between pb-6 text-right text-[0.6875rem] text-muted"><span>400</span><span>200</span><span>0</span></div>
+              <div class="flex h-44 items-end gap-1.5 border-b border-hairline sm:gap-2.5">
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 0; height: 24%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W1</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 1; height: 36%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W2</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 2; height: 30%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W3</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 3; height: 54%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W4</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 4; height: 46%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W5</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><span class="absolute bottom-[calc(80%+0.5rem)] z-[1] rounded-xl border border-hairline bg-base-100 px-2.5 py-1.5 text-[0.6875rem] whitespace-nowrap shadow-lg">Week 6<b class="block text-[0.8125rem]">318 scores</b></span><div class="grow-y fill-sage-stripe w-full max-w-9 rounded-t-md rounded-b-sm" style="--i: 5; height: 80%"></div><span class="absolute -bottom-6 text-[0.6875rem] font-semibold">W6</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 6; height: 61%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W7</span></div>
+                <div class="relative flex h-full flex-1 flex-col items-center justify-end"><div class="grow-y w-full max-w-9 rounded-t-md rounded-b-sm bg-base-200" style="--i: 7; height: 47%"></div><span class="absolute -bottom-6 text-[0.6875rem] text-muted">W8</span></div>
+              </div>
+            </div>
+            <div class="h-3"></div>
+          </div>
+        </figure>
+        <div class="absolute -bottom-7 left-3 w-52 rounded-2xl border border-hairline bg-base-100 px-4 py-3 text-[0.8125rem] shadow-[0_18px_40px_-18px_rgb(0_0_0/0.3)] lg:-left-8" aria-hidden="true">
+          <p class="eyebrow mb-1">Basic 3 · Maths</p>
+          <p class="flex items-center justify-between">Grace Bello <span class="flex items-center gap-1.5 font-semibold">90 <span class="grade grade-good">A</span></span></p>
+        </div>
+        <div class="absolute right-3 -top-4 rounded-2xl border border-hairline bg-base-100 px-3.5 py-2 text-[0.8125rem] font-semibold text-accent-ink shadow-[0_18px_40px_-18px_rgb(0_0_0/0.3)] lg:-right-5" aria-hidden="true"><i class="bi bi-check-circle-fill mr-1" aria-hidden="true"></i>Saved · 32 scores</div>
+      </div>
+    </div>
+  </section>
+
+  {# ---------------- What it does: two feature rows, each with a real piece of the app ---------------- #}
+  <section class="mx-auto max-w-6xl px-5 py-20 md:py-28" id="features" aria-labelledby="features-title">
+    <div class="reveal max-w-2xl">
+      <p class="eyebrow mb-3">What it does</p>
+      <h2 class="text-[2rem] leading-[1.08] font-semibold tracking-[-0.035em] sm:text-[2.75rem]" id="features-title">Everything a term needs, nothing it doesn't.</h2>
+      <p class="mt-4 max-w-prose leading-relaxed text-muted">Built around how a Nigerian primary school runs a term: classes from Creche to Basic 6, continuous assessment plus an exam, and report cards at the end.</p>
+    </div>
+
+    <div class="mt-16 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16">
+      <div class="reveal">
+        <p class="eyebrow">Score entry</p>
+        <h3 class="mt-2 text-2xl leading-tight font-semibold tracking-tight">One sheet for the whole class.</h3>
+        <p class="mt-3 leading-relaxed text-muted">Type scores the way you would on paper. Totals and grades update as you go, and impossible marks are refused before you save.</p>
+        <ul class="mt-5 space-y-2.5 text-[0.9375rem]">
+          <li class="flex gap-2.5"><i class="bi bi-check2 mt-0.5 text-accent-strong" aria-hidden="true"></i>Keyboard first: Tab and Enter move across the sheet</li>
+          <li class="flex gap-2.5"><i class="bi bi-check2 mt-0.5 text-accent-strong" aria-hidden="true"></i>On a phone, one pupil at a time</li>
+          <li class="flex gap-2.5"><i class="bi bi-check2 mt-0.5 text-accent-strong" aria-hidden="true"></i>Saves the whole class at once</li>
+        </ul>
+      </div>
+      <figure class="reveal panel m-0 [--d:1]" aria-label="Example score sheet for Basic 3 Mathematics">
+        <figcaption class="flex items-center justify-between gap-4 border-b border-hairline px-5 py-4">
           <span><span class="eyebrow block">First Term · Score sheet</span><span class="font-semibold">Basic 3 — Mathematics</span></span>
-          <span class="text-right text-xs text-muted">Class average<span class="figure block text-lg text-base-content">71.0</span></span>
+          <span class="text-right text-xs text-muted">Class average<span class="figure block text-lg font-semibold text-base-content">71.0</span></span>
         </figcaption>
-        <table class="table table-sm">
-          <thead><tr class="text-xs tracking-wide text-muted uppercase"><th scope="col" class="pl-5">Pupil</th><th scope="col" class="text-center">T1 <span class="font-normal">/10</span></th><th scope="col" class="text-center">T2 <span class="font-normal">/10</span></th><th scope="col" class="text-center">T3 <span class="font-normal">/10</span></th><th scope="col" class="text-center">Exam <span class="font-normal">/70</span></th><th scope="col" class="pr-5 text-right">Total</th></tr></thead>
-          <tbody class="tabular-nums">
-            <tr><th scope="row" class="pl-5 font-medium">Ada Okafor</th><td class="text-center">8</td><td class="text-center">7</td><td class="text-center">9</td><td class="text-center">56</td><td class="pr-5 text-right"><span class="font-semibold">80</span> <span class="grade grade-good ml-1">A</span></td></tr>
-            <tr><th scope="row" class="pl-5 font-medium">David Eze</th><td class="text-center">6</td><td class="text-center">8</td><td class="text-center">7</td><td class="text-center">48</td><td class="pr-5 text-right"><span class="font-semibold">69</span> <span class="grade grade-good ml-1">B</span></td></tr>
-            <tr><th scope="row" class="pl-5 font-medium">Grace Bello</th><td class="text-center">9</td><td class="text-center">10</td><td class="text-center">8</td><td class="text-center">63</td><td class="pr-5 text-right"><span class="font-semibold">90</span> <span class="grade grade-good ml-1">A</span></td></tr>
-            <tr><th scope="row" class="pl-5 font-medium">Tunde Ade</th><td class="text-center">5</td><td class="text-center">4</td><td class="text-center">6</td><td class="text-center">30</td><td class="pr-5 text-right"><span class="font-semibold">45</span> <span class="grade grade-mid ml-1">D</span></td></tr>
-          </tbody>
-        </table>
-        <div class="flex items-center justify-between gap-4 border-t border-hairline bg-base-200/60 px-5 py-3 text-sm">
-          <span class="flex items-center gap-1.5 text-success"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Tests 30 + exam 70 = 100</span>
+        <div class="overflow-x-auto">
+          <table class="table table-sm">
+            <thead><tr class="text-xs tracking-wide text-muted uppercase"><th scope="col" class="pl-5">Pupil</th><th scope="col" class="text-center">T1 <span class="font-normal">/15</span></th><th scope="col" class="text-center">T2 <span class="font-normal">/15</span></th><th scope="col" class="text-center">Exam <span class="font-normal">/70</span></th><th scope="col" class="pr-5 text-right">Total</th></tr></thead>
+            <tbody class="tabular-nums">
+              <tr><th scope="row" class="pl-5 font-medium">Ada Okafor</th><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">12</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">11</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">57</span></td><td class="pr-5 text-right"><span class="font-semibold">80</span> <span class="grade grade-good ml-1">A</span></td></tr>
+              <tr><th scope="row" class="pl-5 font-medium">David Eze</th><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">10</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">11</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-accent-strong bg-base-100 py-1 ring-3 ring-accent-soft">48</span></td><td class="pr-5 text-right"><span class="font-semibold">69</span> <span class="grade grade-good ml-1">B</span></td></tr>
+              <tr><th scope="row" class="pl-5 font-medium">Grace Bello</th><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">14</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">13</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">63</span></td><td class="pr-5 text-right"><span class="font-semibold">90</span> <span class="grade grade-good ml-1">A</span></td></tr>
+              <tr><th scope="row" class="pl-5 font-medium">Tunde Ade</th><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">8</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">7</span></td><td class="text-center"><span class="inline-block min-w-9 rounded-lg border border-hairline bg-base-200/50 py-1">30</span></td><td class="pr-5 text-right"><span class="font-semibold">45</span> <span class="grade grade-mid ml-1">D</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="flex items-center justify-between gap-4 border-t border-hairline bg-base-200/40 px-5 py-3 text-sm">
+          <span class="flex items-center gap-1.5 text-accent-ink"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Tests 30 + exam 70 = 100</span>
           <span class="text-muted">4 of 4 scored</span>
         </div>
       </figure>
     </div>
-  </section>
 
-  {# ---------------- What it does: editorial two-column list, not a card grid ---------------- #}
-  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6" id="features" aria-labelledby="features-title">
-    <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-      <div>
-        <p class="eyebrow mb-3">What it does</p>
-        <h2 class="font-serif text-3xl leading-tight font-semibold tracking-tight sm:text-4xl" id="features-title">Everything a term needs, nothing it doesn't</h2>
-        <p class="mt-4 max-w-prose leading-relaxed text-muted">Built around how a Nigerian primary school actually runs a term: classes from Creche to Basic 6, continuous assessment plus an exam, and report cards at the end.</p>
+    <div class="mt-20 grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16" id="results">
+      <figure class="reveal panel order-2 m-0 lg:order-1" aria-label="Example class averages">
+        <figcaption class="flex items-center justify-between gap-4 px-5 pt-5"><span><span class="block font-semibold">Class averages</span><span class="text-[0.8125rem] text-muted">First term, all subjects</span></span><span class="chip">Pass mark 40</span></figcaption>
+        <div class="space-y-3.5 px-5 pt-5 pb-6 text-sm">
+          <div class="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>Basic 1</span><span class="h-2.5 overflow-hidden rounded-full bg-base-200"><span class="grow-x block h-full rounded-full bg-accent" style="--i: 0; width: 74%"></span></span><span class="figure text-right font-semibold">74.2</span></div>
+          <div class="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>Basic 2</span><span class="h-2.5 overflow-hidden rounded-full bg-base-200"><span class="grow-x block h-full rounded-full bg-accent" style="--i: 1; width: 69%"></span></span><span class="figure text-right font-semibold">69.0</span></div>
+          <div class="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>Basic 3</span><span class="h-2.5 overflow-hidden rounded-full bg-base-200"><span class="grow-x block h-full rounded-full bg-accent" style="--i: 2; width: 71%"></span></span><span class="figure text-right font-semibold">71.0</span></div>
+          <div class="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>Basic 4</span><span class="h-2.5 overflow-hidden rounded-full bg-base-200"><span class="grow-x block h-full rounded-full bg-accent" style="--i: 3; width: 59%"></span></span><span class="figure text-right font-semibold">58.6</span></div>
+          <div class="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>Basic 5</span><span class="h-2.5 overflow-hidden rounded-full bg-base-200"><span class="grow-x block h-full rounded-full bg-accent" style="--i: 4; width: 63%"></span></span><span class="figure text-right font-semibold">63.4</span></div>
+          <div class="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3"><span>Basic 6</span><span class="h-2.5 overflow-hidden rounded-full bg-base-200"><span class="grow-x block h-full rounded-full bg-accent" style="--i: 5; width: 66%"></span></span><span class="figure text-right font-semibold">66.1</span></div>
+        </div>
+      </figure>
+      <div class="reveal order-1 lg:order-2 [--d:1]">
+        <p class="eyebrow">Results &amp; report cards</p>
+        <h3 class="mt-2 text-2xl leading-tight font-semibold tracking-tight">See which class needs help, at a glance.</h3>
+        <p class="mt-3 leading-relaxed text-muted">Class averages, positions and who is below the pass mark update the moment a teacher saves. At the end of term, print an A4 report card for every pupil at once.</p>
+        <ul class="mt-5 space-y-2.5 text-[0.9375rem]">
+          <li class="flex gap-2.5"><i class="bi bi-check2 mt-0.5 text-accent-strong" aria-hidden="true"></i>Watch lists for pupils under the pass mark</li>
+          <li class="flex gap-2.5"><i class="bi bi-check2 mt-0.5 text-accent-strong" aria-hidden="true"></i>Grades always shown as letters, never colour alone</li>
+          <li class="flex gap-2.5"><i class="bi bi-check2 mt-0.5 text-accent-strong" aria-hidden="true"></i>Review promotion class by class at session end</li>
+        </ul>
       </div>
-      <dl class="divide-y divide-hairline border-y border-hairline">
-        <div class="grid gap-1 py-6 sm:grid-cols-[13rem_1fr] sm:gap-8">
-          <dt class="font-semibold">Student records &amp; IDs</dt>
-          <dd class="leading-relaxed text-muted">Every pupil gets a permanent ID like <span class="font-mono text-base-content">PET/2026/0001</span>. Search by name or ID from any page.</dd>
-        </div>
-        <div class="grid gap-1 py-6 sm:grid-cols-[13rem_1fr] sm:gap-8">
-          <dt class="font-semibold">Flexible assessments</dt>
-          <dd class="leading-relaxed text-muted">Choose how many tests and what each is worth. The exam takes the rest of the 100 automatically.</dd>
-        </div>
-        <div class="grid gap-1 py-6 sm:grid-cols-[13rem_1fr] sm:gap-8">
-          <dt class="font-semibold">Whole-class score entry</dt>
-          <dd class="leading-relaxed text-muted">One sheet for the whole class with live totals and grades. It saves everything at once and refuses impossible marks.</dd>
-        </div>
-        <div class="grid gap-1 py-6 sm:grid-cols-[13rem_1fr] sm:gap-8">
-          <dt class="font-semibold">Report cards &amp; promotion</dt>
-          <dd class="leading-relaxed text-muted">Positions, class averages and remarks on an A4 card per pupil. At the end of the session, review who moves up class by class.</dd>
-        </div>
-      </dl>
     </div>
   </section>
 
-  {# ---------------- How a term works ---------------- #}
-  <section class="border-y border-hairline bg-base-200" id="how-it-works" aria-labelledby="how-title">
-    <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <p class="eyebrow mb-3">How a term works</p>
-      <h2 class="max-w-2xl font-serif text-3xl leading-tight font-semibold tracking-tight sm:text-4xl" id="how-title">From registration to report card in four steps</h2>
-      <ol class="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-        <li class="border-t-2 border-base-content pt-5"><span class="figure text-sm text-accent-ink">01</span><h3 class="mt-2 font-semibold">Register pupils</h3><p class="mt-1.5 text-sm leading-relaxed text-muted">Add each pupil to their class. Their student ID is created for you.</p></li>
-        <li class="border-t-2 border-hairline pt-5"><span class="figure text-sm text-accent-ink">02</span><h3 class="mt-2 font-semibold">Assign subjects</h3><p class="mt-1.5 text-sm leading-relaxed text-muted">Pick which subjects each class takes, and which teacher teaches them.</p></li>
-        <li class="border-t-2 border-hairline pt-5"><span class="figure text-sm text-accent-ink">03</span><h3 class="mt-2 font-semibold">Set up tests &amp; exam</h3><p class="mt-1.5 text-sm leading-relaxed text-muted">Decide the tests for the term; the exam marks are worked out for you.</p></li>
-        <li class="border-t-2 border-hairline pt-5"><span class="figure text-sm text-accent-ink">04</span><h3 class="mt-2 font-semibold">Enter scores, print cards</h3><p class="mt-1.5 text-sm leading-relaxed text-muted">Type the class's scores, check the results, then print every report card at once.</p></li>
+  {# ---------------- How a term works: a timeline that fills as you scroll ---------------- #}
+  <section class="mx-auto max-w-6xl px-5 pb-24" id="how-it-works" aria-labelledby="how-title">
+    <div class="grid gap-12 rounded-box bg-base-100 px-6 py-12 shadow-(--shadow-panel) sm:px-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-16 lg:px-14">
+      <div class="reveal lg:sticky lg:top-28 lg:self-start">
+        <p class="eyebrow mb-3">How a term works</p>
+        <h2 class="text-[2rem] leading-[1.08] font-semibold tracking-[-0.035em] sm:text-[2.5rem]" id="how-title">From registration to report card in four steps.</h2>
+        <p class="mt-4 leading-relaxed text-muted">Each step is one screen. Nothing is entered twice.</p>
+      </div>
+      <ol class="relative" data-steps>
+        <span class="absolute top-2 bottom-2 left-[1.1875rem] w-0.5 rounded-full bg-base-200" aria-hidden="true"><span class="block h-full w-full origin-top scale-y-0 rounded-full bg-accent-strong transition-transform duration-200 ease-out" data-rail></span></span>
+        <li class="reveal group relative grid grid-cols-[2.5rem_1fr] gap-5 py-4" data-step><span class="figure relative z-[1] flex size-10 items-center justify-center rounded-full border border-hairline bg-base-100 text-sm font-semibold transition-colors duration-500 group-[.is-lit]:border-accent-strong group-[.is-lit]:bg-accent-strong group-[.is-lit]:text-white">01</span><div><h3 class="mt-1.5 text-lg font-semibold tracking-tight">Register pupils</h3><p class="mt-1 leading-relaxed text-muted">Add each pupil to their class. Their ID, like <span class="font-mono text-base-content">PET/2026/0001</span>, is created for you.</p></div></li>
+        <li class="reveal group relative grid grid-cols-[2.5rem_1fr] gap-5 py-4" data-step><span class="figure relative z-[1] flex size-10 items-center justify-center rounded-full border border-hairline bg-base-100 text-sm font-semibold transition-colors duration-500 group-[.is-lit]:border-accent-strong group-[.is-lit]:bg-accent-strong group-[.is-lit]:text-white">02</span><div><h3 class="mt-1.5 text-lg font-semibold tracking-tight">Assign subjects and teachers</h3><p class="mt-1 leading-relaxed text-muted">Pick which subjects each class takes, and which teacher teaches them.</p></div></li>
+        <li class="reveal group relative grid grid-cols-[2.5rem_1fr] gap-5 py-4" data-step><span class="figure relative z-[1] flex size-10 items-center justify-center rounded-full border border-hairline bg-base-100 text-sm font-semibold transition-colors duration-500 group-[.is-lit]:border-accent-strong group-[.is-lit]:bg-accent-strong group-[.is-lit]:text-white">03</span><div><h3 class="mt-1.5 text-lg font-semibold tracking-tight">Set up tests and the exam</h3><p class="mt-1 leading-relaxed text-muted">Decide the tests for the term; the exam takes the rest of the 100 marks.</p></div></li>
+        <li class="reveal group relative grid grid-cols-[2.5rem_1fr] gap-5 py-4" data-step><span class="figure relative z-[1] flex size-10 items-center justify-center rounded-full border border-hairline bg-base-100 text-sm font-semibold transition-colors duration-500 group-[.is-lit]:border-accent-strong group-[.is-lit]:bg-accent-strong group-[.is-lit]:text-white">04</span><div><h3 class="mt-1.5 text-lg font-semibold tracking-tight">Enter scores, print cards</h3><p class="mt-1 leading-relaxed text-muted">Type the class's scores, check the results, then print every report card at once.</p></div></li>
       </ol>
     </div>
   </section>
 
-  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6" aria-labelledby="final-title">
-    <div class="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+  <section class="mx-auto max-w-6xl px-5 pb-24" aria-labelledby="final-title">
+    <div class="reveal flex flex-col items-start justify-between gap-6 rounded-box bg-side px-7 py-10 text-side-ink sm:px-12 sm:py-14 md:flex-row md:items-end">
       <div>
-        <h2 class="font-serif text-3xl leading-tight font-semibold tracking-tight" id="final-title">Ready for {{ CURRENT_TERM_LABEL|default:"this term" }}?</h2>
-        <p class="mt-2 text-muted">Sign in with the staff account the administrator gave you.</p>
+        <h2 class="text-[2rem] leading-tight font-semibold tracking-[-0.035em]" id="final-title">Ready for {{ CURRENT_TERM_LABEL|default:"this term" }}?</h2>
+        <p class="mt-2 text-side-muted">Sign in with the staff account the administrator gave you.</p>
       </div>
-      <a class="btn btn-primary btn-lg" href="{% url 'login' %}">Staff sign in</a>
+      <a class="btn btn-accent btn-lg" href="{% url 'login' %}">Staff sign in<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </div>
   </section>
 </main>
 
-<footer class="border-t border-hairline">
-  <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm sm:px-6">
-    <span class="flex items-center gap-2.5"><span class="brand-mark size-7 text-[0.625rem]" aria-hidden="true">PET</span>{{ SCHOOL_NAME }} · Student records &amp; assessment</span>
-    <span class="tabular-nums text-muted">{{ CURRENT_SESSION }} · {{ CURRENT_TERM_LABEL }}</span>
-  </div>
-</footer>
+{% include "components/site_footer.html" %}
+<script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
+<script src="{% static 'js/motion.js' %}"></script>
 </body>
 </html>
