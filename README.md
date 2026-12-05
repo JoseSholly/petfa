@@ -7,6 +7,7 @@ A small, server-rendered Django app for a Nigerian primary school (Creche → Ba
 - configurable assessment schemes: any number of tests, plus an examination worth the remaining marks out of 100
 - score entry for a whole class at once
 - automatic totals, grades and class results
+- school fees: fees per class per term, cash payments with receipts, and who has paid or still owes
 
 It works on phones and laptops.
 
@@ -87,7 +88,7 @@ This creates the subjects for every class (Creche, KG 1–2, Nursery 1–2, Basi
 ### 5. (Optional) Load demo data
 
 ```bash
-uv run python manage.py seed_demo --with-scheme --with-results --with-staff
+uv run python manage.py seed_demo --with-scheme --with-results --with-staff --with-payments
 ```
 
 ### 6. Run the app
@@ -96,7 +97,7 @@ uv run python manage.py seed_demo --with-scheme --with-results --with-staff
 uv run python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and tops every class up to 50 pupils (550 across the eleven classes, with the same generated names each run). `--with-scheme` sets up a Basic 3 Mathematics scheme from the school default (2 tests × 30 + exam 40 unless changed). `--with-results` adds sample scores for the Basic 3 pupils: three terms of 2025/2026 (in Basic 2) and the first term of 2026/2027, so the student profile has history to show. The eleven classes (Creche, KG 1–2, Nursery 1–2, Basic 1–6) are always created by data migrations.
+Open http://127.0.0.1:8000 to see the public landing page, then sign in (signed-in staff go straight to `/dashboard/`). `seed_demo` is optional and safe to run more than once. It adds 7 subjects, assigns them to classes and tops every class up to 50 pupils (550 across the eleven classes, with the same generated names each run). `--with-scheme` sets up a Basic 3 Mathematics scheme from the school default (2 tests × 30 + exam 40 unless changed). `--with-payments` sets this term's and last term's fees for every class and records a mix of full, part and no payments. `--with-results` adds sample scores for the Basic 3 pupils: three terms of 2025/2026 (in Basic 2) and the first term of 2026/2027, so the student profile has history to show. The eleven classes (Creche, KG 1–2, Nursery 1–2, Basic 1–6) are always created by data migrations.
 
 ### Updating an existing install
 
@@ -228,10 +229,10 @@ Open **Report cards** in the sidebar, then choose a class, a session and a term.
   - Deactivate or reactivate an account, and change roles. The last Admin can't be removed.
 - **Settings → Permissions (Admin only)** switches each Staff ability on or off:
   - **on by default:** enter scores, view results, view students, write teacher remarks, print report cards
-  - **off by default:** register students, edit students, set up assessments
+  - **off by default:** register students, edit students, set up assessments, record payments
 
   Staff abilities only ever apply inside their own assignments.
-- **Settings → Audit log** (Admins only, 50 events per page) records sign-ins and failed sign-in attempts, student registrations and edits (with the fields changed), score entry, staff, passwords, assignments, permissions, promotion and subjects. Score saves by one person on one score sheet within 30 minutes are merged into a single event with running counts.
+- **Settings → Audit log** (Admins only, 50 events per page) records sign-ins and failed sign-in attempts, student registrations and edits (with the fields changed), score entry, staff, passwords, assignments, permissions, promotion, subjects, fee changes, payments and voided payments. Score saves by one person on one score sheet within 30 minutes are merged into a single event with running counts.
 - **The Django admin** (`/admin/`, styled with Jazzmin) is **Admins only**. Staff accounts are created in the app, not the admin.
 
 **Security model**, enforced on the server, not by hiding buttons:
@@ -310,6 +311,20 @@ On a push to `main`, once those pass, it builds the Docker image and pushes it t
 4. **Enter scores.** Use the grid for the whole class. *Find a student* filters the rows by name or ID, and Enter jumps to the first match. Totals and grades update as you type. Each score saves as soon as you leave its box (or press Enter), and the server checks the whole sheet each time. A box with an impossible mark is highlighted, and nothing saves until it's fixed. The *Save* button saves anything still pending. On phones, switch to *One student* mode.
 5. **View results.** Shows totals, grades and remarks, the class average, highest and lowest scores, and the grade distribution.
 6. **Student profile.** Click any student to see their details and every result, grouped by session and then term. Each term shows tests, exam, total and grade per subject, plus a term average, and each session shows a session average. Filter by session and term to narrow it down, or print it.
+
+## School fees and payments
+
+The school is paid in cash (or by transfer or POS) at the office. The app doesn't take payments: it records what was received, so everyone can see who has paid and who still owes. Open **Payments** in the sidebar.
+
+- **Fees (Settings → Fees, Admins only).** Set what every pupil in a class pays for a term, e.g. Basic 2 ₦16,000 for First Term 2026/2027. "Fill every class" applies one amount to all classes, and an empty term is pre-filled from the last term that had fees. Fees can be changed at any time; balances are never stored, so every balance updates straight away. A class's fee can't be removed once payments exist for that term (change the amount instead). The page also shows the fee history and the note printed on receipts.
+- **Record payment.** Find the pupil by name, student ID or admission number. The balance card shows the class fee, what's been paid and what's left. Enter the amount, date and method (cash, bank transfer or POS). Part payments are fine; an amount above the balance, or a payment for a term with no fee set, is refused. Saving opens a printable receipt numbered `RCT/2026/00001` (year of the session, then a running number).
+- **Mistakes** are voided, not deleted (Admins only, with a reason). A voided receipt stays on record, crossed out, and stops counting towards the balance.
+- **Balances** lists every pupil for a term with fee, paid, balance, arrears and status (Paid, Part-paid, Not paid). Search by name or ID; filter by class, session, term and status, or only pupils owing from earlier terms; sort by any column; export the filtered list as CSV.
+- **Payments log** lists every receipt, searchable by pupil or receipt number and filterable by session, term, class, method and dates, with totals and CSV export.
+- **Overview** is the analytics page: collected vs expected, still owed, collection rate compared with last term, pupils fully paid, the paid / part-paid / not-paid split, money received per week, each class's collection, how families paid, the largest balances and recent payments. Choose any session, term or class.
+- **Statement.** Each pupil has a fee statement (every term, its payments and balance), linked from the balances list and from a School fees panel on their profile.
+- **Arrears.** Each term has its own balance, and whatever is unpaid from an earlier term shows as arrears until it's paid. A payment is always recorded against a specific term. A pupil is billed for the terms in which they were in a class, from the term they were registered in, so pupils who join mid-session aren't shown owing for terms before they arrived. Pupils who have left aren't billed (unless they already paid something for that term).
+- **Who can see it:** Admins, and staff with the **Record payments** permission (off by default). Payments are school-wide, so a bursar's account sees every pupil's fees, but only names, classes and payments, never results. Only Admins set fees, edit the receipt note and void payments. The dashboard shows a fees tile, and the top search finds receipt numbers, for the same people.
 
 ## Subjects (Settings → Subjects)
 
@@ -408,4 +423,4 @@ The **admission number** is now optional. It holds the school's own number (e.g.
   - A subject can't be removed from a class once it has an assessment.
 - **Authentication:** Django's built-in auth. `LoginRequiredMiddleware` protects every page by default, logout is a POST form, and sessions last 8 hours.
 
-Out of scope for this version: parents' portal, payments, attendance, SMS, PDF report cards, promotion, multiple roles, an API, and multi-school support.
+Out of scope for this version: parents' portal, online payments, attendance, SMS, PDF report cards, promotion, multiple roles, an API, and multi-school support.

@@ -33,6 +33,7 @@ NAV_SECTIONS = {
     ),
     "account": ("core", {"my_account", "account_password"}),
     "reports": ("reports", None),
+    "payments": ("payments", {"overview", "students", "log", "statement", "receipt", "record"}),
 }
 
 
@@ -50,6 +51,30 @@ def score(value) -> str:
     value = Decimal(value)
     text = f"{value.quantize(Decimal('0.01')):f}".rstrip("0").rstrip(".")
     return text or "0"
+
+
+@register.filter
+def naira(value, places=None) -> str:
+    """12500 -> '₦12,500', 1500.5 -> '₦1,500.50', None -> '—'. Pass 0 to round to whole naira."""
+    if value is None or value == "":
+        return "—"
+    value = Decimal(value)
+    if places == 0 or value == value.to_integral_value():
+        return f"₦{value:,.0f}"
+    return f"₦{value:,.2f}"
+
+
+@register.filter
+def naira_short(value) -> str:
+    """Compact amounts for chart labels: 12500 -> '₦12.5k', 2400000 -> '₦2.4m'."""
+    if value is None:
+        return "—"
+    value = Decimal(value)
+    for size, suffix in ((Decimal(1_000_000), "m"), (Decimal(1_000), "k")):
+        if abs(value) >= size:
+            text = f"{value / size:.1f}".removesuffix(".0")
+            return f"₦{text}{suffix}"
+    return f"₦{value:,.0f}"
 
 
 # A fixed attribute string; marked safe so autoescaping doesn't turn the quotes into &quot;.

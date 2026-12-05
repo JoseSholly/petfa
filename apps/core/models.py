@@ -71,6 +71,13 @@ class SchoolSettings(models.Model):
     school_motto = models.CharField(max_length=120, blank=True)
     head_teacher_name = models.CharField("head teacher's name", max_length=120, blank=True)
     next_term_begins = models.DateField(null=True, blank=True)
+    # Printed at the foot of every fee receipt
+    receipt_footer = models.CharField(
+        "receipt note",
+        max_length=200,
+        blank=True,
+        help_text="Printed at the bottom of every receipt, e.g. the bursar's phone number or “No refunds”.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

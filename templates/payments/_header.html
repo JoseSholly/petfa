@@ -1,0 +1,22 @@
+{% comment %}
+Header and section tabs shared by the payments pages.
+  {% include "payments/_header.html" with tab="overview" title="School fees" eyebrow="First Term 2026/2027" %}
+Optional: hide_record (no "Record payment" button), record_url (pre-filled record link).
+{% endcomment %}
+<header class="page-header mb-4">
+  <div class="min-w-0">
+    <p class="eyebrow mb-1">{{ eyebrow }}</p>
+    <h1 class="page-title">{{ title }}</h1>
+  </div>
+  {% if not hide_record %}
+  <div class="page-actions">
+    <a href="{% if record_url %}{{ record_url }}{% else %}{% url 'payments:record' %}{% endif %}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Record payment</a>
+  </div>
+  {% endif %}
+</header>
+<nav class="mb-6 flex gap-6 overflow-x-auto border-b border-hairline" aria-label="School fees sections">
+  <a class="tab-link" href="{% url 'payments:overview' %}{% if query %}?{{ query }}{% endif %}" {% if tab == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+  <a class="tab-link" href="{% url 'payments:students' %}{% if query %}?{{ query }}{% endif %}" {% if tab == 'students' %}aria-current="page"{% endif %}>Balances</a>
+  <a class="tab-link" href="{% url 'payments:log' %}" {% if tab == 'log' %}aria-current="page"{% endif %}>Payments log</a>
+  {% if access.is_admin %}<a class="tab-link" href="{% url 'payments:fees' %}">Fees</a>{% endif %}
+</nav>

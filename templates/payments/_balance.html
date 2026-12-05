@@ -1,0 +1,39 @@
+{% load ui %}
+<section class="panel" aria-labelledby="balance-title">
+  <header class="panel-header"><div><h2 class="panel-title" id="balance-title">Balance</h2><p class="panel-meta">{% if label %}{{ label }}{% else %}Choose a pupil to see what they owe{% endif %}</p></div>
+    <span class="htmx-indicator loading loading-spinner loading-sm text-muted" aria-hidden="true"></span>
+  </header>
+  {% if not student %}
+  <div x-init="balance = null">{% include "components/empty_state.html" with icon="bi-person" message="No pupil chosen yet." detail="Search for the pupil on the left. Their fee, what they've paid and what's left show here." only %}</div>
+  {% elif fee is None %}
+  <div class="panel-body" x-init="balance = null">
+    <div class="alert alert-soft alert-warning items-start"><i class="bi bi-exclamation-triangle mt-0.5" aria-hidden="true"></i>
+      <span>{% if school_class %}No fee is set for <strong>{{ school_class.name }}</strong> in {{ label }}, so a payment can't be recorded yet.{% if access.is_admin %} <a class="link font-medium" href="{% url 'payments:fees' %}">Set fees</a>{% else %} Ask an Admin to set it.{% endif %}{% else %}{{ student.full_name }} wasn't in a class in that session.{% endif %}</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel-body space-y-4" x-init="balance = {{ balance|stringformat:'s' }}">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div><p class="text-sm text-muted">Left to pay</p><p class="stat-value">{{ balance|naira }}</p></div>
+      {% if balance == 0 %}<span class="badge badge-soft badge-success font-medium"><i class="bi bi-check2" aria-hidden="true"></i>Fully paid</span>{% endif %}
+    </div>
+    <div class="h-3 overflow-hidden rounded-full bg-base-200" role="img" aria-label="{{ paid_pct }}% of the fee paid"><div class="bar-fill fill-sage-stripe" style="width: {{ paid_pct }}%"></div></div>
+    <dl class="grid grid-cols-3 gap-3 text-sm">
+      <div><dt class="text-muted">{{ school_class.name }} fee</dt><dd class="figure font-semibold">{{ fee|naira }}</dd></div>
+      <div><dt class="text-muted">Paid so far</dt><dd class="figure font-semibold">{{ paid|naira }}</dd></div>
+      <div><dt class="text-muted">Paid</dt><dd class="figure font-semibold">{{ paid_pct }}%</dd></div>
+    </dl>
+    {% if arrears %}<p class="flex items-start gap-2 rounded-field bg-amber-50 px-3 py-2.5 text-sm text-amber-900"><i class="bi bi-clock-history mt-0.5" aria-hidden="true"></i><span>Also owes <strong class="figure">{{ arrears|naira }}</strong> from earlier terms. Record that against the earlier term.</span></p>{% endif %}
+    {% if balance %}
+    <div>
+      <p class="mb-2 text-sm font-medium">Quick fill</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-subtle btn-sm" @click="amount = '{{ balance|stringformat:'s' }}'">Full balance · {{ balance|naira }}</button>
+        {% if half >= 1 %}<button type="button" class="btn btn-subtle btn-sm" @click="amount = '{{ half|floatformat:2 }}'">Half · {{ half|naira }}</button>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <footer class="panel-footer"><a class="btn btn-ghost btn-sm" href="{% url 'payments:statement' student.uuid %}">Full statement<i class="bi bi-arrow-right" aria-hidden="true"></i></a></footer>
+  {% endif %}
+</section>

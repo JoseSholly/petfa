@@ -134,8 +134,18 @@ def student_detail(request, uuid):
             "filters": filters,
             "filtered": bool(session or term),
             "sessions": service.by_session(session, term),
+            "fees": _fee_summary(student) if policy.can(Capability.RECORD_PAYMENTS) else None,
         },
     )
+
+
+def _fee_summary(student):
+    """This term's fee position for the profile's School fees panel."""
+    from apps.core.calendar import current_term
+    from apps.payments.services import BalanceReport
+
+    report = BalanceReport(current_session(), current_term(), student=student)
+    return {"label": report.label, "row": report.row_for(student)}
 
 
 def _year_or_none(value):

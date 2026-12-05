@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}School fees{% endblock %}
+{% block content %}
+{% include "payments/_header.html" with tab="overview" eyebrow="School fees · "|add:label title="Fees and payments" %}
+
+{# ---- Term / class picker ---- #}
+<form method="get" class="mb-6 flex flex-wrap items-end gap-3" aria-label="Choose a term and class">
+  <div class="min-w-32 flex-1 sm:flex-none"><label class="field-label" for="{{ form.session.id_for_label }}">Session</label>{{ form.session }}</div>
+  <div class="min-w-32 flex-1 sm:flex-none"><label class="field-label" for="{{ form.term.id_for_label }}">Term</label>{{ form.term }}</div>
+  <div class="min-w-40 flex-1 sm:flex-none"><label class="field-label" for="{{ form.school_class.id_for_label }}">Class</label>{{ form.school_class }}</div>
+  <button type="submit" class="btn btn-neutral">Show</button>
+  {% if filtered %}<a href="{% url 'payments:overview' %}?session={{ session }}&term={{ term }}" class="btn btn-ghost">Whole school</a>{% endif %}
+</form>
+
+{# ---- Headline figures ---- #}
+<section class="panel mb-6" aria-label="Headline figures">
+  <div class="kpi-grid">
+    <div class="kpi">
+      <p class="kpi-label">Collected</p>
+      <p class="kpi-value">{{ summary.collected|naira }}</p>
+      <p class="kpi-foot"><span>of <span class="figure font-semibold text-base-content">{{ summary.expected|naira }}</span> expected</span></p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Still owed this term</p>
+      <p class="kpi-value">{{ summary.outstanding|naira }}</p>
+      <p class="kpi-foot">{% if summary.owing %}<a class="badge badge-soft badge-warning badge-sm font-medium hover:underline" href="{% url 'payments:students' %}?{{ query }}&status=owing"><span class="figure">{{ summary.owing }}</span> pupil{{ summary.owing|pluralize }} owing</a>{% else %}<span>Nobody owes this term</span>{% endif %}{% if summary.arrears %}<span>+ <span class="figure">{{ summary.arrears|naira }}</span> arrears</span>{% endif %}</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Collection rate</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ summary.rate }}%</span>
+        {% if rate_change is not None %}<span class="delta{% if rate_change < 0 %} delta-down{% endif %}"><i class="bi {% if rate_change >= 0 %}bi-arrow-up-right{% else %}bi-arrow-down-right{% endif %}" aria-hidden="true"></i><span class="figure">{% if rate_change >= 0 %}+{% endif %}{{ rate_change }}</span> pts</span>{% endif %}
+      </p>
+      <div class="bar-track" role="img" aria-label="{{ summary.rate }}% of expected fees collected"><div class="bar-fill" style="width: {{ summary.rate }}%"></div></div>
+      <p class="kpi-foot"><span>{% if previous.expected %}{{ previous_label }}: <span class="figure">{{ previous.rate }}%</span>{% else %}No fees set for {{ previous_label }}{% endif %}</span></p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Fully paid</p>
+      <p class="flex flex-wrap items-baseline gap-x-2.5"><span class="kpi-value">{{ summary.counts.paid }}</span><span class="text-sm text-muted">of <span class="figure">{{ summary.billed }}</span> pupils</span></p>
+      <p class="kpi-foot"><span><span class="figure font-semibold text-base-content">{{ summary.counts.part }}</span> part-paid · <span class="figure font-semibold text-base-content">{{ summary.counts.unpaid }}</span> not paid</span></p>
+    </div>
+  </div>
+</section>
+
+{% if findings %}
+<section class="panel mb-6" aria-labelledby="findings-title">
+  <header class="panel-header py-3.5"><h2 class="panel-title flex items-center gap-2" id="findings-title"><i class="bi bi-lightbulb text-accent-strong" aria-hidden="true"></i>Worth knowing</h2>
+    {% if access.is_admin and summary.counts.no_fee %}<a class="btn btn-ghost btn-sm" href="{% url 'payments:fees' %}?session={{ session }}&term={{ term }}">Set fees<i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+  </header>
+  <ul class="divide-y divide-hairline">
+    {% for f in findings %}
+    <li class="panel-row flex items-start gap-3 text-sm"><i class="bi {% if f.tone == 'warn' %}bi-exclamation-circle text-warning{% else %}bi-info-circle text-muted{% endif %} mt-0.5" aria-hidden="true"></i><span>{{ f.text }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{# ---- Status mix and weekly collections ---- #}
+<div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+  <section class="panel flex flex-col lg:col-span-5" aria-labelledby="mix-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="mix-title">Who has paid</h2><p class="panel-meta">Pupils with a fee this term</p></div></header>
+    {% if summary.billed %}
+    <div class="panel-body flex flex-1 flex-col gap-5">
+      <div class="stack-bar h-4!" role="img" aria-label="{% for m in mix %}{{ m.label }} {{ m.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+        {% for m in mix %}{% if m.count %}<span class="{% if m.key == 'paid' %}stack-good{% elif m.key == 'part' %}stack-mid{% else %}stack-low{% endif %}" style="width: {{ m.pct }}%"></span>{% endif %}{% endfor %}
+      </div>
+      <ul class="divide-y divide-hairline text-sm">
+        {% for m in mix %}
+        <li><a class="-mx-2 flex min-h-11 items-center gap-2.5 rounded-field px-2 transition-colors duration-150 hover:bg-base-200 active:bg-base-300/60" href="{% url 'payments:students' %}?{{ query }}&status={{ m.key }}">
+          <i class="swatch {% if m.key == 'paid' %}stack-good{% elif m.key == 'part' %}stack-mid{% else %}stack-low{% endif %}" aria-hidden="true"></i>
+          <span class="min-w-0 flex-1 font-medium">{{ m.label }}</span>
+          <span class="figure font-semibold">{{ m.count }}</span>
+          <span class="figure w-11 text-right text-muted">{{ m.pct }}%</span>
+          <i class="bi bi-chevron-right text-xs text-muted" aria-hidden="true"></i>
+        </a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-tags" message="No fees set for this term yet." detail="Once fees are set, you'll see who has paid here." only %}
+    {% endif %}
+  </section>
+
+  <section class="panel flex flex-col lg:col-span-7" aria-labelledby="weeks-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="weeks-title">Money received by week</h2><p class="panel-meta">{% if weeks %}<span class="figure">{{ weeks_total|naira }}</span> over {{ weeks|length }} week{{ weeks|length|pluralize }}; this week is striped{% else %}Payments for {{ label }}{% endif %}</p></div></header>
+    {% if weeks %}
+    <div class="panel-body flex flex-1 flex-col">
+      <div class="flex h-52 items-end gap-1.5 border-b border-hairline sm:gap-2" role="img"
+           aria-label="Money received per week: {% for w in weeks %}week of {{ w.label }} {{ w.total|naira }}{% if not forloop.last %}, {% endif %}{% endfor %}.">
+        {% for w in weeks %}
+        <div class="group relative flex h-full flex-1 flex-col items-center justify-end">
+          <span class="pointer-events-none absolute -top-1 z-10 hidden -translate-y-full rounded-lg border border-hairline bg-base-100 px-2 py-1 text-xs whitespace-nowrap shadow-md group-hover:block">Week of {{ w.label }}<span class="figure block font-semibold">{{ w.total|naira }} · {{ w.count }} receipt{{ w.count|pluralize }}</span></span>
+          <div class="bar-grow w-full max-w-10 rounded-t-md rounded-b-sm {% if w.is_current %}fill-sage-stripe{% elif w.total %}bg-accent-strong{% else %}bg-base-300{% endif %}" style="--i: {{ forloop.counter0 }}; height: {% if w.total %}{{ w.height }}{% else %}1{% endif %}%"></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-2 flex gap-1.5 sm:gap-2" aria-hidden="true">
+        {% for w in weeks %}<span class="flex-1 truncate text-center text-[0.6875rem] text-muted {% if w.is_current %}font-semibold text-base-content{% endif %}">{% if forloop.first or forloop.last or forloop.counter|divisibleby:3 %}{{ w.label }}{% endif %}</span>{% endfor %}
+      </div>
+    </div>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-bar-chart" message="No payments recorded for this term yet." only %}
+    {% endif %}
+  </section>
+</div>
+
+{# ---- Classes and payment methods ---- #}
+<div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+  <section class="panel lg:col-span-8" aria-labelledby="classes-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="classes-title">Classes compared</h2><p class="panel-meta">Share of each class's fees collected</p></div></header>
+    <ul class="divide-y divide-hairline">
+      {% for row in class_rows %}
+      {% with s=row.summary %}
+      <li>
+        <a class="panel-row grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 transition-colors duration-150 hover:bg-base-200/50 active:bg-base-200 sm:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_3rem_minmax(0,11rem)]"
+           href="{% url 'payments:students' %}?session={{ session }}&term={{ term }}&school_class={{ row.school_class.uuid }}">
+          <span class="truncate font-semibold">{{ row.school_class.name }}<span class="block text-xs font-normal text-muted">{% if row.fee is None %}No fee set{% else %}{{ row.fee|naira }} each{% endif %}</span></span>
+          <span class="bar-track" role="img" aria-label="{{ row.school_class.name }}: {{ s.rate }}% collected">{% if s.expected %}<span class="bar-fill block" style="width: {{ s.rate }}%"></span>{% endif %}</span>
+          <span class="figure text-right text-sm font-semibold">{% if s.expected %}{{ s.rate }}%{% else %}—{% endif %}</span>
+          <span class="col-span-3 text-xs text-muted sm:col-span-1 sm:text-right"><span class="figure">{{ s.collected|naira }}</span> of <span class="figure">{{ s.expected|naira }}</span><span class="block">{% if s.owing %}<span class="figure">{{ s.owing }}</span> of <span class="figure">{{ s.billed }}</span> owing{% elif s.billed %}Everyone paid{% else %}<span class="figure">{{ s.pupils }}</span> pupil{{ s.pupils|pluralize }}{% endif %}</span></span>
+        </a>
+      </li>
+      {% endwith %}
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel flex flex-col lg:col-span-4" aria-labelledby="methods-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="methods-title">How families paid</h2><p class="panel-meta">{{ label }}</p></div></header>
+    <ul class="panel-body flex flex-1 flex-col gap-4">
+      {% for m in methods %}
+      <li>
+        <p class="mb-1.5 flex items-baseline justify-between gap-3 text-sm"><span class="font-medium">{{ m.label }}</span><span><span class="figure font-semibold">{{ m.total|naira }}</span> <span class="figure text-muted">· {{ m.pct }}%</span></span></p>
+        <div class="bar-track" role="img" aria-label="{{ m.label }}: {{ m.pct }}% of money received"><div class="bar-fill" style="width: {{ m.pct }}%"></div></div>
+        <p class="mt-1 text-xs text-muted"><span class="figure">{{ m.count }}</span> receipt{{ m.count|pluralize }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+{# ---- Largest balances and recent payments ---- #}
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+  <section class="panel" aria-labelledby="debtors-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="debtors-title">Largest balances</h2><p class="panel-meta">This term plus earlier terms</p></div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'payments:students' %}?{{ query }}&status=owing&sort=balance">See all owing<i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+    {% if debtors %}
+    <ul class="divide-y divide-hairline">
+      {% for r in debtors %}
+      <li><a class="panel-row flex items-center gap-3 transition-colors duration-150 hover:bg-base-200/50 active:bg-base-200" href="{% url 'payments:statement' r.student.uuid %}">
+        <span class="initials initials-sm" aria-hidden="true">{{ r.student.initials }}</span>
+        <span class="min-w-0 flex-1"><span class="block truncate font-semibold">{{ r.student.full_name }}</span><span class="block text-xs text-muted">{{ r.school_class.name }}{% if r.arrears %} · <span class="figure">{{ r.arrears|naira }}</span> from earlier terms{% endif %}</span></span>
+        {% include "payments/_status.html" with status=r.status label=r.status_label only %}
+        <span class="figure w-24 text-right font-semibold">{{ r.total_owing|naira }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-check2-circle" message="Nobody owes anything." only %}
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="recent-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="recent-title">Recent payments</h2><p class="panel-meta">{{ label }}</p></div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'payments:log' %}?session={{ session }}&term={{ term }}">Payments log<i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+    {% if recent %}
+    <ul class="divide-y divide-hairline">
+      {% for p in recent %}
+      <li><a class="panel-row flex items-center gap-3 transition-colors duration-150 hover:bg-base-200/50 active:bg-base-200" href="{% url 'payments:receipt' p.uuid %}">
+        <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+        <span class="min-w-0 flex-1"><span class="block truncate font-semibold">{{ p.student.full_name }}</span><span class="block text-xs text-muted"><span class="font-mono">{{ p.receipt_number }}</span> · {{ p.paid_on|date:"j M" }} · {{ p.get_method_display }}</span></span>
+        <span class="figure font-semibold">{{ p.amount|naira }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-receipt" message="No payments recorded for this term yet." only %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -171,6 +171,20 @@
   </section>
 </div>
 
+{% if fees %}
+<a class="panel mb-4 flex flex-col gap-4 px-5 py-5 transition-shadow duration-150 hover:shadow-[0_1px_2px_rgb(25_26_23/0.05),0_18px_40px_-18px_rgb(25_26_23/0.25)] active:shadow-(--shadow-panel) sm:flex-row sm:items-center sm:px-6" href="{% url 'payments:overview' %}" aria-labelledby="fees-tile-title">
+  <div class="min-w-0 sm:w-64">
+    <h2 class="text-sm text-muted" id="fees-tile-title">School fees this term</h2>
+    <p class="flex flex-wrap items-baseline gap-x-2"><span class="stat-value">{{ fees.collected|naira }}</span><span class="text-sm text-muted">of <span class="figure">{{ fees.expected|naira }}</span></span></p>
+  </div>
+  <div class="min-w-0 flex-1">
+    <div class="h-3.5 overflow-hidden rounded-full bg-base-200" role="img" aria-label="{{ fees.rate }}% of expected fees collected"><div class="bar-fill fill-sage-stripe" style="width: {{ fees.rate }}%"></div></div>
+    <p class="mt-2 flex flex-wrap justify-between gap-3 text-[0.8125rem] text-muted"><span><span class="figure font-semibold text-base-content">{{ fees.rate }}%</span> collected</span><span>{% if fees.owing %}<span class="figure font-semibold text-base-content">{{ fees.owing }}</span> pupil{{ fees.owing|pluralize }} owing · <span class="figure">{{ fees.outstanding|naira }}</span>{% elif fees.expected %}Everyone has paid{% else %}No fees set yet{% endif %}</span></p>
+  </div>
+  <span class="text-sm font-medium whitespace-nowrap">Payments<i class="bi bi-arrow-right ml-1" aria-hidden="true"></i></span>
+</a>
+{% endif %}
+
 {% if access.is_admin %}
 <section class="panel mb-4" aria-label="Staffing">
   <div class="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-2 sm:divide-x sm:divide-y-0">

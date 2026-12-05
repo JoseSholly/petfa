@@ -14,7 +14,7 @@ from apps.assessments.forms import SchemeStructureForm, ScorePickerForm
 from apps.students.services import StudentService
 
 from .analytics import TermAnalytics
-from .calendar import current_session, current_term_label
+from .calendar import current_session, current_term, current_term_label
 from .forms import SchoolSettingsForm, StartSessionForm
 from .models import SchoolSettings
 from .preferences import get_prefs
@@ -77,8 +77,15 @@ def dashboard(request):
             # Only read when a "not started" subject is shown, so most dashboards skip the query.
             "school_defaults_label": SimpleLazyObject(lambda: SchoolSettings.load().default_structure_label),
             "assignments": policy.assignments,
+            "fees": _fees_summary() if policy.can(Capability.RECORD_PAYMENTS) else None,
         },
     )
+
+
+def _fees_summary():
+    from apps.payments.services import BalanceReport
+
+    return BalanceReport(current_session(), current_term()).summary
 
 
 def _last(value):
@@ -153,7 +160,16 @@ def global_search(request):
     q = request.GET.get("q", "").strip()
     if request.headers.get("HX-Request"):
         results = StudentService.quick_search(q, policy=request.access)
-        return render(request, "partials/_search_results.html", {"results": results, "q": q})
+        receipts = []
+        if len(q) >= 3 and request.access.can(Capability.RECORD_PAYMENTS):
+            from apps.payments.models import Payment
+
+            receipts = list(
+                Payment.objects.filter(receipt_number__icontains=q)
+                .select_related("student")
+                .order_by("-receipt_number")[:5]
+            )
+        return render(request, "partials/_search_results.html", {"results": results, "q": q, "receipts": receipts})
     return redirect(f"{reverse('students:list')}?q={q}")
 
 

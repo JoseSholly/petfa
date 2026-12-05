@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ student.full_name }} · Fees{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'payments:overview' %}">School fees</a></li><li><a href="{% url 'payments:students' %}">Balances</a></li><li><span aria-current="page">{{ student.full_name }}</span></li></ul></nav>{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="flex min-w-0 items-center gap-4">
+    <span class="initials initials-lg" aria-hidden="true">{{ student.initials }}</span>
+    <div class="min-w-0">
+      <p class="eyebrow mb-1">Fee statement</p>
+      <h1 class="page-title truncate">{{ student.full_name }}</h1>
+      <p class="mt-1 text-sm text-muted"><span class="font-mono">{{ student.student_id }}</span> · {{ student.school_class.name }}{% if student.guardian_phone %} · <a class="hover:underline" href="tel:{{ student.guardian_phone }}"><i class="bi bi-telephone" aria-hidden="true"></i> {{ student.guardian_name|default:"Parent" }} {{ student.guardian_phone }}</a>{% endif %}</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    {% if can.view_students %}<a href="{{ student.get_absolute_url }}" class="btn btn-subtle"><i class="bi bi-person" aria-hidden="true"></i>Profile</a>{% endif %}
+    <button type="button" class="btn btn-subtle" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i>Print</button>
+    <a href="{% url 'payments:record' %}?student={{ student.uuid }}" class="btn btn-primary no-print"><i class="bi bi-plus-lg" aria-hidden="true"></i>Record payment</a>
+  </div>
+</header>
+
+<section class="panel mb-6" aria-label="Summary">
+  <div class="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+    <div class="stat-tile">
+      <p class="text-sm text-muted">{{ current_label }}</p>
+      {% if current and current.fee is not None %}
+      <p class="flex flex-wrap items-center gap-x-2.5"><span class="stat-value">{{ current.balance|naira }}</span>{% include "payments/_status.html" with status=current.status label=current.status_label only %}</p>
+      <p class="text-[0.8125rem] text-muted">left of <span class="figure">{{ current.fee|naira }}</span>; paid <span class="figure">{{ current.paid|naira }}</span></p>
+      {% else %}
+      <p class="stat-value text-muted">—</p><p class="text-[0.8125rem] text-muted">No fee set for this term</p>
+      {% endif %}
+    </div>
+    <div class="stat-tile">
+      <p class="text-sm text-muted">Owed from earlier terms</p>
+      <p class="stat-value">{{ arrears|naira }}</p>
+      <p class="text-[0.8125rem] text-muted">{% if arrears %}Record it against the term it's for{% else %}Nothing outstanding{% endif %}</p>
+    </div>
+    <div class="stat-tile">
+      <p class="text-sm text-muted">Paid in total</p>
+      <p class="stat-value">{{ total_paid|naira }}</p>
+      <p class="text-[0.8125rem] text-muted">Across {{ terms|length }} term{{ terms|length|pluralize }}</p>
+    </div>
+  </div>
+</section>
+
+{% for t in terms %}
+<section class="panel mb-6" aria-labelledby="term-{{ forloop.counter }}">
+  <header class="panel-header">
+    <div>
+      <h2 class="panel-title" id="term-{{ forloop.counter }}">{{ t.label }}</h2>
+      <p class="panel-meta">{{ t.school_class.name|default:"No class" }} · fee {{ t.fee|naira }}</p>
+    </div>
+    <div class="flex items-center gap-3">
+      {% include "payments/_status.html" with status=t.status label=t.status_label only %}
+      {% if t.balance and t.fee is not None %}<a class="btn btn-subtle btn-sm no-print" href="{% url 'payments:record' %}?student={{ student.uuid }}&session={{ t.session }}&term={{ t.term }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Pay<span class="sr-only"> for {{ t.label }}</span></a>{% endif %}
+    </div>
+  </header>
+  {% if t.fee %}
+  <div class="px-5 pt-4 sm:px-6">
+    <div class="h-2.5 overflow-hidden rounded-full bg-base-200" role="img" aria-label="{{ t.paid_pct }}% paid"><div class="bar-fill" style="width: {{ t.paid_pct }}%"></div></div>
+    <p class="mt-2 flex justify-between text-sm"><span>Paid <span class="figure font-semibold">{{ t.paid|naira }}</span></span><span>Balance <span class="figure font-semibold">{{ t.balance|naira }}</span></span></p>
+  </div>
+  {% endif %}
+  {% if t.payments %}
+  <ul class="mt-3 divide-y divide-hairline border-t border-hairline">
+    {% for p in t.payments %}
+    <li class="panel-row flex items-center gap-3 {% if p.is_void %}text-muted{% endif %}">
+      <span class="min-w-0 flex-1">
+        <a class="font-mono text-sm font-medium hover:underline" href="{% url 'payments:receipt' p.uuid %}">{{ p.receipt_number }}</a>{% if p.is_void %} <span class="badge badge-ghost badge-sm">Void: {{ p.void_reason }}</span>{% endif %}
+        <span class="block text-xs text-muted">{{ p.paid_on|date:"j M Y" }} · {{ p.get_method_display }}{% if p.recorded_by %} · {{ p.recorded_by.get_full_name }}{% endif %}{% if p.note %} · {{ p.note }}{% endif %}</span>
+      </span>
+      <span class="figure font-semibold {% if p.is_void %}line-through{% endif %}">{{ p.amount|naira }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="panel-row mt-3 border-t border-hairline text-sm text-muted">No payments for this term yet.</p>
+  {% endif %}
+</section>
+{% empty %}
+<section class="panel">{% include "components/empty_state.html" with icon="bi-receipt" message="No fees or payments on record for this pupil yet." detail="Terms appear here once a fee is set for their class." only %}</section>
+{% endfor %}
+{% endblock %}

@@ -41,6 +41,9 @@ OBJECT_ROUTES = {
     "reports:remarks": "class",
     "reports:print": "class",
     "reports:student": "pupil",
+    "payments:statement": "pupil",
+    "payments:receipt": "payment",
+    "payments:void": "payment",
 }
 ALLOWED_OK = {200, 302, 405}
 
@@ -75,7 +78,20 @@ def _objects(world):
     victim_assignment = TeachingAssignment.objects.create(
         user=assigned, school_class=p2, academic_year=current_session(), is_class_teacher=True
     )
+    import datetime
+    from decimal import Decimal
+
+    from apps.core.calendar import current_term
+    from apps.payments.models import TermFee
+    from apps.payments.services import PaymentService
+
+    pupil = world["pupils"]["PRI2"][0]
+    TermFee.objects.create(school_class=p2, academic_year=current_session(), term=current_term(), amount=10000)
+    payment = PaymentService().record(
+        pupil, current_session(), current_term(), Decimal(1000), datetime.date.today() - datetime.timedelta(days=1)
+    )
     return {
+        "payment": payment.uuid,
         "assignment": victim_assignment.uuid,
         "pupil": world["pupils"]["PRI2"][0].uuid,
         "class": p2.uuid,
@@ -174,6 +190,8 @@ def test_staff_posts_outside_scope_change_nothing(client, world, user):
         "academics.ClassSubject",
         "accounts.TeachingAssignment",
         "auth.User",
+        "payments.Payment",
+        "payments.TermFee",
     ]
 
     def snapshot():
@@ -213,6 +231,19 @@ def test_staff_posts_outside_scope_change_nothing(client, world, user):
         (reverse("staff_assignments", args=[world["ct"].profile.uuid]), {f"ct_{p2.uuid.hex}": "1"}),
         (reverse("staff_create"), {"full_name": "X", "email": "x@petfa.test", "role": "ADMIN"}),
         (reverse("permissions"), {cap.codename: "1" for cap in Capability}),
+        (
+            reverse("payments:record"),
+            {
+                "student": pupil.uuid,
+                "session": scheme.academic_year,
+                "term": "FIRST",
+                "amount": "500",
+                "paid_on": "2026-01-05",
+                "method": "CASH",
+            },
+        ),
+        (reverse("payments:void", args=[objects["payment"]]), {"reason": "nope"}),
+        (reverse("payments:fees"), {"session": scheme.academic_year, "term": "FIRST", f"fee_{p2.uuid.hex}": "1"}),
     ]
     for url, data in attempts:
         response = client.post(url, data)

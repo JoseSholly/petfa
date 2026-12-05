@@ -12,6 +12,7 @@ urlpatterns = [
     path("assessments/", include("apps.assessments.urls")),
     path("results/", assessment_views.results_index, name="results_index"),
     path("reports/", include("apps.reports.urls")),
+    path("payments/", include("apps.payments.urls")),
     path("", include("apps.academics.urls")),
     path("", include("apps.core.urls")),
 ]
