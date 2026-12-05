@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Fees · Settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+
+<div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+<section class="panel xl:col-span-8" aria-labelledby="fees-title"
+         x-data="{ all: '', fill() { if (this.all === '') return; $root.querySelectorAll('[data-fee]').forEach(i => { i.value = this.all; }); } }">
+  <header class="panel-header">
+    <div class="min-w-0 flex-[1_1_16rem]">
+      <h2 class="panel-title" id="fees-title">School fees for {{ label }}</h2>
+      <p class="mt-0.5 text-sm text-muted">What every pupil in a class pays this term. You can change a fee at any time; every balance updates straight away.</p>
+    </div>
+    <span class="chip"><span class="figure">{{ total_set }}</span>/<span class="figure">{{ rows|length }}</span> classes set</span>
+  </header>
+
+  <form method="get" class="flex flex-wrap items-end gap-3 border-b border-hairline bg-base-200/60 px-5 py-4 sm:px-6" aria-label="Choose a term">
+    <div class="min-w-36 flex-1 sm:flex-none"><label class="field-label" for="{{ form.session.id_for_label }}">Session</label>{{ form.session }}</div>
+    <div class="min-w-36 flex-1 sm:flex-none"><label class="field-label" for="{{ form.term.id_for_label }}">Term</label>{{ form.term }}</div>
+    <button type="submit" class="btn btn-neutral">Show</button>
+  </form>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="session" value="{{ session }}">
+    <input type="hidden" name="term" value="{{ term }}">
+
+    {% if has_errors %}<div class="alert alert-soft alert-error m-5 mb-0 sm:mx-6" role="alert" tabindex="-1" id="form-errors"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i><span>Some amounts aren't valid. Fix the highlighted classes and save again.</span></div>{% endif %}
+    {% if is_new_term and suggested_label %}
+    <div class="alert alert-soft alert-info m-5 mb-0 sm:mx-6"><i class="bi bi-info-circle" aria-hidden="true"></i><span>No fees are set for {{ label }} yet. The boxes are filled in from <strong>{{ suggested_label }}</strong>: check them, then save.</span></div>
+    {% elif is_new_term %}
+    <div class="alert alert-soft alert-info m-5 mb-0 sm:mx-6"><i class="bi bi-info-circle" aria-hidden="true"></i><span>No fees are set for {{ label }} yet. Enter each class's fee, or use one amount for every class.</span></div>
+    {% endif %}
+
+    <div class="flex flex-wrap items-end gap-3 px-5 pt-5 sm:px-6">
+      <div class="w-full sm:w-56">
+        <label class="field-label" for="fee-all">Same amount for every class</label>
+        <label class="input w-full"><span class="text-muted" aria-hidden="true">₦</span><input id="fee-all" type="text" inputmode="decimal" placeholder="e.g. 15000" x-model="all" @keydown.enter.prevent="fill()"></label>
+      </div>
+      <button type="button" class="btn btn-subtle" @click="fill()" :disabled="all === ''"><i class="bi bi-arrow-down-square" aria-hidden="true"></i>Fill every class</button>
+    </div>
+
+    <ul class="mt-5 divide-y divide-hairline border-t border-hairline">
+      {% for row in rows %}
+      <li class="panel-row grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)] items-center gap-x-4 gap-y-1">
+        <div class="min-w-0">
+          <label class="font-semibold" for="{{ row.name }}">{{ row.school_class.name }}</label>
+          <p class="text-xs text-muted">{% if row.saved %}Saved <span class="figure">{{ row.saved.amount|naira }}</span>{% if row.has_payments %} · payments recorded{% endif %}{% else %}Not set{% endif %}</p>
+        </div>
+        <div>
+          <label class="input w-full{% if row.error %} input-error{% endif %}"><span class="text-muted" aria-hidden="true">₦</span>
+            <input id="{{ row.name }}" name="{{ row.name }}" type="text" inputmode="decimal" value="{{ row.value }}" data-fee placeholder="No fee" class="figure text-right"
+                   {% if row.error %}aria-invalid="true" aria-describedby="{{ row.name }}_error"{% endif %} autocomplete="off">
+          </label>
+          {% if row.error %}<p class="field-error" id="{{ row.name }}_error">{{ row.error }}</p>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <footer class="panel-footer">
+      <p class="text-sm text-muted">Leave a box empty for a class that pays nothing this term.</p>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i>Save fees</button>
+    </footer>
+  </form>
+</section>
+
+<div class="flex flex-col gap-6 xl:col-span-4">
+  <section class="panel" aria-labelledby="history-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="history-title">Fee history</h2><p class="panel-meta">The last terms with fees set</p></div></header>
+    {% if history_terms %}
+    <div class="overflow-x-auto">
+      <table class="table data-table">
+        <caption class="sr-only">Fees by class and term</caption>
+        <thead><tr><th scope="col">Class</th>{% for t in history_terms %}<th scope="col" class="text-right" title="{{ t.label }}"><span class="block">{{ t.term }}</span><span class="block font-normal normal-case tracking-normal">{{ t.session }}</span></th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in history %}
+          <tr><th scope="row" class="font-medium whitespace-nowrap">{{ row.school_class.name }}</th>{% for a in row.amounts %}<td class="figure text-right whitespace-nowrap">{% if a is None %}<span class="text-muted">—</span>{% else %}{{ a|naira_short }}{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% include "components/empty_state.html" with icon="bi-clock-history" message="No fees set yet." detail="Each term you save appears here, so you can compare." only %}
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="receipt-title">
+    <header class="panel-header"><div><h2 class="panel-title" id="receipt-title">Receipts</h2><p class="panel-meta">Printed on every payment receipt</p></div></header>
+    <form method="post" class="panel-body space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="note">
+      <input type="hidden" name="session" value="{{ session }}">
+      <input type="hidden" name="term" value="{{ term }}">
+      {% include "components/field.html" with field=note_form.receipt_footer %}
+      <button type="submit" class="btn btn-subtle">Save note</button>
+    </form>
+  </section>
+</div>
+</div>
+{% endblock %}

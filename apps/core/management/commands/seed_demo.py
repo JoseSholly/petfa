@@ -123,6 +123,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Also create sample scores across two sessions and several terms (for the profile page).",
         )
+        parser.add_argument(
+            "--with-payments",
+            action="store_true",
+            help="Also set this term's school fees and record a mix of full, part and no payments.",
+        )
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -153,6 +158,9 @@ class Command(BaseCommand):
 
         if options["with_staff"]:
             self._seed_staff(primary3)
+
+        if options["with_payments"]:
+            self._seed_payments()
 
         self.stdout.write(
             self.style.SUCCESS(
@@ -257,3 +265,80 @@ class Command(BaseCommand):
             user, password = service.create(name, email, "STAFF")
             service.set_assignments(user, current_session(), rows)
             self.stdout.write(f"Staff: {email}  temporary password: {password}")
+
+    def _seed_payments(self):
+        """Fees for this term (and last term, for pupils with history), and a realistic mix of payments."""
+        import datetime
+
+        from django.utils import timezone
+
+        from apps.core.calendar import current_session, current_term
+        from apps.payments.models import Payment, TermFee
+        from apps.payments.services import RECEIPT_PREFIX, _receipt_numbers_for, previous_term
+
+        rng = random.Random(7)
+        today = timezone.localdate()
+        session, term = current_session(), current_term()
+        prev_session, prev_term = previous_term(session, term)
+        classes = list(SchoolClass.objects.filter(active=True).order_by("level_order"))
+        for target_session, target_term in ((prev_session, prev_term), (session, term)):
+            for i, school_class in enumerate(classes):
+                TermFee.objects.get_or_create(
+                    school_class=school_class,
+                    academic_year=target_session,
+                    term=target_term,
+                    defaults={"amount": Decimal(10000 + 1000 * (i // 2) * 2)},
+                )
+        if Payment.objects.filter(academic_year=session, term=term).exists():
+            return
+        fees = {(f.school_class_id, f.academic_year, f.term): f.amount for f in TermFee.objects.all()}
+        next_numbers = {}
+        payments = []
+
+        def add(enrollment, target_session, target_term, amount, days_ago):
+            year = int(target_session[:4])
+            number = next_numbers.setdefault(year, _receipt_numbers_for(year))
+            next_numbers[year] = number + 1
+            payments.append(
+                Payment(
+                    student=enrollment.student,
+                    school_class=enrollment.school_class,
+                    academic_year=target_session,
+                    term=target_term,
+                    amount=amount,
+                    paid_on=today - datetime.timedelta(days=days_ago),
+                    method=rng.choices(list(Payment.Method.values), weights=[7, 2, 1])[0],
+                    receipt_number=f"{RECEIPT_PREFIX}/{year}/{number:05d}",
+                )
+            )
+
+        enrollments = Enrollment.objects.filter(academic_year=session, student__active=True).select_related(
+            "student", "school_class"
+        )
+        for enrollment in enrollments:
+            fee = fees.get((enrollment.school_class_id, session, term))
+            if not fee:
+                continue
+            roll = rng.random() + enrollment.school_class.level_order * 0.01
+            if roll < 0.25:
+                continue  # not paid yet
+            if roll < 0.6:  # part-paid, in one or two instalments
+                first = Decimal(rng.choice([2000, 3000, 4000, 5000]))
+                add(enrollment, session, term, first, rng.randint(20, 70))
+                if rng.random() < 0.4:
+                    add(enrollment, session, term, Decimal(1000), rng.randint(0, 19))
+                continue
+            if rng.random() < 0.5:  # paid in full, at once or in two halves
+                add(enrollment, session, term, fee, rng.randint(0, 80))
+            else:
+                add(enrollment, session, term, fee / 2, rng.randint(40, 80))
+                add(enrollment, session, term, fee / 2, rng.randint(0, 39))
+        # Last term: some pupils with a class record then still owe part of it (arrears).
+        for enrollment in Enrollment.objects.filter(academic_year=prev_session).select_related(
+            "student", "school_class"
+        ):
+            fee = fees.get((enrollment.school_class_id, prev_session, prev_term))
+            if fee:
+                add(enrollment, prev_session, prev_term, fee if rng.random() < 0.5 else fee - 3000, 120)
+        Payment.objects.bulk_create(payments)
+        self.stdout.write(f"Recorded {len(payments)} demo payments.")

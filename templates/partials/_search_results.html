@@ -1,4 +1,4 @@
-{% if q|length >= 2 %}
+{% load ui %}{% if q|length >= 2 %}
 <div class="overflow-hidden rounded-box border border-hairline bg-base-100 shadow-lg">
   <ul class="divide-y divide-hairline" role="listbox" aria-label="Student search results">
     {% for s in results %}
@@ -7,7 +7,13 @@
       <span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold">{{ s.full_name }}</span><span class="block text-xs text-muted"><span class="font-mono">{{ s.student_id }}</span> · {{ s.school_class.name }}</span></span>
     </a></li>
     {% empty %}
-    <li class="px-3 py-3 text-sm text-muted">No students match “{{ q }}”.</li>
+    {% if not receipts %}<li class="px-3 py-3 text-sm text-muted">No students match “{{ q }}”.</li>{% endif %}
+    {% endfor %}
+    {% for p in receipts %}
+    <li role="option"><a class="flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-base-200 focus-visible:bg-base-200" href="{% url 'payments:receipt' p.uuid %}">
+      <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+      <span class="min-w-0 flex-1"><span class="block truncate font-mono text-sm font-semibold">{{ p.receipt_number }}</span><span class="block text-xs text-muted">Receipt · {{ p.student.full_name }}{% if p.is_void %} · void{% endif %}</span></span>
+    </a></li>
     {% endfor %}
   </ul>
   {% if results %}<a class="block border-t border-hairline bg-base-200/60 px-3 py-2 text-center text-sm font-medium transition-colors duration-150 hover:bg-base-200" href="{% url 'students:list' %}?q={{ q|urlencode }}">See all results</a>{% endif %}

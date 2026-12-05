@@ -1,0 +1,18 @@
+{% load ui %}{% if q|length >= 2 %}
+<div class="overflow-hidden rounded-box border border-hairline bg-base-100 shadow-lg">
+  <ul class="divide-y divide-hairline" aria-label="Matching pupils">
+    {% for s in results %}
+    <li><button type="button" class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors duration-150 hover:bg-base-200 focus-visible:bg-base-200 active:bg-base-300/60"
+                @click="pick('{{ s.uuid }}', '{{ s.full_name|escapejs }}', '{{ s.student_id|escapejs }} · {{ s.school_class.name|escapejs }}')"
+                @keydown.down.prevent="$el.closest('li').nextElementSibling?.querySelector('button')?.focus()"
+                @keydown.up.prevent="($el.closest('li').previousElementSibling?.querySelector('button') || document.getElementById('pupil-search')).focus()">
+      <span class="initials initials-sm" aria-hidden="true">{{ s.initials }}</span>
+      <span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold">{{ s.full_name }}</span><span class="block text-xs text-muted"><span class="font-mono">{{ s.student_id }}</span> · {{ s.school_class.name }}</span></span>
+      <i class="bi bi-arrow-return-left text-muted" aria-hidden="true"></i>
+    </button></li>
+    {% empty %}
+    <li class="px-3 py-3 text-sm text-muted">No pupils match “{{ q }}”.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}

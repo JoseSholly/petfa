@@ -45,6 +45,31 @@
   </dl>
 </section>
 
+{% if fees %}
+{# ---------------- School fees (Record payments ability only) ---------------- #}
+<section class="panel mb-6" aria-labelledby="fees-title">
+  <header class="panel-header">
+    <div><h2 class="panel-title" id="fees-title">School fees</h2><p class="panel-meta">{{ fees.label }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'payments:statement' student.uuid %}">Statement<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </header>
+  {% with r=fees.row %}
+  {% if r and r.fee is not None %}
+  <div class="panel-body flex flex-wrap items-center gap-x-8 gap-y-3">
+    <div><p class="text-sm text-muted">Balance</p><p class="flex items-center gap-2.5"><span class="stat-value">{{ r.balance|naira }}</span>{% include "payments/_status.html" with status=r.status label=r.status_label only %}</p></div>
+    <div class="min-w-48 flex-1">
+      <div class="h-2.5 overflow-hidden rounded-full bg-base-200" role="img" aria-label="{{ r.paid_pct }}% paid"><div class="bar-fill" style="width: {{ r.paid_pct }}%"></div></div>
+      <p class="mt-1.5 text-sm text-muted">Paid <span class="figure text-base-content">{{ r.paid|naira }}</span> of <span class="figure text-base-content">{{ r.fee|naira }}</span>{% if r.arrears %} · <span class="figure text-base-content">{{ r.arrears|naira }}</span> owed from earlier terms{% endif %}</p>
+    </div>
+    {% if r.balance %}<a class="btn btn-subtle" href="{% url 'payments:record' %}?student={{ student.uuid }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Record payment</a>
+    {% elif r.arrears %}<a class="btn btn-subtle" href="{% url 'payments:statement' student.uuid %}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Pay earlier terms</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="panel-row text-sm text-muted">No fee is set for {{ student.school_class.name }} this term.</p>
+  {% endif %}
+  {% endwith %}
+</section>
+{% endif %}
+
 {# ---------------- Class history ---------------- #}
 <section class="panel mb-6" aria-labelledby="history-title">
   <header class="panel-header">

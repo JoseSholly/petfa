@@ -19,6 +19,7 @@
     <ul class="space-y-0.5" aria-labelledby="nav-records">
       {% if can.view_students %}<li><a class="nav-link" href="{% url 'students:list' %}" {% nav_active 'students' %}><i class="bi bi-people" aria-hidden="true"></i>Students</a></li>{% endif %}
       <li><a class="nav-link" href="{% url 'academics:class_list' %}" {% nav_active 'classes' %}><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>Classes</a></li>
+      {% if can.record_payments %}<li><a class="nav-link" href="{% url 'payments:overview' %}" {% nav_active 'payments' %}><i class="bi bi-cash-stack" aria-hidden="true"></i>Payments</a></li>{% endif %}
     </ul>
   </div>
   {% if can.enter_scores or can.setup_assessments or can.view_results %}

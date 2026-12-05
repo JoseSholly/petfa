@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Payments log{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'payments:overview' %}">School fees</a></li><li><span aria-current="page">Payments log</span></li></ul></nav>{% endblock %}
+{% block content %}
+{% include "payments/_header.html" with tab="log" eyebrow="School fees · every receipt" title="Payments log" %}
+
+<section class="panel mb-6" aria-label="Totals">
+  <div class="grid grid-cols-1 divide-y divide-hairline sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+    <div class="stat-tile">
+      <p class="text-sm text-muted">{% if filtered %}Total for these filters{% else %}All payments on record{% endif %}</p>
+      <p class="flex flex-wrap items-baseline gap-x-2"><span class="stat-value">{{ total|naira }}</span><span class="text-sm text-muted"><span class="figure">{{ count }}</span> receipt{{ count|pluralize }}</span></p>
+    </div>
+    <div class="stat-tile">
+      <p class="text-sm text-muted">Received today</p>
+      <p class="flex flex-wrap items-baseline gap-x-2"><span class="stat-value">{{ today_total|naira }}</span><span class="text-sm text-muted"><span class="figure">{{ today_count }}</span> receipt{{ today_count|pluralize }}</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <form method="get" role="search" aria-label="Filter payments" class="border-b border-hairline bg-base-200/60 px-4 py-4 sm:px-6"
+        x-data="{ open: {% if filtered %}true{% else %}false{% endif %} }">
+    <button class="btn btn-subtle btn-block md:hidden" type="button" @click="open = !open" :aria-expanded="open.toString()" aria-controls="log-filters">
+      <i class="bi bi-funnel" aria-hidden="true"></i>Search &amp; filter
+    </button>
+    <div id="log-filters" class="mt-3 {% if not filtered %}hidden{% else %}grid{% endif %} grid-cols-2 items-end gap-3 md:mt-0 md:grid md:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]"
+         :class="{ 'hidden': !open, 'grid': open }">
+      <div class="col-span-2 xl:col-span-1"><label class="field-label" for="{{ form.q.id_for_label }}">Search</label>{{ form.q }}</div>
+      <div><label class="field-label" for="{{ form.session.id_for_label }}">Session</label>{{ form.session }}</div>
+      <div><label class="field-label" for="{{ form.term.id_for_label }}">Term</label>{{ form.term }}</div>
+      <div><label class="field-label" for="{{ form.school_class.id_for_label }}">Class</label>{{ form.school_class }}</div>
+      <div><label class="field-label" for="{{ form.method.id_for_label }}">Method</label>{{ form.method }}</div>
+      <div><label class="field-label" for="{{ form.date_from.id_for_label }}">From</label>{{ form.date_from }}</div>
+      <div><label class="field-label" for="{{ form.date_to.id_for_label }}">To</label>{{ form.date_to }}{% if form.date_to.errors %}<p class="field-error">{{ form.date_to.errors.0 }}</p>{% endif %}</div>
+      <label class="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium" for="{{ form.show_void.id_for_label }}">
+        <input type="checkbox" name="show_void" id="{{ form.show_void.id_for_label }}" class="checkbox checkbox-sm" {% if form.show_void.value %}checked{% endif %}>Include voided
+      </label>
+      <div class="flex gap-2">
+        <button type="submit" class="btn btn-neutral flex-1">Apply</button>
+        {% if filtered %}<a href="{% url 'payments:log' %}" class="btn btn-ghost btn-square" aria-label="Clear filters"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+      </div>
+    </div>
+  </form>
+
+  {% if page.object_list %}
+  <div class="flex items-center justify-between gap-3 px-4 pt-3 sm:px-6">
+    <p class="text-sm text-muted" aria-live="polite"><span class="figure">{{ page.paginator.count }}</span> payment{{ page.paginator.count|pluralize }}, newest first</p>
+    <a href="{{ csv_url }}" class="btn btn-ghost btn-sm"><i class="bi bi-download" aria-hidden="true"></i>Export CSV</a>
+  </div>
+  <div class="mt-2 hidden overflow-x-auto md:block">
+    <table class="table data-table">
+      <caption class="sr-only">Payments</caption>
+      <thead><tr><th scope="col">Receipt</th><th scope="col">Date</th><th scope="col">Pupil</th><th scope="col">For</th><th scope="col">Method</th><th scope="col" class="text-right">Amount</th><th scope="col">Recorded by</th></tr></thead>
+      <tbody>
+      {% for p in page.object_list %}
+        <tr class="{% if p.is_void %}text-muted{% endif %}">
+          <td class="whitespace-nowrap"><a class="font-mono text-sm font-medium hover:underline" href="{% url 'payments:receipt' p.uuid %}">{{ p.receipt_number }}</a>{% if p.is_void %} <span class="badge badge-ghost badge-sm">Void</span>{% endif %}</td>
+          <td class="whitespace-nowrap">{{ p.paid_on|date:"j M Y" }}</td>
+          <td><a class="font-semibold hover:underline" href="{% url 'payments:statement' p.student.uuid %}">{{ p.student.full_name }}</a><span class="block text-xs text-muted">{{ p.school_class.name }}</span></td>
+          <td class="whitespace-nowrap">{{ p.get_term_display }} <span class="text-muted">{{ p.academic_year }}</span></td>
+          <td>{{ p.get_method_display }}</td>
+          <td class="figure text-right font-semibold whitespace-nowrap {% if p.is_void %}line-through{% endif %}">{{ p.amount|naira }}</td>
+          <td class="text-sm">{{ p.recorded_by.get_full_name|default:"—" }}{% if p.note %}<span class="block max-w-48 truncate text-xs text-muted" title="{{ p.note }}">{{ p.note }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <ul class="mt-2 divide-y divide-hairline border-t border-hairline md:hidden">
+    {% for p in page.object_list %}
+    <li><a href="{% url 'payments:receipt' p.uuid %}" class="flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-base-200/60 active:bg-base-200">
+      <span class="min-w-0 flex-1">
+        <span class="block truncate font-semibold">{{ p.student.full_name }}</span>
+        <span class="block text-xs text-muted"><span class="font-mono">{{ p.receipt_number }}</span> · {{ p.paid_on|date:"j M" }} · {{ p.get_method_display }}</span>
+      </span>
+      <span class="figure font-semibold {% if p.is_void %}text-muted line-through{% endif %}">{{ p.amount|naira }}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}<footer class="panel-footer justify-center">{% include "components/pagination.html" with page=page querystring=querystring label="Payment pages" prev_label="Newer" next_label="Older" only %}</footer>{% endif %}
+  {% else %}
+  {% include "components/empty_state.html" with icon="bi-receipt" message="No payments match these filters." detail="Payments appear here as soon as they're recorded." only %}
+  {% endif %}
+</section>
+{% endblock %}

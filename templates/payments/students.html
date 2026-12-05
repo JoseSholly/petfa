@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Fee balances{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'payments:overview' %}">School fees</a></li><li><span aria-current="page">Balances</span></li></ul></nav>{% endblock %}
+{% block content %}
+{% url 'payments:record' as record_base %}
+{% include "payments/_header.html" with tab="students" eyebrow="School fees · "|add:label title="Who has paid, who owes" %}
+
+<section class="panel">
+  <form method="get" role="search" aria-label="Filter balances" class="border-b border-hairline bg-base-200/60 px-4 py-4 sm:px-6"
+        x-data="{ open: {% if filters_open %}true{% else %}false{% endif %} }">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    {% if status != "all" %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <button class="btn btn-subtle btn-block md:hidden" type="button" @click="open = !open" :aria-expanded="open.toString()" aria-controls="filters">
+      <i class="bi bi-funnel" aria-hidden="true"></i>Search &amp; filter
+    </button>
+    <div id="filters" class="mt-3 {% if not filters_open %}hidden{% else %}grid{% endif %} grid-cols-2 items-end gap-3 md:mt-0 md:grid md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
+         :class="{ 'hidden': !open, 'grid': open }">
+      <div class="col-span-2 md:col-span-1"><label class="field-label" for="{{ form.q.id_for_label }}">Search</label>{{ form.q }}</div>
+      <div><label class="field-label" for="{{ form.school_class.id_for_label }}">Class</label>{{ form.school_class }}</div>
+      <div><label class="field-label" for="{{ form.session.id_for_label }}">Session</label>{{ form.session }}</div>
+      <div><label class="field-label" for="{{ form.term.id_for_label }}">Term</label>{{ form.term }}</div>
+      <div class="flex gap-2">
+        <button type="submit" class="btn btn-neutral flex-1">Apply</button>
+        {% if filtered %}<a href="{% url 'payments:students' %}" class="btn btn-ghost btn-square" aria-label="Clear filters"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+      </div>
+      <label class="col-span-2 flex w-fit cursor-pointer items-center gap-2.5 text-sm font-medium md:col-span-5" for="{{ form.arrears.id_for_label }}">
+        <input type="checkbox" name="arrears" id="{{ form.arrears.id_for_label }}" class="checkbox checkbox-sm" {% if form.arrears.value %}checked{% endif %} onchange="this.form.requestSubmit()">
+        Only pupils who still owe from earlier terms
+      </label>
+    </div>
+  </form>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6">
+    <nav class="flex flex-wrap gap-2" aria-label="Filter by payment status">
+      {% for chip in chips %}
+      <a href="{{ chip.url }}" class="btn btn-sm {% if status == chip.key %}btn-neutral{% else %}btn-subtle{% endif %}" {% if status == chip.key %}aria-current="true"{% endif %}>
+        {{ chip.label }}<span class="figure {% if status == chip.key %}opacity-80{% else %}text-muted{% endif %}">{{ chip.count }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <a href="{{ csv_url }}" class="btn btn-ghost btn-sm"><i class="bi bi-download" aria-hidden="true"></i>Export CSV</a>
+  </div>
+
+  {% if page.object_list %}
+  <p class="px-4 pt-3 text-sm text-muted sm:px-6" aria-live="polite"><span class="figure">{{ rows_count }}</span> pupil{{ rows_count|pluralize }} · <span class="figure font-medium text-base-content">{{ totals.paid|naira }}</span> paid · <span class="figure font-medium text-base-content">{{ totals.balance|naira }}</span> still owed{% if totals.arrears %} · <span class="figure font-medium text-base-content">{{ totals.arrears|naira }}</span> arrears{% endif %}</p>
+
+  <div class="mt-2 hidden overflow-x-auto md:block">
+    <table class="table data-table">
+      <caption class="sr-only">Fee balances for {{ label }}</caption>
+      <thead><tr>
+        {% include "dashboard/_sort_th.html" with label="Pupil" key="name" current=sort links=sort_links dir=sort_dir anchor="" only %}
+        {% include "dashboard/_sort_th.html" with label="Class" key="class" current=sort links=sort_links dir=sort_dir anchor="" only %}
+        {% include "dashboard/_sort_th.html" with label="Fee" key="fee" current=sort links=sort_links dir=sort_dir anchor="" cls="text-right" only %}
+        {% include "dashboard/_sort_th.html" with label="Paid" key="paid" current=sort links=sort_links dir=sort_dir anchor="" only %}
+        {% include "dashboard/_sort_th.html" with label="Balance" key="balance" current=sort links=sort_links dir=sort_dir anchor="" cls="text-right" only %}
+        {% include "dashboard/_sort_th.html" with label="Arrears" key="arrears" current=sort links=sort_links dir=sort_dir anchor="" cls="text-right" only %}
+        <th scope="col">Status</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+      </tr></thead>
+      <tbody>
+      {% for r in page.object_list %}
+        <tr>
+          <td><a href="{% url 'payments:statement' r.student.uuid %}" class="group flex items-center gap-3"><span class="initials initials-sm" aria-hidden="true">{{ r.student.initials }}</span><span class="min-w-0"><strong class="block font-semibold group-hover:underline">{{ r.student.full_name }}</strong><span class="font-mono text-xs text-muted">{{ r.student.student_id }}</span></span></a></td>
+          <td class="whitespace-nowrap">{{ r.school_class.name }}</td>
+          <td class="figure text-right whitespace-nowrap">{{ r.fee|naira }}</td>
+          <td class="min-w-36">
+            <span class="figure block whitespace-nowrap">{{ r.paid|naira }}</span>
+            {% if r.fee %}<span class="mt-1 block h-1.5 w-24 overflow-hidden rounded-full bg-base-200" aria-hidden="true"><span class="block h-full rounded-full {% if r.status == 'paid' %}bg-accent{% else %}bg-[#e2b648]{% endif %}" style="width: {{ r.paid_pct }}%"></span></span>{% endif %}
+          </td>
+          <td class="figure text-right font-semibold whitespace-nowrap">{% if r.fee is None %}<span class="text-muted">—</span>{% elif r.balance %}{{ r.balance|naira }}{% else %}<span class="font-normal text-muted">₦0</span>{% endif %}</td>
+          <td class="figure text-right whitespace-nowrap">{% if r.arrears %}<span class="font-medium text-warning-content">{{ r.arrears|naira }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td>{% include "payments/_status.html" with status=r.status label=r.status_label only %}</td>
+          <td class="text-right whitespace-nowrap">{% if r.balance %}<a href="{{ record_base }}?student={{ r.student.uuid }}&session={{ session }}&term={{ term }}" class="btn btn-subtle btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Record<span class="sr-only"> payment for {{ r.student.full_name }}</span></a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr class="bg-base-200/60 font-semibold">
+        <th scope="row" colspan="2">Total for {{ rows_count }} pupil{{ rows_count|pluralize }}</th>
+        <td class="figure text-right">{{ totals.fee|naira }}</td>
+        <td class="figure">{{ totals.paid|naira }}</td>
+        <td class="figure text-right">{{ totals.balance|naira }}</td>
+        <td class="figure text-right">{{ totals.arrears|naira }}</td>
+        <td colspan="2"></td>
+      </tr></tfoot>
+    </table>
+  </div>
+
+  <ul class="mt-2 divide-y divide-hairline border-t border-hairline md:hidden">
+    {% for r in page.object_list %}
+    <li class="flex items-center gap-3 px-4 py-3">
+      <a href="{% url 'payments:statement' r.student.uuid %}" class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="initials" aria-hidden="true">{{ r.student.initials }}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-semibold">{{ r.student.full_name }}</span>
+          <span class="block text-xs text-muted">{{ r.school_class.name }} · paid <span class="figure">{{ r.paid|naira }}</span> of <span class="figure">{{ r.fee|naira }}</span></span>
+          <span class="mt-1 flex flex-wrap items-center gap-2">{% include "payments/_status.html" with status=r.status label=r.status_label only %}{% if r.arrears %}<span class="text-xs text-muted">+ <span class="figure">{{ r.arrears|naira }}</span> arrears</span>{% endif %}</span>
+        </span>
+      </a>
+      <span class="text-right"><span class="figure block font-semibold">{% if r.balance %}{{ r.balance|naira }}{% else %}₦0{% endif %}</span><span class="text-xs text-muted">owed</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}<footer class="panel-footer justify-center">{% include "components/pagination.html" with page=page querystring=querystring label="Balance pages" only %}</footer>{% endif %}
+  {% else %}
+  {% include "components/empty_state.html" with icon="bi-cash-coin" message="No pupils match these filters." detail="Try another status, class or term." only %}
+  {% endif %}
+</section>
+{% endblock %}

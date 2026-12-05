@@ -268,7 +268,7 @@ def test_query_counts_do_not_grow(
     students = make_students(primary3, size)
     _seed_scores(scheme, students, user)
     pages = {
-        reverse("dashboard"): 13,
+        reverse("dashboard"): 17,  # +4: the school fees tile (fees, enrollments, payments)
         reverse("analytics"): 12,
         reverse("students:list"): 9,
         reverse("academics:class_list"): 7,
@@ -278,7 +278,7 @@ def test_query_counts_do_not_grow(
         reverse("results_index"): 8,
         reverse("assessments:scores", args=[scheme.uuid]): 9,
         reverse("assessments:results", args=[scheme.uuid]): 9,
-        students[0].get_absolute_url(): 8,
+        students[0].get_absolute_url(): 12,  # +4: the school fees panel
     }
     for url, limit in pages.items():
         # +1 on every page: the school settings row (current session and term), read once per request.

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Receipt {{ payment.receipt_number }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="Breadcrumb" class="breadcrumbs no-print mb-3 py-0 text-sm text-muted"><ul><li><a href="{% url 'payments:overview' %}">School fees</a></li><li><a href="{% url 'payments:statement' payment.student.uuid %}">{{ payment.student.full_name }}</a></li><li><span aria-current="page">Receipt</span></li></ul></nav>{% endblock %}
+{% block content %}
+<header class="page-header no-print">
+  <div><p class="eyebrow mb-1">School fees · receipt</p><h1 class="page-title font-mono">{{ payment.receipt_number }}</h1></div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-subtle" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i>Print receipt</button>
+    <a href="{% url 'payments:statement' payment.student.uuid %}" class="btn btn-subtle"><i class="bi bi-journal-text" aria-hidden="true"></i>Statement</a>
+    {% if just_recorded %}<a href="{% url 'payments:record' %}?session={{ payment.academic_year }}&term={{ payment.term }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Record another</a>{% endif %}
+  </div>
+</header>
+
+{% if payment.is_void %}
+<div class="alert alert-soft alert-error mb-6" role="status"><i class="bi bi-x-octagon" aria-hidden="true"></i>
+  <span><strong>Voided</strong> on {{ payment.voided_at|date:"j M Y" }}{% if payment.voided_by %} by {{ payment.voided_by.get_full_name|default:payment.voided_by.email }}{% endif %}: {{ payment.void_reason }}. It doesn't count towards the balance.</span>
+</div>
+{% endif %}
+
+<article class="panel mx-auto max-w-2xl print:max-w-none print:shadow-none" aria-label="Receipt">
+  <header class="flex items-start justify-between gap-4 border-b border-hairline px-6 py-6 sm:px-8">
+    <div class="flex items-center gap-3">
+      <span class="brand-mark" aria-hidden="true">PET</span>
+      <div><p class="text-lg font-semibold tracking-tight">{{ SCHOOL_NAME }}</p>{% if school.school_address %}<p class="text-sm text-muted">{{ school.school_address }}</p>{% endif %}</div>
+    </div>
+    <div class="text-right">
+      <p class="eyebrow">Payment receipt</p>
+      <p class="font-mono text-sm font-semibold">{{ payment.receipt_number }}</p>
+    </div>
+  </header>
+
+  <div class="px-6 py-6 sm:px-8 {% if payment.is_void %}opacity-60{% endif %}">
+    <p class="text-sm text-muted">Received from the family of</p>
+    <p class="text-xl font-semibold tracking-tight">{{ payment.student.full_name }}</p>
+    <p class="text-sm text-muted"><span class="font-mono">{{ payment.student.student_id }}</span> · {{ payment.school_class.name }}</p>
+
+    <div class="my-6 flex flex-wrap items-end justify-between gap-4 rounded-box bg-accent-soft px-5 py-4">
+      <div><p class="text-sm text-accent-ink">Amount paid</p><p class="stat-hero {% if payment.is_void %}line-through{% endif %}">{{ payment.amount|naira }}</p></div>
+      <p class="text-right text-sm text-accent-ink">{{ payment.get_method_display }}<span class="block">{{ payment.paid_on|date:"j F Y" }}</span></p>
+    </div>
+
+    <dl class="divide-y divide-hairline text-sm">
+      <div class="flex justify-between gap-4 py-2.5"><dt class="text-muted">For</dt><dd class="font-medium">{{ label }} school fees</dd></div>
+      <div class="flex justify-between gap-4 py-2.5"><dt class="text-muted">Term fee</dt><dd class="figure">{{ fee|naira }}</dd></div>
+      <div class="flex justify-between gap-4 py-2.5"><dt class="text-muted">Paid this term, including this receipt</dt><dd class="figure">{{ paid_to_date|naira }}</dd></div>
+      <div class="flex justify-between gap-4 py-2.5"><dt class="font-semibold">Balance after this payment</dt><dd class="figure font-semibold">{% if balance_after %}{{ balance_after|naira }}{% else %}Fully paid{% endif %}</dd></div>
+      {% if payment.note %}<div class="flex justify-between gap-4 py-2.5"><dt class="text-muted">Note</dt><dd class="text-right">{{ payment.note }}</dd></div>{% endif %}
+    </dl>
+  </div>
+
+  <footer class="flex flex-wrap items-end justify-between gap-4 border-t border-hairline bg-base-200/40 px-6 py-5 text-sm sm:px-8">
+    <p class="text-muted">Received by <span class="font-medium text-base-content">{{ payment.recorded_by.get_full_name|default:"school office" }}</span><span class="block text-xs">Recorded {{ payment.created_at|date:"j M Y, H:i" }}</span></p>
+    <p class="w-40 border-t border-base-content/40 pt-1 text-center text-xs text-muted">Signature &amp; stamp</p>
+    {% if school.receipt_footer %}<p class="w-full text-xs text-muted">{{ school.receipt_footer }}</p>{% endif %}
+  </footer>
+</article>
+
+{% if void_form %}
+<details class="no-print mx-auto mt-6 max-w-2xl" {% if void_form.errors %}open{% endif %}>
+  <summary class="btn btn-ghost btn-sm text-error">Void this payment…</summary>
+  <form method="post" action="{% url 'payments:void' payment.uuid %}" class="panel mt-3 panel-body space-y-4">
+    {% csrf_token %}
+    <p class="text-sm text-muted">Use this when a payment was entered by mistake (wrong pupil, wrong amount). The receipt stays on record, marked void, and stops counting towards the balance. This can't be undone; record the correct payment afterwards.</p>
+    {% include "components/field.html" with field=void_form.reason %}
+    <button type="submit" class="btn btn-outline btn-error"><i class="bi bi-x-octagon" aria-hidden="true"></i>Void receipt</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

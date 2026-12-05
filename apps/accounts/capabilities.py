@@ -39,6 +39,12 @@ class Capability(Enum):
     PRINT_REPORT_CARDS = CapabilityInfo(
         "print_report_cards", "Print report cards", "View and print report cards for their classes.", True
     )
+    RECORD_PAYMENTS = CapabilityInfo(
+        "record_payments",
+        "Record payments",
+        "See school-fee balances for every pupil and record cash payments. Fees are set by Admins.",
+        False,
+    )
 
     @property
     def codename(self) -> str:
